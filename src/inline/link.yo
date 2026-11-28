@@ -6,7 +6,6 @@
 pragma(Pragma.AllowUnsafe);
 { String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");
-{ MapEntry } :: import("std/collections/hash-map");
 { InlineState, InlineToken } :: import("./state.yo");
 { InlineType, Reference, LinkMarker, Delimiter, EmphasisPair } :: import("../types.yo");
 { is_space } :: import("../common/utils.yo");
@@ -839,20 +838,13 @@ inline_link_close :: (fn(state : *(InlineState)) -> bool)({
     if((ref_start >= i32(0)), {
       (label : String) = _normalize_label(state.*.src_ptr, ref_start, ref_end);
       if((label.len() > usize(0)), {
-        // Borrow the live entry: `Reference` holds `String`s, which are
-        // move-only values on the flipped std, so `get` (which copies the
-        // value out) cannot serve this read. Nothing rehashes the map between
-        // the borrow and the reads, so the entry pointer stays valid.
-        (maybe_entry : Option(*MapEntry(String, Reference))) = state.*.env.*.references.get_entry_ptr(&label);
-        match(
-          maybe_entry,
-          .Some(entry) => {
-            ref_href = entry.*.value.href.clone();
-            ref_title = entry.*.value.title.clone();
-            is_ref = true;
-          },
-          .None => ()
-        );
+        // `Reference` holds `String`s, which are move-only, so read the two
+        // fields in place through the map's index and clone them out.
+        if(state.*.env.*.references.contains_key(&label), {
+          ref_href = state.*.env.*.references(label.clone()).href.clone();
+          ref_title = state.*.env.*.references(label.clone()).title.clone();
+          is_ref = true;
+        });
       });
     });
 

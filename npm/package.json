@@ -1,6 +1,6 @@
 {
   "name": "@shd101wyy/markdown-yo",
-  "version": "0.0.30",
+  "version": "0.0.31",
   "description": "A high-performance Markdown-to-HTML converter compiled to WebAssembly",
   "main": "index.js",
   "types": "index.d.ts",

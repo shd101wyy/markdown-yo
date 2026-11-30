@@ -50,7 +50,7 @@ _decode_digit :: (fn(cp : i32) -> i32)(
 // Decode a punycode-encoded string (without "xn--" prefix) to Unicode codepoints,
 // then re-encode as UTF-8 string.
 // Returns .None on decode error.
-punycode_decode :: (fn(input : str) -> Option(String))({
+punycode_decode :: (fn(input : &(str, static)) -> Option(String))({
   (src : *u8) = input.ptr();
   (len : i32) = i32(input.len());
 
@@ -163,7 +163,7 @@ punycode_decode :: (fn(input : str) -> Option(String))({
 
 // Encode a Unicode string as punycode (without "xn--" prefix).
 // Input is UTF-8 encoded.
-punycode_encode :: (fn(input : str) -> String)({
+punycode_encode :: (fn(input : &(str, static)) -> String)({
   (src : *u8) = input.ptr();
   (len : i32) = i32(input.len());
 
@@ -310,7 +310,7 @@ encode_domain :: (fn(domain_ptr : *u8, domain_len : i32) -> String)({
       _ := result.push(u8(0x6E)); // n
       _ := result.push(u8(0x2D)); // -
       _ := result.push(u8(0x2D)); // -
-      (label : str) = str.from_raw_parts(src.add(usize(start)), usize(end - start));
+      (label : &(str, static)) = str.from_raw_parts(src.add(usize(start)), usize(end - start));
       (encoded : String) = punycode_encode(label);
       (enc_len : i32) = i32(encoded.len());
       (mut(e) : i32) = i32(0);
@@ -368,7 +368,7 @@ decode_domain :: (fn(domain_ptr : *u8, domain_len : i32) -> String)({
       )
     ), {
       // Decode punycode label
-      (pc_str : str) = str.from_raw_parts(src.add(usize(start + i32(4))), usize(end - start - i32(4)));
+      (pc_str : &(str, static)) = str.from_raw_parts(src.add(usize(start + i32(4))), usize(end - start - i32(4)));
       (decoded : Option(String)) = punycode_decode(pc_str);
       match(
         decoded,

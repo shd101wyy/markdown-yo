@@ -275,7 +275,7 @@ append_raw_buf :: (fn(out : *ArrayList(u8), src_ptr : *u8, start : i32, end : i3
 );
 
 // Append a literal string to the output buffer
-append_lit :: (fn(out : *ArrayList(u8), s : str) -> unit)(
+append_lit :: (fn(out : *ArrayList(u8), s : &(str, static)) -> unit)(
   out.*.extend_from_ptr(s.ptr(), s.len())
 );
 

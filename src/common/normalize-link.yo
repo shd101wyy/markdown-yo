@@ -181,7 +181,7 @@ _skip_userinfo :: (fn(src : *u8, start : i32, end : i32) -> i32)({
   start
 });
 
-normalize_link :: (fn(url : str) -> String)({
+normalize_link :: (fn(url : &(str, static)) -> String)({
   (src : *u8) = url.ptr();
   (len : i32) = i32(url.len());
   (mut(out) : ArrayList(u8)) = ArrayList(u8).with_capacity(usize(len));
@@ -474,7 +474,7 @@ normalize_link_buf :: (fn(url_ptr : *u8, url_len : i32, out : *ArrayList(u8)) ->
 // Normalize link text for display — decode percent-encoded sequences
 // Matches mdurl.decode behavior: decodes %XX sequences to their byte values,
 // except keeps %25 as literal % (to avoid double-decoding)
-normalize_link_text :: (fn(url : str) -> String)({
+normalize_link_text :: (fn(url : &(str, static)) -> String)({
   (src : *u8) = url.ptr();
   (len : i32) = i32(url.len());
   (mut(out) : ArrayList(u8)) = ArrayList(u8).with_capacity(usize(len));

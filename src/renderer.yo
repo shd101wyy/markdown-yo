@@ -529,7 +529,7 @@ impl(
   // Low-level append helpers
   // -------------------------------------------------------------------
   // Append literal string
-  lit : (fn(self : *Self, s : str) -> unit)(
+  lit : (fn(self : *Self, s : &(str, static)) -> unit)(
     append_lit(addr_of(self.*.buf), s)
   ),
   // Set source line for next block element (used by block rules before open calls)

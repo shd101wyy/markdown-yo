@@ -26,7 +26,7 @@ _is_space_or_end :: (fn(b : i32) -> bool)(
 );
 
 // Match a lowercase string at src[pos..] (case insensitive). Returns true if matches.
-_match_ci :: (fn(src : *u8, pos : i32, max : i32, expected : str, elen : i32) -> bool)({
+_match_ci :: (fn(src : *u8, pos : i32, max : i32, expected : &(str, static), elen : i32) -> bool)({
   if((pos + elen) > max, {
     return(false);
   });
@@ -43,7 +43,7 @@ _match_ci :: (fn(src : *u8, pos : i32, max : i32, expected : str, elen : i32) ->
 });
 
 // Match a string exactly (case sensitive). Returns true if matches.
-_match_exact :: (fn(src : *u8, pos : i32, max : i32, expected : str, elen : i32) -> bool)({
+_match_exact :: (fn(src : *u8, pos : i32, max : i32, expected : &(str, static), elen : i32) -> bool)({
   if((pos + elen) > max, {
     return(false);
   });
@@ -483,7 +483,7 @@ _detect_type7 :: (fn(src : *u8, pos : i32, max : i32) -> bool)({
 });
 
 // Search for a closing tag </name> (case insensitive) in line [start, end)
-_line_has_close_tag :: (fn(src : *u8, start : i32, end : i32, tag : str, tag_len : i32) -> bool)({
+_line_has_close_tag :: (fn(src : *u8, start : i32, end : i32, tag : &(str, static), tag_len : i32) -> bool)({
   (mut(p) : i32) = start;
   while(p < (end - (tag_len + i32(2))), {
     if((i32((src.add(usize(p))).*) == i32(0x3C)) && (i32((src.add(usize(p + i32(1)))).*) == i32(0x2F)), {

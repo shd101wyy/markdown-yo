@@ -193,7 +193,7 @@ main :: (fn() -> unit)({
         ai = (ai + usize(1));
         if(ai < argv.len(), {
           (nstr : String) = argv.get_cloned(ai).unwrap();
-          repeat_count = nstr.parse_i32().unwrap_or(i32(1));
+          repeat_count = nstr.parse(i32).unwrap_or(i32(1));
         });
       },
       true => {

@@ -569,7 +569,7 @@ impl(
       (mut(found) : bool) = false;
       (mut(ai) : usize) = usize(0);
       while(ai < n_abbrs, {
-        (entry : *AbbrEntry) = addr_of(abbr_list.*.get(ai).unwrap());
+        (entry : *AbbrEntry) = addr_of(abbr_list.*(ai));
         (plen : i32) = entry.*.pattern_len;
 
         // Check if pattern fits

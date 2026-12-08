@@ -126,7 +126,7 @@ main :: (fn() -> unit)({
 
   (mut(ai) : usize) = usize(1);
   while(ai < argv.len(), {
-    (arg : String) = argv.get_cloned(ai).unwrap();
+    (arg : String) = argv(ai).clone();
     cond(
       ((arg == `--help`) || (arg == `-h`)) => {
         _ := unsafe(fputs((*char)((*u8)(_HELP_TEXT)), stdout));
@@ -192,7 +192,7 @@ main :: (fn() -> unit)({
       (arg == `--repeat`) => {
         ai = (ai + usize(1));
         if(ai < argv.len(), {
-          (nstr : String) = argv.get_cloned(ai).unwrap();
+          (nstr : String) = argv(ai).clone();
           repeat_count = nstr.parse(i32).unwrap_or(i32(1));
         });
       },

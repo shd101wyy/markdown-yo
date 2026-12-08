@@ -945,7 +945,7 @@ _render_footnote_section :: (fn(state : *BlockState) -> unit)({
   (fn_total : usize) = r.*.fn_ref_order.len();
   while(fn_idx < fn_total, {
     (fn_num : i32) = (i32(fn_idx) + i32(1)); // 1-based
-    (order_val : i32) = r.*.fn_ref_order.get(fn_idx).unwrap();
+    (order_val : i32) = r.*.fn_ref_order(fn_idx);
 
     // Emit <li id="fnN" class="footnote-item">
     r.*.lit("<li id=\"fn");
@@ -998,8 +998,8 @@ _render_footnote_section :: (fn(state : *BlockState) -> unit)({
     }, {
       // Inline footnote: ^[content]
       (inline_idx : i32) = (i32(0) - order_val - i32(1));
-      (cs : i32) = r.*.fn_inline_starts.get(usize(inline_idx)).unwrap();
-      (ce : i32) = r.*.fn_inline_ends.get(usize(inline_idx)).unwrap();
+      (cs : i32) = r.*.fn_inline_starts(usize(inline_idx));
+      (ce : i32) = r.*.fn_inline_ends(usize(inline_idx));
       r.*.lit("<p>");
       inline_parse_range(addr_of(state.*._inline_state), state.*.src_ptr, cs, ce);
       r.*.lit("</p>\n");
@@ -1010,7 +1010,7 @@ _render_footnote_section :: (fn(state : *BlockState) -> unit)({
     // Build backref HTML: " <a href="#fnrefN[:subId]" class="footnote-backref">↩︎</a>"
     // For multiple references, emit multiple backrefs
     (backref_count : i32) = cond(
-      (order_val >= i32(0)) => r.*.fn_ref_counts.get(usize(order_val)).unwrap(),
+      (order_val >= i32(0)) => r.*.fn_ref_counts(usize(order_val)),
       true => i32(1) // inline footnotes have exactly 1 reference
     );
     (mut(backref_buf) : ArrayList(u8)) = ArrayList(u8).with_capacity(usize(64));

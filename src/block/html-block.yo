@@ -735,7 +735,7 @@ block_html :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent 
     },
     // Type 6, 7: ends at empty line or outdented line
     true => {
-      while((next_line < end_line) && !(state.*.is_empty(next_line)) && (state.sc(next_line) >= state.*.blk_indent), {
+      while((next_line < end_line) && !state.*.is_empty(next_line) && (state.sc(next_line) >= state.*.blk_indent), {
         next_line = (next_line + i32(1));
       });
     }

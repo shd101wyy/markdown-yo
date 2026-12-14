@@ -270,7 +270,7 @@ block_reference :: (fn(state : *BlockState, start_line : i32, end_line : i32, si
       },
       (ch == i32(0x0A)) => {
         // Try to extend to next line
-        if((next_line < end_l) && !(state.*.is_empty(next_line)), {
+        if((next_line < end_l) && !state.*.is_empty(next_line), {
           (mut(is_cont) : bool) = false;
           if((state.sc(next_line) - state.*.blk_indent) > i32(3), {
             is_cont = true;
@@ -304,7 +304,7 @@ block_reference :: (fn(state : *BlockState, start_line : i32, end_line : i32, si
           (s2 : *u8) = str_buf.ptr().unwrap_or(src);
           if(i32((s2.add(usize(pos))).*) == i32(0x0A), {
             // Escaped newline: try to extend
-            if((next_line < end_l) && !(state.*.is_empty(next_line)), {
+            if((next_line < end_l) && !state.*.is_empty(next_line), {
               (mut(is_cont2) : bool) = false;
               if((state.sc(next_line) - state.*.blk_indent) > i32(3), {
                 is_cont2 = true;
@@ -358,7 +358,7 @@ block_reference :: (fn(state : *BlockState, start_line : i32, end_line : i32, si
     (ch : i32) = i32((s_ptr.add(usize(pos))).*);
     if(ch == i32(0x0A), {
       // Try to extend
-      if((next_line < end_l) && !(state.*.is_empty(next_line)), {
+      if((next_line < end_l) && !state.*.is_empty(next_line), {
         (mut(is_cont3) : bool) = false;
         if((state.sc(next_line) - state.*.blk_indent) > i32(3), {
           is_cont3 = true;
@@ -502,7 +502,7 @@ block_reference :: (fn(state : *BlockState, start_line : i32, end_line : i32, si
     s_ptr = str_buf.ptr().unwrap_or(src);
     (ch : i32) = i32((s_ptr.add(usize(pos))).*);
     if(ch == i32(0x0A), {
-      if((next_line < end_l) && !(state.*.is_empty(next_line)), {
+      if((next_line < end_l) && !state.*.is_empty(next_line), {
         (mut(is_cont4) : bool) = false;
         if((state.sc(next_line) - state.*.blk_indent) > i32(3), {
           is_cont4 = true;
@@ -575,7 +575,7 @@ block_reference :: (fn(state : *BlockState, start_line : i32, end_line : i32, si
           },
           (c == i32(0x0A)) => {
             // Try to extend for multiline title
-            if((next_line < end_l) && !(state.*.is_empty(next_line)), {
+            if((next_line < end_l) && !state.*.is_empty(next_line), {
               (mut(is_cont5) : bool) = false;
               if((state.sc(next_line) - state.*.blk_indent) > i32(3), {
                 is_cont5 = true;
@@ -612,7 +612,7 @@ block_reference :: (fn(state : *BlockState, start_line : i32, end_line : i32, si
               (esc_ch : i32) = i32((str_buf.ptr().unwrap_or(src).add(usize(pos))).*);
               if(esc_ch == i32(0x0A), {
                 // Backslash before newline in title — extend to next line
-                if((next_line < end_l) && !(state.*.is_empty(next_line)), {
+                if((next_line < end_l) && !state.*.is_empty(next_line), {
                   (mut(is_cont6) : bool) = false;
                   if((state.sc(next_line) - state.*.blk_indent) > i32(3), {
                     is_cont6 = true;

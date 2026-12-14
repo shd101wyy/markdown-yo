@@ -51,7 +51,7 @@ block_lheading :: (fn(state : *BlockState, start_line : i32, end_line : i32, sil
   (mut(next_line) : i32) = (start_line + i32(1));
 
   (mut(searching) : bool) = true;
-  while((next_line < end_line) && !(state.*.is_empty(next_line)) && searching, {
+  while((next_line < end_line) && !state.*.is_empty(next_line) && searching, {
     if((state.sc(next_line) - state.*.blk_indent) > i32(3), {
       // Lazy continuation
       next_line = (next_line + i32(1));

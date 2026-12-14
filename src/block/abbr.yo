@@ -82,7 +82,7 @@ _parse_abbr_def :: (fn(state : *BlockState, line : i32) -> bool)({
 // prescan consumed, and as a paragraph terminator (markdown-it-abbr's
 // abbr_def has alt: paragraph, reference). Skips lines consumed by prescan.
 block_abbr :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent : bool) -> bool)({
-  if(!(state.*.options.*.enable_abbr), return(false));
+  if(!state.*.options.*.enable_abbr, return(false));
 
   // Check if this line was already consumed by prescan_abbr
   if(state.is_abbr_def(start_line), {
@@ -103,7 +103,7 @@ block_abbr :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent 
 // Called before block tokenization so abbreviations defined anywhere in the
 // document (even at the end) are available during inline rendering.
 prescan_abbr :: (fn(state : *BlockState) -> unit)({
-  if(!(state.*.options.*.enable_abbr), return());
+  if(!state.*.options.*.enable_abbr, return());
 
   (mut(line) : i32) = i32(0);
   (max : i32) = state.*.line_max;

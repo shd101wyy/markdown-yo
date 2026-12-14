@@ -395,7 +395,7 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
             });
 
             // Detect loose list
-            if(!(state.*.tight) || list_prev_empty_end, {
+            if(!state.*.tight || list_prev_empty_end, {
               list_tight = false;
             });
             list_prev_empty_end = (((state.*.line - list_next) > i32(1)) && state.*.is_empty(state.*.line - i32(1)));
@@ -608,7 +608,7 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
                     recur(state, dl_dd_line, end_line);
 
                     // Detect tight/loose
-                    if(!(state.*.tight) || dl_prev_empty_end, {
+                    if(!state.*.tight || dl_prev_empty_end, {
                       dl_tight = false;
                     });
                     dl_prev_empty_end = (((state.*.line - dl_dd_line) > i32(1)) && state.*.is_empty(state.*.line - i32(1)));

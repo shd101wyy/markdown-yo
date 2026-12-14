@@ -48,7 +48,7 @@ block_paragraph :: (fn(state : *BlockState, start_line : i32, end_line : i32, si
 
   // Jump line-by-line until empty line or EOF
   (mut(searching) : bool) = true;
-  while((next_line < end_line) && !(state.*.is_empty(next_line)) && searching, {
+  while((next_line < end_line) && !state.*.is_empty(next_line) && searching, {
     // Lazy continuation for deeply indented lines
     if((state.sc(next_line) - state.*.blk_indent) > i32(3), {
       next_line = (next_line + i32(1));

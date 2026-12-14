@@ -13,7 +13,7 @@ pragma(Pragma.AllowUnsafe);
 
 // Check if a byte is ASCII alpha
 _is_alpha :: (fn(b : u8) -> bool)(
-  (((b >= u8(0x41)) && (b <= u8(0x5A))) || ((b >= u8(0x61)) && (b <= u8(0x7A))))
+  ((b >= u8(0x41)) && (b <= u8(0x5A))) || ((b >= u8(0x61)) && (b <= u8(0x7A)))
 );
 
 // Convert byte to lowercase ASCII
@@ -25,8 +25,8 @@ _to_lower :: (fn(b : u8) -> u8)(
 );
 
 // Check if protocol is blocked. buf/len is the decoded URL prefix.
-_check_protocol :: (fn(buf : *(u8), buf_len : i32) -> bool)({
-  if((buf_len <= i32(0)), {
+_check_protocol :: (fn(buf : *u8, buf_len : i32) -> bool)({
+  if(buf_len <= i32(0), {
     return(true);
   });
 
@@ -35,44 +35,34 @@ _check_protocol :: (fn(buf : *(u8), buf_len : i32) -> bool)({
   (mut(i) : i32) = i32(0);
   while((i < buf_len) && (i < i32(25)), {
     (b : u8) = (buf.add(usize(i))).*;
-    if((b == u8(0x3A)), {
+    if(b == u8(0x3A), {
       colon_pos = i;
       i = buf_len; // break
     }, {
-      if(!(_is_alpha(b)), {
+      if(!_is_alpha(b), {
         return(true);
       });
     });
     i = (i + i32(1));
   });
 
-  if((colon_pos < i32(0)), {
+  if(colon_pos < i32(0), {
     return(true);
   });
 
   // Helper: compare lowercase protocol bytes against a known pattern
   // javascript: (10 chars)
-  if((colon_pos == i32(10)), {
-    if((
-      (_to_lower((buf.add(usize(0))).*) == u8(0x6A))
-      && (_to_lower((buf.add(usize(1))).*) == u8(0x61))
-    ), {
-      if((
-        (_to_lower((buf.add(usize(2))).*) == u8(0x76))
-        && (_to_lower((buf.add(usize(3))).*) == u8(0x61))
-      ), {
-        if((
-          (_to_lower((buf.add(usize(4))).*) == u8(0x73))
-          && (_to_lower((buf.add(usize(5))).*) == u8(0x63))
-        ), {
-          if((
-            (_to_lower((buf.add(usize(6))).*) == u8(0x72))
-            && (_to_lower((buf.add(usize(7))).*) == u8(0x69))
-          ), {
-            if((
-              (_to_lower((buf.add(usize(8))).*) == u8(0x70))
-              && (_to_lower((buf.add(usize(9))).*) == u8(0x74))
-            ), {
+  if(colon_pos == i32(10), {
+    if((_to_lower((buf.add(usize(0))).*) == u8(0x6A))
+    && (_to_lower((buf.add(usize(1))).*) == u8(0x61)), {
+      if((_to_lower((buf.add(usize(2))).*) == u8(0x76))
+      && (_to_lower((buf.add(usize(3))).*) == u8(0x61)), {
+        if((_to_lower((buf.add(usize(4))).*) == u8(0x73))
+        && (_to_lower((buf.add(usize(5))).*) == u8(0x63)), {
+          if((_to_lower((buf.add(usize(6))).*) == u8(0x72))
+          && (_to_lower((buf.add(usize(7))).*) == u8(0x69)), {
+            if((_to_lower((buf.add(usize(8))).*) == u8(0x70))
+            && (_to_lower((buf.add(usize(9))).*) == u8(0x74)), {
               return(false);
             });
           });
@@ -82,23 +72,15 @@ _check_protocol :: (fn(buf : *(u8), buf_len : i32) -> bool)({
   });
 
   // vbscript: (8 chars)
-  if((colon_pos == i32(8)), {
-    if((
-      (_to_lower((buf.add(usize(0))).*) == u8(0x76))
-      && (_to_lower((buf.add(usize(1))).*) == u8(0x62))
-    ), {
-      if((
-        (_to_lower((buf.add(usize(2))).*) == u8(0x73))
-        && (_to_lower((buf.add(usize(3))).*) == u8(0x63))
-      ), {
-        if((
-          (_to_lower((buf.add(usize(4))).*) == u8(0x72))
-          && (_to_lower((buf.add(usize(5))).*) == u8(0x69))
-        ), {
-          if((
-            (_to_lower((buf.add(usize(6))).*) == u8(0x70))
-            && (_to_lower((buf.add(usize(7))).*) == u8(0x74))
-          ), {
+  if(colon_pos == i32(8), {
+    if((_to_lower((buf.add(usize(0))).*) == u8(0x76))
+    && (_to_lower((buf.add(usize(1))).*) == u8(0x62)), {
+      if((_to_lower((buf.add(usize(2))).*) == u8(0x73))
+      && (_to_lower((buf.add(usize(3))).*) == u8(0x63)), {
+        if((_to_lower((buf.add(usize(4))).*) == u8(0x72))
+        && (_to_lower((buf.add(usize(5))).*) == u8(0x69)), {
+          if((_to_lower((buf.add(usize(6))).*) == u8(0x70))
+          && (_to_lower((buf.add(usize(7))).*) == u8(0x74)), {
             return(false);
           });
         });
@@ -107,44 +89,30 @@ _check_protocol :: (fn(buf : *(u8), buf_len : i32) -> bool)({
   });
 
   // file: (4 chars)
-  if((colon_pos == i32(4)), {
-    if((
-      (_to_lower((buf.add(usize(0))).*) == u8(0x66))
-      && (_to_lower((buf.add(usize(1))).*) == u8(0x69))
-    ), {
-      if((
-        (_to_lower((buf.add(usize(2))).*) == u8(0x6C))
-        && (_to_lower((buf.add(usize(3))).*) == u8(0x65))
-      ), {
+  if(colon_pos == i32(4), {
+    if((_to_lower((buf.add(usize(0))).*) == u8(0x66))
+    && (_to_lower((buf.add(usize(1))).*) == u8(0x69)), {
+      if((_to_lower((buf.add(usize(2))).*) == u8(0x6C))
+      && (_to_lower((buf.add(usize(3))).*) == u8(0x65)), {
         return(false);
       });
     });
   });
 
   // data: (4 chars) — block unless data:image/
-  if((colon_pos == i32(4)), {
-    if((
-      (_to_lower((buf.add(usize(0))).*) == u8(0x64))
-      && (_to_lower((buf.add(usize(1))).*) == u8(0x61))
-    ), {
-      if((
-        (_to_lower((buf.add(usize(2))).*) == u8(0x74))
-        && (_to_lower((buf.add(usize(3))).*) == u8(0x61))
-      ), {
+  if(colon_pos == i32(4), {
+    if((_to_lower((buf.add(usize(0))).*) == u8(0x64))
+    && (_to_lower((buf.add(usize(1))).*) == u8(0x61)), {
+      if((_to_lower((buf.add(usize(2))).*) == u8(0x74))
+      && (_to_lower((buf.add(usize(3))).*) == u8(0x61)), {
         // Allow data:image/ (11+ decoded bytes)
-        if((buf_len >= i32(11)), {
-          if((
-            (_to_lower((buf.add(usize(5))).*) == u8(0x69))
-            && (_to_lower((buf.add(usize(6))).*) == u8(0x6D))
-          ), {
-            if((
-              (_to_lower((buf.add(usize(7))).*) == u8(0x61))
-              && (_to_lower((buf.add(usize(8))).*) == u8(0x67))
-            ), {
-              if((
-                (_to_lower((buf.add(usize(9))).*) == u8(0x65))
-                && ((buf.add(usize(10))).* == u8(0x2F))
-              ), {
+        if(buf_len >= i32(11), {
+          if((_to_lower((buf.add(usize(5))).*) == u8(0x69))
+          && (_to_lower((buf.add(usize(6))).*) == u8(0x6D)), {
+            if((_to_lower((buf.add(usize(7))).*) == u8(0x61))
+            && (_to_lower((buf.add(usize(8))).*) == u8(0x67)), {
+              if((_to_lower((buf.add(usize(9))).*) == u8(0x65))
+              && ((buf.add(usize(10))).* == u8(0x2F)), {
                 return(true);
               });
             });
@@ -160,9 +128,9 @@ _check_protocol :: (fn(buf : *(u8), buf_len : i32) -> bool)({
 
 // Validate a link URL — reject javascript:, vbscript:, file:, data: (except data:image/)
 // Decodes HTML entities first to prevent protocol obfuscation (e.g. &#74;avascript:)
-validate_link_url :: (fn(src : *(u8), start : i32, end_pos : i32, decoded : *(ArrayList(u8))) -> bool)({
+validate_link_url :: (fn(src : *u8, start : i32, end_pos : i32, decoded : *ArrayList(u8)) -> bool)({
   (len : i32) = (end_pos - start);
-  if((len <= i32(0)), {
+  if(len <= i32(0), {
     return(true);
   });
 
@@ -175,9 +143,9 @@ validate_link_url :: (fn(src : *(u8), start : i32, end_pos : i32, decoded : *(Ar
   );
   while((i < max) && (i32(decoded.*.len()) < i32(32)), {
     (b : u8) = (src.add(usize(i))).*;
-    if((b == u8(0x26)), {
+    if(b == u8(0x26), {
       (decoded_end : i32) = try_decode_entity(src, i, end_pos, decoded);
-      if((decoded_end > i32(0)), {
+      if(decoded_end > i32(0), {
         i = decoded_end;
       }, {
         _ := decoded.*.push(b);
@@ -197,80 +165,80 @@ validate_link_url :: (fn(src : *(u8), start : i32, end_pos : i32, decoded : *(Ar
 
 // Parse link destination: either <...> or a bare URL
 // Returns end position or -1 on failure
-_parse_link_dest :: (fn(src : *(u8), start : i32, max : i32) -> i32)({
+_parse_link_dest :: (fn(src : *u8, start : i32, max : i32) -> i32)({
   (mut(pos) : i32) = start;
-  if((pos >= max), {
-    return((i32(0) - i32(1)));
+  if(pos >= max, {
+    return(i32(0) - i32(1));
   });
 
   (ch : i32) = i32((src.add(usize(pos))).*);
-  if((ch == i32(0x3C)), {
+  if(ch == i32(0x3C), {
     // <...> form
     pos = (pos + i32(1));
     (mut(found) : bool) = false;
-    while((pos < max) && !(found), {
+    while((pos < max) && !found, {
       (c : i32) = i32((src.add(usize(pos))).*);
-      if(((c == i32(0x0A)) || (c == i32(0x3C))), {
-        return((i32(0) - i32(1)));
+      if((c == i32(0x0A)) || (c == i32(0x3C)), {
+        return(i32(0) - i32(1));
       });
-      if((c == i32(0x3E)), {
+      if(c == i32(0x3E), {
         found = true;
       }, {
-        if((c == i32(0x5C)), {
+        if(c == i32(0x5C), {
           pos = (pos + i32(1));
-          if((pos >= max), {
-            return((i32(0) - i32(1)));
+          if(pos >= max, {
+            return(i32(0) - i32(1));
           });
         });
         pos = (pos + i32(1));
       });
     });
-    if(!(found), {
-      return((i32(0) - i32(1)));
+    if(!found, {
+      return(i32(0) - i32(1));
     });
-    (pos + i32(1))
+    pos + i32(1)
   }, {
     // Bare URL: no spaces/newlines, balanced parens
     (mut(level) : i32) = i32(0);
     (mut(done) : bool) = false;
-    while((pos < max) && !(done), {
+    while((pos < max) && !done, {
       (c : i32) = i32((src.add(usize(pos))).*);
-      if((is_space(c) || (c == i32(0x0A))), {
+      if(is_space(c) || (c == i32(0x0A)), {
         done = true;
       }, {
-        if((c == i32(0x28)), {
+        if(c == i32(0x28), {
           level = (level + i32(1));
-          if((level > i32(32)), {
-            return((i32(0) - i32(1)));
+          if(level > i32(32), {
+            return(i32(0) - i32(1));
           });
         }, {
-          if((c == i32(0x29)), {
-            if((level <= i32(0)), {
+          if(c == i32(0x29), {
+            if(level <= i32(0), {
               done = true;
             }, {
               level = (level - i32(1));
             });
           }, {
-            if((c == i32(0x5C)), {
+            if(c == i32(0x5C), {
               // Don't let backslash escape spaces in link destinations
-              if((((pos + i32(1)) < max) && (i32((src.add(usize((pos + i32(1))))).*) == i32(0x20))), {
+              if(((pos + i32(1)) < max) && (i32((src.add(usize(pos + i32(1)))).*) == i32(0x20)), {
                 done = true;
               }, {
                 pos = (pos + i32(1));
-                if((pos >= max), {
-                  return((i32(0) - i32(1)));
+                if(pos >= max, {
+                  return(i32(0) - i32(1));
                 });
               });
             });
           });
         });
-        if(!(done), {
+        if(!done, {
           pos = (pos + i32(1));
         });
       });
     });
-    if((level != i32(0)), {
-      return((i32(0) - i32(1)));
+    if(level != i32(0), {
+      return(i32(0) - i32(1));
     });
     pos
   })
@@ -278,15 +246,15 @@ _parse_link_dest :: (fn(src : *(u8), start : i32, max : i32) -> i32)({
 
 // Parse link title: "...", '...', or (...)
 // Returns end position (after closing quote) or -1
-_parse_link_title :: (fn(src : *(u8), start : i32, max : i32) -> i32)({
+_parse_link_title :: (fn(src : *u8, start : i32, max : i32) -> i32)({
   (mut(pos) : i32) = start;
-  if((pos >= max), {
-    return((i32(0) - i32(1)));
+  if(pos >= max, {
+    return(i32(0) - i32(1));
   });
 
   (marker : i32) = i32((src.add(usize(pos))).*);
-  if(((marker != i32(0x22)) && ((marker != i32(0x27)) && (marker != i32(0x28)))), {
-    return((i32(0) - i32(1)));
+  if((marker != i32(0x22)) && ((marker != i32(0x27)) && (marker != i32(0x28))), {
+    return(i32(0) - i32(1));
   });
 
   (close_marker : i32) = cond(
@@ -296,43 +264,43 @@ _parse_link_title :: (fn(src : *(u8), start : i32, max : i32) -> i32)({
 
   pos = (pos + i32(1));
   (mut(found) : bool) = false;
-  while((pos < max) && !(found), {
+  while((pos < max) && !found, {
     (c : i32) = i32((src.add(usize(pos))).*);
-    if((c == close_marker), {
+    if(c == close_marker, {
       found = true;
     }, {
       // Opening paren inside (...) title is not allowed (even unescaped)
-      if(((marker == i32(0x28)) && (c == i32(0x28))), {
-        return((i32(0) - i32(1)));
+      if((marker == i32(0x28)) && (c == i32(0x28)), {
+        return(i32(0) - i32(1));
       });
-      if((c == i32(0x5C)), {
+      if(c == i32(0x5C), {
         pos = (pos + i32(1));
       });
     });
     pos = (pos + i32(1));
   });
-  if(!(found), {
-    return((i32(0) - i32(1)));
+  if(!found, {
+    return(i32(0) - i32(1));
   });
   pos
 });
 
 // Find matching ] for an opening [ starting at pos
-_find_close_bracket :: (fn(src : *(u8), start : i32, max : i32) -> i32)({
+_find_close_bracket :: (fn(src : *u8, start : i32, max : i32) -> i32)({
   (mut(pos) : i32) = start;
   (mut(level) : i32) = i32(1);
   while((pos < max) && (level > i32(0)), {
     (c : i32) = i32((src.add(usize(pos))).*);
-    if((c == i32(0x5C)), {
+    if(c == i32(0x5C), {
       pos = (pos + i32(2));
     }, {
-      if((c == i32(0x5B)), {
+      if(c == i32(0x5B), {
         level = (level + i32(1));
         pos = (pos + i32(1));
       }, {
-        if((c == i32(0x5D)), {
+        if(c == i32(0x5D), {
           level = (level - i32(1));
-          if((level > i32(0)), {
+          if(level > i32(0), {
             pos = (pos + i32(1));
           });
         }, {
@@ -341,11 +309,11 @@ _find_close_bracket :: (fn(src : *(u8), start : i32, max : i32) -> i32)({
       });
     });
   });
-  if((level == i32(0)), pos, (i32(0) - i32(1)))
+  if(level == i32(0), pos, i32(0) - i32(1))
 });
 
 // Normalize a reference label: trim, collapse whitespace, lowercase ASCII
-_normalize_label :: (fn(src : *(u8), start : i32, end : i32) -> String)({
+_normalize_label :: (fn(src : *u8, start : i32, end : i32) -> String)({
   (mut(result) : ArrayList(u8)) = ArrayList(u8).new();
   (mut(p) : i32) = start;
   (mut(last_was_space) : bool) = true;
@@ -353,8 +321,8 @@ _normalize_label :: (fn(src : *(u8), start : i32, end : i32) -> String)({
   while(p < end, {
     (b : u8) = (src.add(usize(p))).*;
     (ch_byte : i32) = i32(b);
-    if((is_space(ch_byte) || (ch_byte == i32(0x0A))), {
-      if(!(last_was_space), {
+    if(is_space(ch_byte) || (ch_byte == i32(0x0A)), {
+      if(!last_was_space, {
         _ := result.push(u8(0x20));
         last_was_space = true;
       });
@@ -364,25 +332,25 @@ _normalize_label :: (fn(src : *(u8), start : i32, end : i32) -> String)({
       // Decode UTF-8 to get codepoint
       (mut(cp) : i32) = i32(0);
       (mut(bytes_consumed) : i32) = i32(1);
-      if((ch_byte < i32(0x80)), {
+      if(ch_byte < i32(0x80), {
         cp = ch_byte;
-      }, if(((ch_byte >= i32(0xC0)) && (ch_byte < i32(0xE0))), {
-        if(((p + i32(1)) < end), {
-          cp = (((ch_byte - i32(0xC0)) * i32(64)) + (i32((src.add(usize((p + i32(1))))).*) - i32(0x80)));
+      }, if((ch_byte >= i32(0xC0)) && (ch_byte < i32(0xE0)), {
+        if((p + i32(1)) < end, {
+          cp = (((ch_byte - i32(0xC0)) * i32(64)) + (i32((src.add(usize(p + i32(1)))).*) - i32(0x80)));
           bytes_consumed = i32(2);
         }, {
           cp = ch_byte;
         });
-      }, if(((ch_byte >= i32(0xE0)) && (ch_byte < i32(0xF0))), {
-        if(((p + i32(2)) < end), {
-          cp = ((((ch_byte - i32(0xE0)) * i32(4096)) + ((i32((src.add(usize((p + i32(1))))).*) - i32(0x80)) * i32(64))) + (i32((src.add(usize((p + i32(2))))).*) - i32(0x80)));
+      }, if((ch_byte >= i32(0xE0)) && (ch_byte < i32(0xF0)), {
+        if((p + i32(2)) < end, {
+          cp = (((ch_byte - i32(0xE0)) * i32(4096)) + ((i32((src.add(usize(p + i32(1)))).*) - i32(0x80)) * i32(64)) + (i32((src.add(usize(p + i32(2)))).*) - i32(0x80)));
           bytes_consumed = i32(3);
         }, {
           cp = ch_byte;
         });
-      }, if(((ch_byte >= i32(0xF0)) && (ch_byte < i32(0xF8))), {
-        if(((p + i32(3)) < end), {
-          cp = (((((ch_byte - i32(0xF0)) * i32(262144)) + ((i32((src.add(usize((p + i32(1))))).*) - i32(0x80)) * i32(4096))) + ((i32((src.add(usize((p + i32(2))))).*) - i32(0x80)) * i32(64))) + (i32((src.add(usize((p + i32(3))))).*) - i32(0x80)));
+      }, if((ch_byte >= i32(0xF0)) && (ch_byte < i32(0xF8)), {
+        if((p + i32(3)) < end, {
+          cp = (((ch_byte - i32(0xF0)) * i32(262144)) + ((i32((src.add(usize(p + i32(1)))).*) - i32(0x80)) * i32(4096)) + ((i32((src.add(usize(p + i32(2)))).*) - i32(0x80)) * i32(64)) + (i32((src.add(usize(p + i32(3)))).*) - i32(0x80)));
           bytes_consumed = i32(4);
         }, {
           cp = ch_byte;
@@ -394,38 +362,38 @@ _normalize_label :: (fn(src : *(u8), start : i32, end : i32) -> String)({
       p = (p + bytes_consumed);
 
       // Multi-char expansions
-      if((cp == i32(0x130)), {
+      if(cp == i32(0x130), {
         // İ → I + combining dot above (0x49 + 0x0307)
         _ := result.push(u8(0x49));
         _ := result.push(u8(0xCC));
         _ := result.push(u8(0x87));
-      }, if((cp == i32(0xDF)), {
+      }, if(cp == i32(0xDF), {
         _ := result.push(u8(0x53));
         _ := result.push(u8(0x53));
-      }, if((cp == i32(0x1E9E)), {
+      }, if(cp == i32(0x1E9E), {
         _ := result.push(u8(0x53));
         _ := result.push(u8(0x53));
-      }, if((cp == i32(0xFB00)), {
+      }, if(cp == i32(0xFB00), {
         _ := result.push(u8(0x46));
         _ := result.push(u8(0x46));
-      }, if((cp == i32(0xFB01)), {
+      }, if(cp == i32(0xFB01), {
         _ := result.push(u8(0x46));
         _ := result.push(u8(0x49));
-      }, if((cp == i32(0xFB02)), {
+      }, if(cp == i32(0xFB02), {
         _ := result.push(u8(0x46));
         _ := result.push(u8(0x4C));
-      }, if((cp == i32(0xFB03)), {
+      }, if(cp == i32(0xFB03), {
         _ := result.push(u8(0x46));
         _ := result.push(u8(0x46));
         _ := result.push(u8(0x49));
-      }, if((cp == i32(0xFB04)), {
+      }, if(cp == i32(0xFB04), {
         _ := result.push(u8(0x46));
         _ := result.push(u8(0x46));
         _ := result.push(u8(0x4C));
-      }, if((cp == i32(0xFB05)), {
+      }, if(cp == i32(0xFB05), {
         _ := result.push(u8(0x53));
         _ := result.push(u8(0x54));
-      }, if((cp == i32(0xFB06)), {
+      }, if(cp == i32(0xFB06), {
         _ := result.push(u8(0x53));
         _ := result.push(u8(0x54));
       }, {
@@ -447,27 +415,27 @@ _normalize_label :: (fn(src : *(u8), start : i32, end : i32) -> String)({
           (cp == i32(0x212B)) => i32(0xC5),
           true => cp
         );
-        if((upper < i32(0x80)), {
+        if(upper < i32(0x80), {
           _ := result.push(u8(upper));
-        }, if((upper < i32(0x800)), {
-          _ := result.push(u8((i32(0xC0) + (upper / i32(64)))));
-          _ := result.push(u8((i32(0x80) + (upper % i32(64)))));
-        }, if((upper < i32(0x10000)), {
-          _ := result.push(u8((i32(0xE0) + (upper / i32(4096)))));
-          _ := result.push(u8((i32(0x80) + ((upper / i32(64)) % i32(64)))));
-          _ := result.push(u8((i32(0x80) + (upper % i32(64)))));
+        }, if(upper < i32(0x800), {
+          _ := result.push(u8(i32(0xC0) + (upper / i32(64))));
+          _ := result.push(u8(i32(0x80) + (upper % i32(64))));
+        }, if(upper < i32(0x10000), {
+          _ := result.push(u8(i32(0xE0) + (upper / i32(4096))));
+          _ := result.push(u8(i32(0x80) + ((upper / i32(64)) % i32(64))));
+          _ := result.push(u8(i32(0x80) + (upper % i32(64))));
         }, {
-          _ := result.push(u8((i32(0xF0) + (upper / i32(262144)))));
-          _ := result.push(u8((i32(0x80) + ((upper / i32(4096)) % i32(64)))));
-          _ := result.push(u8((i32(0x80) + ((upper / i32(64)) % i32(64)))));
-          _ := result.push(u8((i32(0x80) + (upper % i32(64)))));
+          _ := result.push(u8(i32(0xF0) + (upper / i32(262144))));
+          _ := result.push(u8(i32(0x80) + ((upper / i32(4096)) % i32(64))));
+          _ := result.push(u8(i32(0x80) + ((upper / i32(64)) % i32(64))));
+          _ := result.push(u8(i32(0x80) + (upper % i32(64))));
         })));
       }))))))))));
     });
   });
   // Trim trailing space
-  if(((result.len() > usize(0)) && (result((result.len() - usize(1))) == u8(0x20))), {
-    result.truncate((result.len() - usize(1)));
+  if((result.len() > usize(0)) && (result(result.len() - usize(1)) == u8(0x20)), {
+    result.truncate(result.len() - usize(1));
   });
   String.from_bytes(result)
 });
@@ -475,7 +443,7 @@ _normalize_label :: (fn(src : *(u8), start : i32, end : i32) -> String)({
 // Resolve emphasis/strong/strikethrough pairs for delimiters in range [start_idx, end_idx).
 // Shrinks text tokens and appends resolved pairs to state.resolved_pairs.
 // After calling, the caller should truncate delimiters to start_idx.
-_resolve_scoped_emphasis :: (fn(state : *(InlineState), start_idx : i32, end_idx : i32) -> unit)({
+_resolve_scoped_emphasis :: (fn(state : *InlineState, start_idx : i32, end_idx : i32) -> unit)({
   (mut(closer_idx) : i32) = start_idx;
 
   while(closer_idx < end_idx, {
@@ -484,29 +452,29 @@ _resolve_scoped_emphasis :: (fn(state : *(InlineState), start_idx : i32, end_idx
     (is_strike : bool) = (i32(closer.marker) == i32(0x7E));
     (is_mark : bool) = (i32(closer.marker) == i32(0x3D));
 
-    if((closer.close && ((is_em_marker || is_strike) || is_mark)), {
+    if(closer.close && (is_em_marker || is_strike || is_mark), {
       (mut(keep_matching) : bool) = (closer.length > i32(0));
       while(keep_matching, {
         (mut(opener_idx) : i32) = (closer_idx - i32(1));
         (mut(found) : bool) = false;
 
         // Only search back to start_idx — don't cross link scope boundary
-        while((opener_idx >= start_idx) && !(found), {
+        while((opener_idx >= start_idx) && !found, {
           (opener : Delimiter) = state.*.delimiters(usize(opener_idx));
-          if(((opener.marker == closer.marker) && (opener.open && (opener.length > i32(0)))), {
+          if((opener.marker == closer.marker) && (opener.open && (opener.length > i32(0))), {
             (mut(skip) : bool) = false;
             if(is_em_marker, {
-              if(((closer.open || opener.close) && (((opener.length + closer.length) % i32(3)) == i32(0))), {
-                if((((opener.length % i32(3)) != i32(0)) || ((closer.length % i32(3)) != i32(0))), {
+              if((closer.open || opener.close) && (((opener.length + closer.length) % i32(3)) == i32(0)), {
+                if(((opener.length % i32(3)) != i32(0)) || ((closer.length % i32(3)) != i32(0)), {
                   skip = true;
                 });
               });
             });
             // Mark/strikethrough require at least 2 chars to pair
-            if(((is_mark || is_strike) && ((opener.length < i32(2)) || (closer.length < i32(2)))), {
+            if((is_mark || is_strike) && ((opener.length < i32(2)) || (closer.length < i32(2))), {
               skip = true;
             });
-            if(!(skip), {
+            if(!skip, {
               found = true;
             }, {
               opener_idx = (opener_idx - i32(1));
@@ -633,7 +601,7 @@ _resolve_scoped_emphasis :: (fn(state : *(InlineState), start_idx : i32, end_idx
 // Phase 1: Push a bracket marker when [ or ![ is encountered.
 // The inline parser continues parsing content after the bracket,
 // so emphasis/code/etc inside will be properly tokenized.
-inline_link_open :: (fn(state : *(InlineState)) -> bool)({
+inline_link_open :: (fn(state : *InlineState) -> bool)({
   (pos : i32) = state.*.pos;
   (max : i32) = state.*.pos_max;
 
@@ -641,9 +609,9 @@ inline_link_open :: (fn(state : *(InlineState)) -> bool)({
 
   (mut(is_image) : bool) = false;
   (mut(bracket_pos) : i32) = pos;
-  if((ch == i32(0x21)), {
-    if(((pos + i32(1)) < max), {
-      if((i32((state.*.src_ptr.add(usize((pos + i32(1))))).*) == i32(0x5B)), {
+  if(ch == i32(0x21), {
+    if((pos + i32(1)) < max, {
+      if(i32((state.*.src_ptr.add(usize(pos + i32(1)))).*) == i32(0x5B), {
         is_image = true;
         bracket_pos = (pos + i32(2));
       }, {
@@ -653,12 +621,12 @@ inline_link_open :: (fn(state : *(InlineState)) -> bool)({
       return(false);
     });
   }, {
-    if((ch == i32(0x5B)), {
+    if(ch == i32(0x5B), {
       // For non-image links, check if link nesting is too deep; links cannot
       // nest inside links (but images can nest inside links) —
       // issues/fixed/2026-10-18-an-empty-struct-literal-is-accepted-where-unit-is-expected.md
       // (in the Yo compiler): a brace group without a semicolon is a record.
-      if(((state.*.link_level > i32(0)) && !(is_image)), ());
+      if((state.*.link_level > i32(0)) && !is_image, ());
       bracket_pos = (pos + i32(1));
     }, {
       return(false);
@@ -671,9 +639,9 @@ inline_link_open :: (fn(state : *(InlineState)) -> bool)({
   // Record token index for the [ marker (we emit a placeholder text token)
   (tok_idx : i32) = i32(state.*.tokens.len());
   if(is_image, {
-    _ := state.*.tokens.push(InlineToken.text(pos, (pos + i32(2)), state.*.level));
+    _ := state.*.tokens.push(InlineToken.text(pos, pos + i32(2), state.*.level));
   }, {
-    _ := state.*.tokens.push(InlineToken.text(pos, (pos + i32(1)), state.*.level));
+    _ := state.*.tokens.push(InlineToken.text(pos, pos + i32(1), state.*.level));
   });
 
   // Push link marker
@@ -695,29 +663,29 @@ inline_link_open :: (fn(state : *(InlineState)) -> bool)({
 
 // Phase 2: When ] is encountered, try to resolve as link/image.
 // Scans backward in link_markers for a matching [.
-inline_link_close :: (fn(state : *(InlineState)) -> bool)({
+inline_link_close :: (fn(state : *InlineState) -> bool)({
   (pos : i32) = state.*.pos;
   (max : i32) = state.*.pos_max;
 
-  if((i32((state.*.src_ptr.add(usize(pos))).*) != i32(0x5D)), {
+  if(i32((state.*.src_ptr.add(usize(pos))).*) != i32(0x5D), {
     return(false);
   });
 
   // Find last active link marker, but handle inactive markers specially
   // when inside an image context (active image marker exists before them).
   (mut(marker_idx) : i32) = (i32(state.*.link_markers.len()) - i32(1));
-  if((marker_idx < i32(0)), {
+  if(marker_idx < i32(0), {
     return(false);
   });
 
-  if(!(state.*.link_markers(usize(marker_idx)).active), {
+  if(!state.*.link_markers(usize(marker_idx)).active, {
     // Last marker is inactive. Check if there's an active image marker before it.
     // If yes, consume this inactive marker as text (so the image can match
     // the correct outer ]). If no, skip it and search for an active marker.
     (mut(has_earlier_image) : bool) = false;
     (mut(j) : i32) = i32(0);
-    while((j < marker_idx) && !(has_earlier_image), {
-      if((state.*.link_markers(usize(j)).is_image && state.*.link_markers(usize(j)).active), {
+    while((j < marker_idx) && !has_earlier_image, {
+      if(state.*.link_markers(usize(j)).is_image && state.*.link_markers(usize(j)).active, {
         has_earlier_image = true;
       });
       j = (j + i32(1));
@@ -731,14 +699,14 @@ inline_link_close :: (fn(state : *(InlineState)) -> bool)({
       // Normal case: skip inactive markers and search for active one
       marker_idx = (marker_idx - i32(1));
       (mut(found_marker) : bool) = false;
-      while((marker_idx >= i32(0)) && !(found_marker), {
+      while((marker_idx >= i32(0)) && !found_marker, {
         if(state.*.link_markers(usize(marker_idx)).active, {
           found_marker = true;
         }, {
           marker_idx = (marker_idx - i32(1));
         });
       });
-      if(!(found_marker), {
+      if(!found_marker, {
         return(false);
       });
     });
@@ -761,7 +729,7 @@ inline_link_close :: (fn(state : *(InlineState)) -> bool)({
   (mut(ref_title) : String) = ``;
   (mut(is_ref) : bool) = false;
 
-  if(((after_close < max) && (i32((state.*.src_ptr.add(usize(after_close))).*) == i32(0x28))), {
+  if((after_close < max) && (i32((state.*.src_ptr.add(usize(after_close))).*) == i32(0x28)), {
     // Inline link: [text](url "title")
     (mut(p) : i32) = (after_close + i32(1));
 
@@ -773,8 +741,8 @@ inline_link_close :: (fn(state : *(InlineState)) -> bool)({
     // Parse destination
     (dest_start : i32) = p;
     (dest_result : i32) = _parse_link_dest(state.*.src_ptr, p, max);
-    if((dest_result >= i32(0)), {
-      if((i32((state.*.src_ptr.add(usize(dest_start))).*) == i32(0x3C)), {
+    if(dest_result >= i32(0), {
+      if(i32((state.*.src_ptr.add(usize(dest_start))).*) == i32(0x3C), {
         href_start = (dest_start + i32(1));
         href_end = (dest_result - i32(1));
       }, {
@@ -790,9 +758,9 @@ inline_link_close :: (fn(state : *(InlineState)) -> bool)({
       });
 
       // Try parse title
-      if((p != saved_p), {
+      if(p != saved_p, {
         (title_result : i32) = _parse_link_title(state.*.src_ptr, p, max);
-        if((title_result >= i32(0)), {
+        if(title_result >= i32(0), {
           title_start = (p + i32(1));
           title_end = (title_result - i32(1));
           p = title_result;
@@ -804,21 +772,21 @@ inline_link_close :: (fn(state : *(InlineState)) -> bool)({
         p = (p + i32(1));
       });
 
-      if(((p < max) && (i32((state.*.src_ptr.add(usize(p))).*) == i32(0x29))), {
+      if((p < max) && (i32((state.*.src_ptr.add(usize(p))).*) == i32(0x29)), {
         link_end = (p + i32(1));
       });
     });
   });
 
-  if((link_end < i32(0)), {
+  if(link_end < i32(0), {
     // Try reference: [text][label], [text][], [text]
     (mut(ref_start) : i32) = (i32(0) - i32(1));
     (mut(ref_end) : i32) = (i32(0) - i32(1));
-    if(((after_close < max) && (i32((state.*.src_ptr.add(usize(after_close))).*) == i32(0x5B))), {
+    if((after_close < max) && (i32((state.*.src_ptr.add(usize(after_close))).*) == i32(0x5B)), {
       (label_start : i32) = (after_close + i32(1));
       (label_end_pos : i32) = _find_close_bracket(state.*.src_ptr, label_start, max);
-      if((label_end_pos >= i32(0)), {
-        if((label_end_pos > label_start), {
+      if(label_end_pos >= i32(0), {
+        if(label_end_pos > label_start, {
           ref_start = label_start;
           ref_end = label_end_pos;
           link_end = (label_end_pos + i32(1));
@@ -835,9 +803,9 @@ inline_link_close :: (fn(state : *(InlineState)) -> bool)({
       link_end = after_close;
     });
 
-    if((ref_start >= i32(0)), {
+    if(ref_start >= i32(0), {
       (label : String) = _normalize_label(state.*.src_ptr, ref_start, ref_end);
-      if((label.len() > usize(0)), {
+      if(label.len() > usize(0), {
         // `Reference` holds `String`s, which are move-only, so read the two
         // fields in place through the map's index and clone them out.
         if(state.*.env.*.references.contains_key(&label), {
@@ -848,15 +816,15 @@ inline_link_close :: (fn(state : *(InlineState)) -> bool)({
       });
     });
 
-    if(!(is_ref), {
+    if(!is_ref, {
       // Could not resolve — deactivate this marker
       addr_of(state.*.link_markers(usize(marker_idx))).*.active = false;
       return(false);
     });
   });
 
-  if(!(is_ref), {
-    if(!(validate_link_url(state.*.src_ptr, href_start, href_end, (addr_of(state.*._validate_buf)))), {
+  if(!is_ref, {
+    if(!validate_link_url(state.*.src_ptr, href_start, href_end, addr_of(state.*._validate_buf)), {
       addr_of(state.*.link_markers(usize(marker_idx))).*.active = false;
       return(false);
     });
@@ -871,7 +839,7 @@ inline_link_close :: (fn(state : *(InlineState)) -> bool)({
   // can't cross link boundaries, then truncate delimiters.
   (delim_start : i32) = marker.delimiters_count;
   (delim_end : i32) = i32(state.*.delimiters.len());
-  if((delim_end > delim_start), {
+  if(delim_end > delim_start, {
     _resolve_scoped_emphasis(state, delim_start, delim_end);
     state.*.delimiters.truncate(usize(delim_start));
   });
@@ -885,7 +853,7 @@ inline_link_close :: (fn(state : *(InlineState)) -> bool)({
   );
 
   if(is_ref, {
-    (tok_ptr : *(InlineToken)) = addr_of(state.*.tokens(usize(open_token_idx)));
+    (tok_ptr : *InlineToken) = addr_of(state.*.tokens(usize(open_token_idx)));
     tok_ptr.* = InlineToken(
       type_name : open_type,
       start : i32(0),
@@ -905,7 +873,7 @@ inline_link_close :: (fn(state : *(InlineState)) -> bool)({
       hidden : false
     );
   }, {
-    (tok_ptr : *(InlineToken)) = addr_of(state.*.tokens(usize(open_token_idx)));
+    (tok_ptr : *InlineToken) = addr_of(state.*.tokens(usize(open_token_idx)));
     tok_ptr.* = InlineToken(
       type_name : open_type,
       start : href_start,
@@ -931,13 +899,13 @@ inline_link_close :: (fn(state : *(InlineState)) -> bool)({
     is_image => .ImageClose,
     true => .LinkClose
   );
-  _ := state.*.tokens.push(InlineToken.simple(close_type, (i32(0) - i32(1)), state.*.level));
+  _ := state.*.tokens.push(InlineToken.simple(close_type, i32(0) - i32(1), state.*.level));
 
   // For non-image links, deactivate all earlier link markers (links can't nest)
-  if(!(is_image), {
+  if(!is_image, {
     (mut(i) : i32) = i32(0);
     while(i < marker_idx, {
-      if(!(state.*.link_markers(usize(i)).is_image), {
+      if(!state.*.link_markers(usize(i)).is_image, {
         addr_of(state.*.link_markers(usize(i))).*.active = false;
       });
       i = (i + i32(1));

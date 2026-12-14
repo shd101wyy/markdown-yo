@@ -46,7 +46,7 @@ inline_emoji :: (fn(state : *InlineState) -> bool)({
   });
 
   // Validate: look up the name (between the colons)
-  (name_ptr : *u8) = (state.*.src_ptr.add(usize(pos + i32(1))));
+  (name_ptr : *u8) = state.*.src_ptr.add(usize(pos + i32(1)));
   (name_len : i32) = (p - pos - i32(1));
 
   state.*.entity_buf.clear();

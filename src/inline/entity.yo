@@ -132,7 +132,7 @@ inline_entity :: (fn(state : *InlineState) -> bool)({
       if((p < max) && (i32((state.*.src_ptr.add(usize(p))).*) == i32(0x3B)), {
         // Validate: check if entity name is known
         state.*.entity_buf.clear();
-        (name_ptr : *u8) = (state.*.src_ptr.add(usize(pos + i32(1))));
+        (name_ptr : *u8) = state.*.src_ptr.add(usize(pos + i32(1)));
         if(decode_named_entity(name_ptr, name_len, addr_of(state.*.entity_buf)), {
           state.*.push_pending();
           _ := state.*.tokens.push(

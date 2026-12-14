@@ -737,7 +737,7 @@ impl(
                 np = (np + i32(1));
               });
               if((np < end) && (i32((self.*.src_ptr.add(usize(np))).*) == i32(0x3B)), {
-                (name_ptr : *u8) = (self.*.src_ptr.add(usize(i + i32(1))));
+                (name_ptr : *u8) = self.*.src_ptr.add(usize(i + i32(1)));
                 self.*.entity_buf.clear();
                 if(decode_named_entity(name_ptr, nlen, addr_of(self.*.entity_buf)), {
                   match(
@@ -1658,7 +1658,7 @@ impl(
     });
     // Named entity — decode into temp buffer then HTML-escape into output
     // Entity format: &name; — name starts at start+1, ends at end-1
-    (name_ptr : *u8) = (self.*.src_ptr.add(usize(start + i32(1))));
+    (name_ptr : *u8) = self.*.src_ptr.add(usize(start + i32(1)));
     (name_len : i32) = (end - start - i32(2));
     self.*.entity_buf.clear();
     if(decode_named_entity(name_ptr, name_len, addr_of(self.*.entity_buf)), {
@@ -1677,7 +1677,7 @@ impl(
   // Decode at render time (same approach as entity)
   emoji : (fn(self : *Self, start : i32, end : i32) -> unit)({
     // Name is between the colons: start+1 to end-1
-    (name_ptr : *u8) = (self.*.src_ptr.add(usize(start + i32(1))));
+    (name_ptr : *u8) = self.*.src_ptr.add(usize(start + i32(1)));
     (name_len : i32) = (end - start - i32(2));
     self.*.entity_buf.clear();
     if(lookup_emoji(name_ptr, name_len, addr_of(self.*.entity_buf)), {

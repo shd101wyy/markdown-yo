@@ -49,6 +49,12 @@ const suites = [
     opts: { html: true, langPrefix: "", typographer: true, linkify: true },
     yoFlags: ["--html", "--typographer", "--no-lang-prefix"],
   },
+  {
+    name: "linkify",
+    file: "markdown_it/linkify.txt",
+    opts: { html: true, langPrefix: "", typographer: true, linkify: true },
+    yoFlags: ["--html", "--linkify", "--typographer", "--no-lang-prefix"],
+  },
   { name: "fatal", file: "markdown_it/fatal.txt", opts: {}, yoFlags: [] },
   {
     name: "normalize",

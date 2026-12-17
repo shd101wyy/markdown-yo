@@ -56,18 +56,52 @@ Render a Markdown string to HTML.
 
 **`RenderOptions`:**
 
+Every option is optional. The extensions in the table are off by default; tables and strikethrough are on, as in GitHub-flavored Markdown, unless `commonmark` is set.
+
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `commonmark` | `boolean` | `false` | Use CommonMark-compliant parsing |
 | `html` | `boolean` | `false` | Allow raw HTML tags in output |
-| `typographer` | `boolean` | `false` | Enable typographic replacements (`"` → `"`, `--` → `—`, etc.) |
+| `typographer` | `boolean` | `false` | Enable typographic replacements (`"` → `“`, `--` → `—`, etc.) |
+| `breaks` | `boolean` | `false` | Turn a newline inside a paragraph into `<br>` |
+| `xhtmlOut` | `boolean` | `false` | Self-close tags: `<br />` instead of `<br>` |
+| `linkify` | `boolean` | `false` | Turn bare addresses into links |
+| `langPrefix` | `string` | `"language-"` | CSS class prefix of fenced code blocks |
 | `subscript` | `boolean` | `false` | Enable `~subscript~` syntax → `<sub>` |
 | `superscript` | `boolean` | `false` | Enable `^superscript^` syntax → `<sup>` |
 | `mark` | `boolean` | `false` | Enable `==highlight==` syntax → `<mark>` |
 | `math` | `boolean` | `false` | Enable `$inline$` and `$$block$$` math syntax |
-| `fullFeatures` | `boolean` | `false` | Enable all optional features at once |
+| `mathInlineDelimiters` | `string[][]` | `[["$", "$"]]` | Inline math pairs; they replace the default |
+| `mathBlockDelimiters` | `string[][]` | `[["$$", "$$"]]` | Block math pairs; they replace the default |
+| `emoji` | `boolean` | `false` | Enable `:smile:` shortcodes and Font Awesome `:fa-camera:` |
+| `wikilink` | `boolean` | `false` | Enable `[[page]]` and `[[page\|text]]` |
+| `wikilinkGithubStyle` | `boolean` | `false` | Read `[[text \| link]]` as GitHub does: text first |
+| `critic` | `boolean` | `false` | Enable critic markup (`{++add++}`, `{--del--}`, etc.) |
+| `tag` | `boolean` | `false` | Enable inline `#tags` |
+| `attributes` | `boolean` | `false` | Enable `{#id .class key=value}` after headings, links and images |
+| `colonFence` | `boolean` | `false` | Enable `:::` fences: diagram code blocks and divs |
+| `html5Embed` | `boolean` | `false` | Enable audio and video embeds |
+| `html5EmbedUseImageSyntax` | `boolean` | `true` | Embed through the image syntax |
+| `html5EmbedUseLinkSyntax` | `boolean` | `false` | Embed through the link syntax |
+| `html5EmbedAllowHttp` | `boolean` | `false` | Embed `http:`, `https:` and `//` addresses |
+| `html5EmbedAudioAttributes` | `string` | `controls preload="metadata"` | Attributes of the `<audio>` element |
+| `html5EmbedVideoAttributes` | `string` | `controls preload="metadata"` | Attributes of the `<video>` element |
+| `embedding` | `boolean` | `false` | Enable `![@embedding](…){embedding=…}` |
+| `abbr` | `boolean` | `false` | Enable abbreviations (`*[abbr]: expansion`) |
+| `deflist` | `boolean` | `false` | Enable definition lists (`Term` + `: Definition`) |
+| `admonition` | `boolean` | `false` | Enable admonition blocks (`!!! type`, `??? type`, `???+ type`) |
+| `callout` | `boolean` | `false` | Enable callout blocks (`> [!type] title`) |
+| `footnote` | `boolean` | `false` | Enable footnotes (`[^id]` references and `^[inline]`) |
+| `codeBlockRole` | `boolean` | `false` | Render fenced code as `<pre data-role="codeBlock" …>`, the shape crossnote's enhancers read |
+| `sourceMap` | `boolean` | `false` | Emit `data-source-line` attributes on block elements |
+| `svgDataUri` | `boolean` | `false` | Allow `data:image/svg+xml` addresses in links and images |
+| `fullFeatures` | `boolean` | `false` | Turn on every extension: `subscript` through `footnote`, and `attributes`, `colonFence`, `tag`, `html5Embed` and `embedding` |
 
 **Returns:** `string` — the rendered HTML
+
+`fullFeatures` does not touch `html`, `typographer`, `breaks`, `linkify`, `xhtmlOut`, `codeBlockRole`, `sourceMap`, `svgDataUri` or `wikilinkGithubStyle`: set those yourself. Tables and strikethrough are on unless `commonmark` is set; `fullFeatures` does not force them back on, as the CLI's `--full-features` does.
+
+To render the way [crossnote](https://github.com/shd101wyy/crossnote) does, see [crossnote parity](../README.md#crossnote-parity) in the README; the options there are the same names with a capital first letter (`--code-block-role` is `codeBlockRole`).
 
 ---
 
@@ -151,10 +185,11 @@ const html: string = md.render("# Hello", opts);
 - **Fenced code blocks** — with language info strings
 - **HTML passthrough** — when `html: true` is set
 - **Typographic replacements** — when `typographer: true` is set
-- **Subscript** — `~text~` → `<sub>text</sub>` (when `subscript: true`)
-- **Superscript** — `^text^` → `<sup>text</sup>` (when `superscript: true`)
-- **Mark/Highlight** — `==text==` → `<mark>text</mark>` (when `mark: true`)
-- **Math** — `$inline$` and `$$block$$` math (when `math: true`)
+- **`breaks`** — a newline inside a paragraph becomes `<br>` (when `breaks: true`)
+- **Linkify** — bare addresses become links (when `linkify: true`)
+- **Inline extensions** — subscript, superscript, mark, math, emoji, wikilinks, critic markup and tags (each behind its option)
+- **Block extensions** — abbreviations, definition lists, admonitions, callouts, footnotes, attributes, `:::` fences and HTML5 embeds (each behind its option)
+- **crossnote parity** — every extension crossnote gives its markdown-it; the README's [crossnote parity](../README.md#crossnote-parity) section lists the options
 
 ## Live Demo
 

@@ -18,6 +18,7 @@ const suiteFilter = (() => {
 })();
 
 const md = require("markdown-it");
+const { parseFixtures } = require("./fixture-format.js");
 const fixturesDir = path.join(__dirname, "..", "tests", "fixtures");
 
 // Resolve Yo binary — search yo-out/<target>/bin/
@@ -180,51 +181,6 @@ const suites = [
     yoFlags: ["--source-map"],
   },
 ];
-
-function parseFixtures(content) {
-  const fixtures = [];
-  const lines = content.split("\n");
-  let i = 0;
-
-  while (i < lines.length) {
-    if (lines[i].trim() === "") {
-      i++;
-      continue;
-    }
-
-    let title = "";
-    while (i < lines.length && lines[i].trim() !== ".") {
-      title += (title ? " " : "") + lines[i].trim();
-      i++;
-    }
-    if (i >= lines.length) break;
-    i++; // skip '.'
-
-    const inputLines = [];
-    while (i < lines.length && lines[i] !== ".") {
-      inputLines.push(lines[i]);
-      i++;
-    }
-    if (i >= lines.length) break;
-    i++; // skip '.'
-
-    const expectedLines = [];
-    while (i < lines.length && lines[i] !== ".") {
-      expectedLines.push(lines[i]);
-      i++;
-    }
-    if (i >= lines.length) break;
-    i++; // skip '.'
-
-    fixtures.push({
-      title,
-      input: inputLines.join("\n") + "\n",
-      expected: expectedLines.join("\n") + "\n",
-    });
-  }
-
-  return fixtures;
-}
 
 function runYo(input, flags) {
   try {

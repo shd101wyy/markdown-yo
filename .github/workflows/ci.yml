@@ -37,6 +37,7 @@ jobs:
         run: |
           yo build
           yo build wasm_exe
+          yo build wasm_api
 
       - name: Unit tests
         run: yo test ./tests --parallel 1
@@ -44,5 +45,6 @@ jobs:
       - name: Fixture tests & benchmark
         run: |
           node scripts/run_fixture_tests.js
+          node scripts/run_crossnote_fixture_tests.js
           node benchmark/generate_samples.js
           node benchmark/run.js

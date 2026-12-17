@@ -272,6 +272,7 @@ InlineType :: enum(
   LinkClose,
   ImageOpen,
   ImageClose,
+  Tag,
   Entity
 );
 derive(InlineType, Copy, Clone);

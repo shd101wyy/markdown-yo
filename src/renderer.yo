@@ -1869,11 +1869,8 @@ impl(
         (mut(j) : i32) = i32(0);
         (mut(label_match) : bool) = true;
         while((j < label_len) && label_match, {
-          (a : u8) = (lp.add(usize(j))).*;
-          (b : u8) = (sp.add(usize(j))).*;
-          (al : u8) = cond(((a >= u8(0x41)) && (a <= u8(0x5A))) => (a + u8(0x20)), true => a);
-          (bl : u8) = cond(((b >= u8(0x41)) && (b <= u8(0x5A))) => (b + u8(0x20)), true => b);
-          if(al != bl, {
+          if((lp.add(usize(j))).* != (sp.add(usize(j))).*, {
+            // Labels are case-sensitive, as in markdown-it-footnote
             label_match = false;
           });
           j = (j + i32(1));

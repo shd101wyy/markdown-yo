@@ -1,0 +1,328 @@
+{"opts":{"breaks":false,"linkify":false},"yo":["--html","--footnote"],"note":"markdown-it-footnote 3.0.3 as crossnote loads it"}
+
+simple footnote
+.
+Here is a footnote reference[^1].
+
+[^1]: Here is the footnote.
+.
+<p>Here is a footnote reference<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup>.</p>
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p>Here is the footnote. <a href="#fnref1" class="footnote-backref">↩︎</a></p>
+</li>
+</ol>
+</section>
+.
+footnote with multiple words in label
+.
+Here is a footnote reference[^fn].
+
+[^fn]: And here is the footnote definition.
+.
+<p>Here is a footnote reference<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup>.</p>
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p>And here is the footnote definition. <a href="#fnref1" class="footnote-backref">↩︎</a></p>
+</li>
+</ol>
+</section>
+.
+named footnote
+.
+Autolinked^[first footnote] and inline.
+
+[^label]: content
+.
+<p>Autolinked<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup> and inline.</p>
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p>first footnote <a href="#fnref1" class="footnote-backref">↩︎</a></p>
+</li>
+</ol>
+</section>
+.
+two references to one footnote
+.
+a[^1] b[^1]
+
+[^1]: note
+.
+<p>a<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup> b<sup class="footnote-ref"><a href="#fn1" id="fnref1:1">[1:1]</a></sup></p>
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p>note <a href="#fnref1" class="footnote-backref">↩︎</a> <a href="#fnref1:1" class="footnote-backref">↩︎</a></p>
+</li>
+</ol>
+</section>
+.
+footnote with paragraph and second paragraph
+.
+Some text[^1].
+
+[^1]: First paragraph.
+
+    Second paragraph.
+.
+<p>Some text<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup>.</p>
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p>First paragraph.</p>
+<p>Second paragraph. <a href="#fnref1" class="footnote-backref">↩︎</a></p>
+</li>
+</ol>
+</section>
+.
+footnote with list and code
+.
+foo[^1]
+
+[^1]: para
+
+    - list
+    - items
+
+        code
+.
+<p>foo<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup></p>
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p>para</p>
+<ul>
+<li>
+<p>list</p>
+</li>
+<li>
+<p>items</p>
+<p>code</p>
+</li>
+</ul>
+ <a href="#fnref1" class="footnote-backref">↩︎</a></li>
+</ol>
+</section>
+.
+footnote with blockquote
+.
+foo[^1]
+
+[^1]: > quote
+.
+<p>foo<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup></p>
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><blockquote>
+<p>quote</p>
+</blockquote>
+ <a href="#fnref1" class="footnote-backref">↩︎</a></li>
+</ol>
+</section>
+.
+footnote with nested footnote
+.
+foo[^1]
+
+[^1]: text[^2]
+
+[^2]: nested
+.
+<p>foo<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup></p>
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p>text<sup class="footnote-ref"><a href="#fn2" id="fnref2">[2]</a></sup> <a href="#fnref1" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn2" class="footnote-item"><p>nested <a href="#fnref2" class="footnote-backref">↩︎</a></p>
+</li>
+</ol>
+</section>
+.
+undefined footnote
+.
+Here is an undefined footnote reference[^missing].
+.
+<p>Here is an undefined footnote reference[^missing].</p>
+.
+footnote text has no ref inside
+.
+foo[^1]
+
+[^1]: bar[^2] baz
+
+[^2]: qux
+.
+<p>foo<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup></p>
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p>bar<sup class="footnote-ref"><a href="#fn2" id="fnref2">[2]</a></sup> baz <a href="#fnref1" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn2" class="footnote-item"><p>qux <a href="#fnref2" class="footnote-backref">↩︎</a></p>
+</li>
+</ol>
+</section>
+.
+inline footnote
+.
+Here is an inline note^[Inline footnote text].
+.
+<p>Here is an inline note<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup>.</p>
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p>Inline footnote text <a href="#fnref1" class="footnote-backref">↩︎</a></p>
+</li>
+</ol>
+</section>
+.
+inline footnote with markup
+.
+An inline note^[with **bold** and _em_].
+.
+<p>An inline note<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup>.</p>
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p>with <strong>bold</strong> and <em>em</em> <a href="#fnref1" class="footnote-backref">↩︎</a></p>
+</li>
+</ol>
+</section>
+.
+footnotes in order of definition
+.
+a[^2] b[^1]
+
+[^1]: one
+[^2]: two
+.
+<p>a<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup> b<sup class="footnote-ref"><a href="#fn2" id="fnref2">[2]</a></sup></p>
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p>two <a href="#fnref1" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn2" class="footnote-item"><p>one <a href="#fnref2" class="footnote-backref">↩︎</a></p>
+</li>
+</ol>
+</section>
+.
+reordered footnotes
+.
+z[^a] y[^b] x[^c]
+
+[^b]: bee
+[^c]: sea
+[^a]: ay
+.
+<p>z<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup> y<sup class="footnote-ref"><a href="#fn2" id="fnref2">[2]</a></sup> x<sup class="footnote-ref"><a href="#fn3" id="fnref3">[3]</a></sup></p>
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p>ay <a href="#fnref1" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn2" class="footnote-item"><p>bee <a href="#fnref2" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn3" class="footnote-item"><p>sea <a href="#fnref3" class="footnote-backref">↩︎</a></p>
+</li>
+</ol>
+</section>
+.
+footnote without space
+.
+foo[^1]
+
+[^1]:foo
+.
+<p>foo<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup></p>
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p>foo <a href="#fnref1" class="footnote-backref">↩︎</a></p>
+</li>
+</ol>
+</section>
+.
+footnote indent
+.
+foo[^bar]
+
+  [^bar]: indented definition
+.
+<p>foo<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup></p>
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p>indented definition <a href="#fnref1" class="footnote-backref">↩︎</a></p>
+</li>
+</ol>
+</section>
+.
+footnote marker in definition
+.
+foo[^1]
+
+[^1]: bar[^2]
+.
+<p>foo<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup></p>
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p>bar[^2] <a href="#fnref1" class="footnote-backref">↩︎</a></p>
+</li>
+</ol>
+</section>
+.
+escaped footnote
+.
+foo\[^1]
+
+[^1]: bar
+.
+<p>foo[^1]</p>
+.
+case differences
+.
+foo[^Foo]
+
+[^foo]: bar
+.
+<p>foo[^Foo]</p>
+.
+footnote label with spaces
+.
+Here is a footnote reference[^1 note].
+
+[^1 note]: the footnote.
+.
+<p>Here is a footnote reference[^1 note].</p>
+<p>[^1 note]: the footnote.</p>
+.
+footnote at paragraph end
+.
+A statement.[^1]
+
+[^1]: A footnote.
+.
+<p>A statement.<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup></p>
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p>A footnote. <a href="#fnref1" class="footnote-backref">↩︎</a></p>
+</li>
+</ol>
+</section>
+.
+footnote only definition
+.
+[^1]: A footnote.
+
+And some more text.
+.
+<p>And some more text.</p>
+.

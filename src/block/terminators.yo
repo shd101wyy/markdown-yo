@@ -15,6 +15,7 @@ pragma(Pragma.AllowUnsafe);
 { block_table } :: import("./table.yo");
 { skip_deflist_marker } :: import("./deflist.yo");
 { block_abbr } :: import("./abbr.yo");
+{ check_footnote_def } :: import("./footnote.yo");
 { GlobalAllocator } :: import("std/allocator");
 { calloc } :: GlobalAllocator;
 
@@ -74,6 +75,18 @@ _try_block_terminate :: (fn(state : *BlockState, line : i32, end_line : i32) -> 
   // Abbreviation definition (consumed by the prescan)
   if(block_abbr(state, line, end_line, true), {
     return(true);
+  });
+
+  // Footnote definition — markdown-it's footnote_def block rule sits before
+  // 'reference' with 'paragraph' in its alt chain, so it terminates a
+  // paragraph and claims its line for the footnote block
+  if(state.*.options.*.enable_footnote, {
+    (fn_ls : i32) = i32(0);
+    (fn_le : i32) = i32(0);
+    (fn_cs : i32) = i32(0);
+    if(check_footnote_def(state, line, addr_of(fn_ls), addr_of(fn_le), addr_of(fn_cs)), {
+      return(true);
+    });
   });
 
   // Table — must check first because header line can start with any character

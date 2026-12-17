@@ -1073,40 +1073,36 @@ _prescan_references :: (fn(state : *BlockState) -> unit)({
             line = (line + i32(1));
           });
         }, {
-          // Not in a paragraph: try reference rule
-          // A footnote definition (`[^label]: …`) is taken by the footnote
-          // rule, which markdown-it registers before the reference rule — it
-          // never becomes a reference (a callout title, whose footnotes are
-          // dropped, must not resolve it as a link either)
-          (mut(is_fn_def) : bool) = false;
+          // Not in a paragraph: a footnote definition line claims the block
+          // before the reference rule does (markdown-it's footnote_def block
+          // rule sits before 'reference'), so it is not a link reference —
+          // and a callout title, whose footnotes are dropped, must not resolve
+          // `[^label]` there as a link either
           if(state.*.options.*.enable_footnote, {
-            (pf_ls : i32) = i32(0);
-            (pf_le : i32) = i32(0);
-            (pf_cs : i32) = i32(0);
-            if(check_footnote_def(state, line, addr_of(pf_ls), addr_of(pf_le), addr_of(pf_cs)), {
-              is_fn_def = true;
+            (fn_def_idx : i32) = state.*.renderer.*.fn_def_at_line(line);
+            if(fn_def_idx >= i32(0), {
+              (defs_ptr : *FootnoteDef) = state.*.renderer.*.fn_defs.ptr().unwrap();
+              (fn_def : *FootnoteDef) = defs_ptr.add(usize(fn_def_idx));
+              in_paragraph = false;
+              line = fn_def.*.line_end;
+              continue;
             });
           });
-          if(is_fn_def, {
-            in_paragraph = false;
-            line = (line + i32(1));
+          (old_line : i32) = state.*.line;
+          state.*.line = line;
+          (matched : bool) = block_reference(state, line, max, false);
+          if(matched, {
+            line = state.*.line;
           }, {
-            (old_line : i32) = state.*.line;
-            state.*.line = line;
-            (matched : bool) = block_reference(state, line, max, false);
-            if(matched, {
-              line = state.*.line;
+            state.*.line = old_line;
+            // Non-reference line: check if it's a block element or a paragraph start
+            if(_try_block_terminate(state, line, max), {
+              // Block element (heading, blockquote, etc.) — skip, don't enter paragraph
+              line = (line + i32(1));
             }, {
-              state.*.line = old_line;
-              // Non-reference line: check if it's a block element or a paragraph start
-              if(_try_block_terminate(state, line, max), {
-                // Block element (heading, blockquote, etc.) — skip, don't enter paragraph
-                line = (line + i32(1));
-              }, {
-                // Paragraph start — enter paragraph mode
-                in_paragraph = true;
-                line = (line + i32(1));
-              });
+              // Paragraph start — enter paragraph mode
+              in_paragraph = true;
+              line = (line + i32(1));
             });
           });
         });
@@ -1115,6 +1111,72 @@ _prescan_references :: (fn(state : *BlockState) -> unit)({
   });
   // Reset line for the main parse
   state.*.line = i32(0);
+});
+
+// Whether the footnote definition's content starting at from_pos opens a
+// block other than a paragraph (fence, blockquote, list, hr, heading — or
+// holds nothing at all). Such content cannot take a lazy outdented line.
+_fn_content_opens_block :: (fn(state : *BlockState, line : i32, from_pos : i32) -> bool)({
+  (em : i32) = state.em(line);
+  if(from_pos >= em, {
+    return(true);
+  });
+  (c : i32) = i32((state.*.src_ptr.add(usize(from_pos))).*);
+  (next : i32) = cond(
+    ((from_pos + i32(1)) < em) => i32((state.*.src_ptr.add(usize(from_pos + i32(1)))).*),
+    true => i32(0)
+  );
+  cond(
+    // Empty content
+    (from_pos >= em) => true,
+    // Fence: 3+ backticks or tildes
+    ((c == i32(0x60)) || (c == i32(0x7E))) => {
+      (mut(n) : i32) = i32(1);
+      (mut(p) : i32) = (from_pos + i32(1));
+      while((p < em) && (i32((state.*.src_ptr.add(usize(p))).*) == c), {
+        n = (n + i32(1));
+        p = (p + i32(1));
+      });
+      n >= i32(3)
+    },
+    // Blockquote
+    (c == i32(0x3E)) => true,
+    // ATX heading: #'s then space/tab/end of line
+    (c == i32(0x23)) => {
+      (mut(n) : i32) = i32(1);
+      (mut(p) : i32) = (from_pos + i32(1));
+      while((p < em) && (i32((state.*.src_ptr.add(usize(p))).*) == i32(0x23)), {
+        n = (n + i32(1));
+        p = (p + i32(1));
+      });
+      (p >= em) || (i32((state.*.src_ptr.add(usize(p))).*) == i32(0x20)) || (i32((state.*.src_ptr.add(usize(p))).*) == i32(0x09))
+    },
+    // Bullet list marker (space/tab/end after) or hr run (--- *** ___)
+    ((c == i32(0x2D)) || ((c == i32(0x2B)) || (c == i32(0x2A)))) => {
+      (next == i32(0x20)) || ((next == i32(0x09)) || (next == i32(0)))
+    },
+    // Underscore hr (___); a single _ starts emphasis text
+    (c == i32(0x5F)) => (next == i32(0x5F)),
+    // Ordered list: digits, then . or ), then space/tab/end
+    ((c >= i32(0x30)) && (c <= i32(0x39))) => {
+      (mut(p) : i32) = from_pos;
+      while((p < em) && ((i32((state.*.src_ptr.add(usize(p))).*) >= i32(0x30)) && (i32((state.*.src_ptr.add(usize(p))).*) <= i32(0x39))), {
+        p = (p + i32(1));
+      });
+      cond(
+        (p >= em) => false,
+        ((i32((state.*.src_ptr.add(usize(p))).*) == i32(0x2E)) || (i32((state.*.src_ptr.add(usize(p))).*) == i32(0x29))) => {
+          (after : i32) = cond(
+            ((p + i32(1)) < em) => i32((state.*.src_ptr.add(usize(p + i32(1)))).*),
+            true => i32(0)
+          );
+          (after == i32(0x20)) || ((after == i32(0x09)) || (after == i32(0)))
+        },
+        true => false
+      )
+    },
+    true => false
+  )
 });
 
 // Pre-scan all lines for footnote definitions [^label]: content
@@ -1157,17 +1219,30 @@ _prescan_footnotes :: (fn(state : *BlockState) -> unit)({
           (adj_ts : i32) = (pos - pos_after_colon);
           (adj_sc : i32) = (offset - initial);
 
-          // Find end of footnote block: continuation lines indented by 4+ or empty
+          // Find end of footnote block: lines indented by 4+ (empty lines
+          // between them allowed), plus the lazy continuation of an open
+          // paragraph onto an outdented line — markdown-it's paragraph rule
+          // consumes non-terminator lines at any indent.
           (mut(fn_end) : i32) = (line + i32(1));
+          (mut(fn_in_para) : bool) = !_fn_content_opens_block(state, line, pos);
           (mut(fn_scan_done) : bool) = false;
           while((fn_end < max) && !fn_scan_done, {
             if(state.*.is_empty(fn_end), {
+              fn_in_para = false;
               fn_end = (fn_end + i32(1));
             }, {
               if(state.sc(fn_end) >= i32(4), {
+                fn_in_para = !_fn_content_opens_block(state, fn_end, state.bm(fn_end) + state.ts(fn_end));
                 fn_end = (fn_end + i32(1));
               }, {
-                fn_scan_done = true;
+                // Outdented line: a lazy paragraph continuation keeps the
+                // definition open; a block start or a non-paragraph tail
+                // ends it
+                if(fn_in_para && !_try_block_terminate(state, fn_end, max), {
+                  fn_end = (fn_end + i32(1));
+                }, {
+                  fn_scan_done = true;
+                });
               });
             });
           });
@@ -1210,8 +1285,11 @@ _render_footnote_section :: (fn(state : *BlockState) -> unit)({
   r.*.fn_in_section = true;
 
   (mut(fn_idx) : usize) = usize(0);
-  (fn_total : usize) = r.*.fn_ref_order.len();
-  while(fn_idx < fn_total, {
+  // The list grows while it renders: a footnote's content may reference a
+  // further definition (markdown-it-footnote's footnote_tail walks env
+  // .footnotes.list, which the inline pass kept appending to), so the bound
+  // is re-read every iteration.
+  while(fn_idx < r.*.fn_ref_order.len(), {
     (fn_num : i32) = (i32(fn_idx) + i32(1)); // 1-based
     (order_val : i32) = r.*.fn_ref_order(fn_idx);
 
@@ -1305,27 +1383,26 @@ _render_footnote_section :: (fn(state : *BlockState) -> unit)({
       sub = (sub + i32(1));
     });
 
-    // Find last "</p>\n" in [content_buf_start, content_buf_end)
+    // The anchors live inside the last block when that block is a paragraph
+    // (markdown-it-footnote pops a trailing paragraph_close and re-pushes it
+    // after the anchors); after any other last block they follow it, kept
+    // apart by the anchor's own leading space.
     (backref_len : usize) = backref_buf.len();
     if(backref_len > usize(0), {
-      // Scan backwards for "</p>\n"  (4 bytes: 3C 2F 70 3E 0A)
-      (mut(scan) : usize) = content_buf_end;
-      (mut(found_p_close) : bool) = false;
+      // The content ends with "</p>\n" (5 bytes: 3C 2F 70 3E 0A)?
+      (mut(ends_with_p_close) : bool) = false;
       (mut(insert_pos) : usize) = usize(0);
-      while((scan > content_buf_start) && !found_p_close, {
-        scan = (scan - usize(1));
-        // Check if buf[scan..scan+5] == "</p>\n"
-        if((scan + usize(4)) <= content_buf_end, {
-          (bp : *u8) = match(r.*.buf.ptr(), .Some(p) => p, .None => (*u8)(""));
-          if(((bp.add(scan)).* == u8(0x3C)) && ((bp.add(scan + usize(1))).* == u8(0x2F))
-          && (((bp.add(scan + usize(2))).* == u8(0x70)) && ((bp.add(scan + usize(3))).* == u8(0x3E))), {
-            insert_pos = scan;
-            found_p_close = true;
-          });
+      if(content_buf_end >= (content_buf_start + usize(5)), {
+        (bp : *u8) = match(r.*.buf.ptr(), .Some(p) => p, .None => (*u8)(""));
+        (p_at : usize) = (content_buf_end - usize(5));
+        if(((bp.add(p_at)).* == u8(0x3C)) && ((bp.add(p_at + usize(1))).* == u8(0x2F))
+        && (((bp.add(p_at + usize(2))).* == u8(0x70)) && (((bp.add(p_at + usize(3))).* == u8(0x3E)) && ((bp.add(p_at + usize(4))).* == u8(0x0A)))), {
+          ends_with_p_close = true;
+          insert_pos = p_at;
         });
       });
 
-      if(found_p_close, {
+      if(ends_with_p_close, {
         // Insert backref_buf at insert_pos (before "</p>\n")
         // Grow buffer by backref_len bytes
         (tail_len : usize) = (content_buf_end - insert_pos);
@@ -1352,6 +1429,15 @@ _render_footnote_section :: (fn(state : *BlockState) -> unit)({
           },
           .None => ()
         );
+      }, {
+        // Not a paragraph tail — the anchors follow the last block directly
+        match(
+          backref_buf.ptr(),
+          .Some(src) => {
+            r.*.buf.extend_from_ptr(src, backref_len);
+          },
+          .None => ()
+        );
       });
     });
 
@@ -1365,14 +1451,16 @@ _render_footnote_section :: (fn(state : *BlockState) -> unit)({
 
 // Entry point: parse entire source as blocks
 block_parse :: (fn(state : *BlockState) -> unit)({
-  // Phase 1: Pre-scan for link reference definitions
-  _prescan_references(state);
-  // Phase 1b: Pre-scan for abbreviation definitions
-  prescan_abbr(state);
-  // Phase 1c: Pre-scan for footnote definitions
+  // Phase 1: Pre-scan for footnote definitions — before the reference
+  // prescan, since markdown-it's footnote_def block rule claims
+  // `[^label]: ...` lines before the reference rule sees them
   if(state.*.options.*.enable_footnote, {
     _prescan_footnotes(state);
   });
+  // Phase 1b: Pre-scan for link reference definitions
+  _prescan_references(state);
+  // Phase 1c: Pre-scan for abbreviation definitions
+  prescan_abbr(state);
   // Phase 2: Parse blocks and render
   block_tokenize(state, i32(0), state.*.line_max);
   // Phase 3: Render footnote section at end of document

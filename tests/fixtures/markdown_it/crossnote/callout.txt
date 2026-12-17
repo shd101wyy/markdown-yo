@@ -513,3 +513,36 @@ callout at end of file
 <p>text</p>
 </div>
 .
+setext underline makes the marker line heading text
+.
+> [!note]
+> ---
+.
+<blockquote>
+<h2>[!note]</h2>
+</blockquote>
+.
+admonition marker joins the marker paragraph
+.
+> [!note]
+> !!! tip
+>     body
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">Note</div>
+<p>!!! tip
+body</p>
+</div>
+.
+indented continuation joins the marker paragraph
+.
+> [!note]
+>     four
+> text
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">Note</div>
+<p>four
+text</p>
+</div>
+.

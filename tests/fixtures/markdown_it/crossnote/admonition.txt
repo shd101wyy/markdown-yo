@@ -552,3 +552,13 @@ blank first line in body
 <p>b</p>
 </div>
 .
+admonition marker never interrupts a paragraph
+.
+para
+!!! note
+    body
+.
+<p>para
+!!! note
+body</p>
+.

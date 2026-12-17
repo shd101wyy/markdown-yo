@@ -16,14 +16,17 @@ pragma(Pragma.AllowUnsafe);
 { is_fontawesome, is_fontawesome_brand } :: import("./data/fontawesome-data.yo");
 { lookup_emoji_shortcut, EMOJI_SHORTCUT_MAX_LEN } :: import("./data/emoji-shortcuts.yo");
 
-// In-place move: copy `count` bytes from s+src_off to s+dst_off (skip when equal)
-// One protected byte range of the output buffer
+// One protected byte range of the output buffer. It is declared here, above
+// every function that copies a `BufSpan`: `derive` is order-dependent in the
+// pinned Yo, and a function defined above it cannot copy one (E0901)
+// (shd101wyy/Yo#2528).
 BufSpan :: struct(
   start : i32,
   len : i32
 );
 derive(BufSpan, Copy, Clone);
 
+// In-place move: copy `count` bytes from s+src_off to s+dst_off (skip when equal)
 _memmove_inline :: (fn(s : *u8, dst_off : usize, src_off : usize, count : usize) -> unit)(
   if(dst_off != src_off, {
     _ := unsafe(memmove((*void)(s.add(dst_off)), (*void)(s.add(src_off)), count));

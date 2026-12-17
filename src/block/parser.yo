@@ -26,6 +26,7 @@ import("std/string");
 { block_table } :: import("./table.yo");
 { block_reference } :: import("./reference.yo");
 { block_abbr, prescan_abbr } :: import("./abbr.yo");
+{ block_math } :: import("./math.yo");
 { skip_deflist_marker } :: import("./deflist.yo");
 { check_admonition_marker } :: import("./admonition.yo");
 { check_footnote_def } :: import("./footnote.yo");
@@ -509,6 +510,13 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
       // 9. Heading (ATX)
       if(!matched, {
         matched = block_heading(state, line, end_line, false);
+      });
+
+      // 9b. Math block — before the setext rule so an `=` line inside a
+      // `$$` block cannot split it into a heading and a paragraph
+      // (crossnote registers math_block before lheading)
+      if(!matched && state.*.options.*.enable_math, {
+        matched = block_math(state, line, end_line, false);
       });
 
       // 10. Setext heading (lheading)

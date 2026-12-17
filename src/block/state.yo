@@ -72,7 +72,14 @@ BlockState :: struct(
   _bq_save_bm : ArrayList(i32),
   _bq_save_ts : ArrayList(i32),
   _bq_save_sc : ArrayList(i32),
-  _bq_save_bs : ArrayList(i32)
+  _bq_save_bs : ArrayList(i32),
+  // Math scratch: the block rule's composed `openTag content closeTag` text,
+  // and the html_block renderMathInHtml pass's output and work buffers
+  _math_buf : ArrayList(u8),
+  _math_html_out : ArrayList(u8),
+  _math_html_w1 : ArrayList(u8),
+  _math_html_w2 : ArrayList(u8),
+  _math_html_w3 : ArrayList(u8)
 );
 
 // Normalize source: replace \r\n → \n, lone \r → \n, \0 → U+FFFD (rare path)
@@ -271,7 +278,12 @@ _build_block_state_from_normalized :: (fn(src : ArrayList(u8), env : *Env, rende
     _bq_save_bm : ArrayList(i32).new(),
     _bq_save_ts : ArrayList(i32).new(),
     _bq_save_sc : ArrayList(i32).new(),
-    _bq_save_bs : ArrayList(i32).new()
+    _bq_save_bs : ArrayList(i32).new(),
+    _math_buf : ArrayList(u8).new(),
+    _math_html_out : ArrayList(u8).new(),
+    _math_html_w1 : ArrayList(u8).new(),
+    _math_html_w2 : ArrayList(u8).new(),
+    _math_html_w3 : ArrayList(u8).new()
   )
 });
 
@@ -454,7 +466,12 @@ impl(
       _bq_save_bm : ArrayList(i32).new(),
       _bq_save_ts : ArrayList(i32).new(),
       _bq_save_sc : ArrayList(i32).new(),
-      _bq_save_bs : ArrayList(i32).new()
+      _bq_save_bs : ArrayList(i32).new(),
+      _math_buf : ArrayList(u8).new(),
+      _math_html_out : ArrayList(u8).new(),
+      _math_html_w1 : ArrayList(u8).new(),
+      _math_html_w2 : ArrayList(u8).new(),
+      _math_html_w3 : ArrayList(u8).new()
     )
   }),
   // Unchecked line marker accessors — raw pointer offset, no bounds/NULL check

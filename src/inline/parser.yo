@@ -63,6 +63,20 @@ _is_inline_special :: (fn(ch : u8) -> bool)(
   || ((ch == u8(0x7B)) || (ch == u8(0x7E)))
 );
 
+// May the inline math rule try at `ch`: the byte starts a configured
+// delimiter (the rule runs before markdown-it's `escape`, so a `\(`-style
+// pair reaches it before the escape rule does)
+_math_first_bit :: (fn(state : *InlineState, ch : i32) -> bool)({
+  (word : i32) = (ch >> 6);
+  (bit : u64) = u64(ch & i32(63));
+  cond(
+    (word == 0) => (((state.*._math_bits0 >> bit) & u64(1)) == u64(1)),
+    (word == 1) => (((state.*._math_bits1 >> bit) & u64(1)) == u64(1)),
+    (word == 2) => (((state.*._math_bits2 >> bit) & u64(1)) == u64(1)),
+    true => (((state.*._math_bits3 >> bit) & u64(1)) == u64(1))
+  )
+});
+
 // Shared dispatch loop for inline parsing
 _inline_dispatch :: (fn(state : *InlineState) -> unit)({
   (table : *u8) = state.*.special_table;
@@ -71,6 +85,14 @@ _inline_dispatch :: (fn(state : *InlineState) -> unit)({
     (mut(matched) : bool) = false;
 
     (ch : i32) = i32((state.*.src_ptr.add(usize(state.*.pos))).*);
+
+    // Math before everything: in markdown-it's inline chain the math rule
+    // sits before `escape`, so it is tried ahead of every other rule
+    if(state.*.options.*.enable_math, {
+      if(_math_first_bit(state, ch), {
+        matched = inline_math(state);
+      });
+    });
 
     // Fast dispatch on first character
     cond(
@@ -114,12 +136,8 @@ _inline_dispatch :: (fn(state : *InlineState) -> unit)({
           matched = inline_mark(state);
         });
       },
-      // $ — math
-      (ch == i32(0x24)) => {
-        if(state.*.options.*.enable_math, {
-          matched = inline_math(state);
-        });
-      },
+      // $ — math is tried above from the math bits
+      (ch == i32(0x24)) => (),
       // : — emoji shortcode
       (ch == i32(0x3A)) => {
         if(state.*.options.*.enable_emoji, {

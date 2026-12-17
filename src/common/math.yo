@@ -1,0 +1,742 @@
+// markdown-yo — Math helpers shared by the inline rule, the block rule and
+// the html_block pass
+//
+// A port of the pieces of crossnote's math feature
+// (src/custom-markdown-it-features/math.ts) that more than one rule reads:
+// isDollarMathSpan (the currency heuristics that keep `$5`-style dollars
+// text), the MathJax shape of renderers/parse-math.ts (the
+// `<{div,span} class="mathjax-exps">` wrapper), and renderMathInHtml (the
+// pass that rewrites math delimiters inside html_block output).
+pragma(Pragma.AllowUnsafe);
+{ String } :: import("std/string");
+{ ArrayList } :: import("std/collections/array-list");
+{ Options, MathDelimiter } :: import("../types.yo");
+{ utf8_byte_len } :: import("./utils.yo");
+{ math_word_char, math_spaceless_script } :: import("../data/math-data.yo");
+
+// ---------------------------------------------------------------------------
+// Character classes
+// ---------------------------------------------------------------------------
+
+// The code points JavaScript's `\s` (and `trim()`) read as whitespace
+_is_js_space_cp :: (fn(cp : i32) -> bool)(
+  (cp == i32(0xA0)) || (cp == i32(0x1680)) || (cp == i32(0x2028)) || (cp == i32(0x2029)) || (cp == i32(0x202F)) || (cp == i32(0x205F)) || (cp == i32(0x3000)) || (cp == i32(0xFEFF)) || ((cp >= i32(0x2000)) && (cp <= i32(0x200A)))
+);
+
+// The code point at byte `i` of `p` ([lo, hi) is the readable range)
+_cp_at :: (fn(p : *u8, i : i32, hi : i32) -> i32)({
+  (b0 : i32) = i32((p.add(usize(i))).*);
+  if(b0 < i32(0x80), {
+    return(b0);
+  });
+  (width : i32) = utf8_byte_len(u8(b0));
+  if((width < i32(2)) || ((i + width) > hi), {
+    return(i32(0xFFFD));
+  });
+  (b1 : i32) = i32((p.add(usize(i + i32(1)))).*);
+  cond(
+    (width == i32(2)) => ((((b0 - i32(0xC0)) * i32(64)) + b1) - i32(0x80)),
+    (width == i32(3)) => {
+      (b2 : i32) = i32((p.add(usize(i + i32(2)))).*);
+      (((b0 - i32(0xE0)) * i32(4096)) + ((b1 - i32(0x80)) * i32(64)) + b2) - i32(0x80)
+    },
+    true => {
+      (b2b : i32) = i32((p.add(usize(i + i32(2)))).*);
+      (b3 : i32) = i32((p.add(usize(i + i32(3)))).*);
+      (((b0 - i32(0xF0)) * i32(262144)) + ((b1 - i32(0x80)) * i32(4096)) + ((b2b - i32(0x80)) * i32(64)) + b3) - i32(0x80)
+    }
+  )
+});
+
+// Whether the code point at byte `i` is JavaScript whitespace
+_is_js_space_at :: (fn(p : *u8, i : i32, hi : i32) -> bool)({
+  (c : u8) = (p.add(usize(i))).*;
+  cond(
+    (c < u8(0x80)) => ((c == u8(0x20)) || ((c >= u8(0x09)) && (c <= u8(0x0D)))),
+    true => _is_js_space_cp(_cp_at(p, i, hi))
+  )
+});
+
+// The byte where the code point that ends at `end` starts (walking back over
+// UTF-8 continuation bytes, never below `lo`)
+_cp_start_back :: (fn(p : *u8, end : i32, lo : i32) -> i32)({
+  (mut(i) : i32) = (end - i32(1));
+  while((i > lo) && (((p.add(usize(i))).* & u8(0xC0)) == u8(0x80)), {
+    i = (i - i32(1));
+  });
+  i
+});
+
+// AMOUNT: a digit, or a JavaScript whitespace and a digit, at `at`
+_starts_with_amount :: (fn(p : *u8, at : i32, hi : i32) -> bool)({
+  if(at >= hi, {
+    return(false);
+  });
+  (c0 : u8) = (p.add(usize(at))).*;
+  if((c0 >= u8(0x30)) && (c0 <= u8(0x39)), {
+    return(true);
+  });
+  if(_is_js_space_at(p, at, hi), {
+    if((at + i32(1)) < hi, {
+      (c1 : u8) = (p.add(usize(at + i32(1)))).*;
+      if((c1 >= u8(0x30)) && (c1 <= u8(0x39)), {
+        return(true);
+      });
+    });
+  });
+  false
+});
+
+// ---------------------------------------------------------------------------
+// isDollarMathSpan — whether the `$` at `open` and the `$` at `close` delimit
+// math, or are currency signs that must stay text. [lo, hi) is the readable
+// range of `p` (the whole paragraph text for the inline rule, one scan
+// segment of the html_block output for the html pass).
+//
+// The pair is not math when:
+// - the opener is glued to a letter or digit (`R$`) — unless it starts a TeX
+//   sub- or superscript or command (`H$_2$O`, `90$\degree$`), or the word
+//   before it is written in a script that glues a formula to it (`公式$x$`),
+//   and the span then reads as prose of that script (`价格$5/份`);
+// - the span starts with an amount and has a space but no TeX (`$5 to $10`);
+// - the closer follows a space while the opener does not (`$HOME or $PATH`);
+// - an amount follows the closer (`$0.204 … US$ 0,0017`).
+// ---------------------------------------------------------------------------
+is_dollar_math_span :: (fn(p : *u8, lo : i32, hi : i32, open : i32, close : i32) -> bool)({
+  // The two code points before the opener. ENDS_WITH_WORD_CHAR reads the one
+  // right before it; SPACELESS_SCRIPT reads both (`公式`).
+  (mut(cp1) : i32) = i32(-1);
+  (mut(cp2) : i32) = i32(-1);
+  if(open > lo, {
+    (s1 : i32) = _cp_start_back(p, open, lo);
+    cp1 = _cp_at(p, s1, hi);
+    if(s1 > lo, {
+      cp2 = _cp_at(p, _cp_start_back(p, s1, lo), hi);
+    });
+  });
+  (glued_to_word : bool) = ((cp1 >= i32(0)) && math_word_char(cp1));
+  (glued_to_spaceless : bool) = (glued_to_word && (math_spaceless_script(cp1) || math_spaceless_script(cp2)));
+  if(glued_to_word && !glued_to_spaceless, {
+    // TEX_START (`^`, `_`, `\`, `{`) may still open a formula after a `$`
+    // glued to a word; anything else there is currency
+    if((open + i32(1)) >= hi, {
+      return(false);
+    });
+    (c : u8) = (p.add(usize(open + i32(1)))).*;
+    if(!((c == u8(0x5E)) || (c == u8(0x5F)) || (c == u8(0x5C)) || (c == u8(0x7B))), {
+      return(false);
+    });
+  });
+
+  // The span's content: prose about an amount stays text
+  (content_start : i32) = (open + i32(1));
+  (content_end : i32) = close;
+  (mut(has_space) : bool) = false;
+  (mut(has_tex_chars) : bool) = false;
+  (mut(has_tex_markup) : bool) = false;
+  (mut(has_spaceless) : bool) = false;
+  (mut(w) : i32) = content_start;
+  while(w < content_end, {
+    (c : u8) = (p.add(usize(w))).*;
+    if(c < u8(0x80), {
+      // SPACE: any JavaScript whitespace; TEX_CHARS: \ ^ _ { } = + - * / < >
+      // TEX_MARKUP: \ ^ _ { }
+      if(_is_js_space_at(p, w, content_end), {
+        has_space = true;
+      });
+      cond(
+        ((c == u8(0x5C)) || (c == u8(0x5E)) || (c == u8(0x5F)) || (c == u8(0x7B)) || (c == u8(0x7D))) => {
+          has_tex_chars = true;
+          has_tex_markup = true;
+        },
+        ((c == u8(0x3D)) || (c == u8(0x2B)) || (c == u8(0x2D)) || (c == u8(0x2A)) || (c == u8(0x2F)) || (c == u8(0x3C)) || (c == u8(0x3E))) => {
+          has_tex_chars = true;
+        },
+        true => ()
+      );
+    }, {
+      // Multi-byte: only the spaceless scripts and JS whitespace match
+      (cp : i32) = _cp_at(p, w, content_end);
+      if(math_spaceless_script(cp), {
+        has_spaceless = true;
+      });
+      if(_is_js_space_cp(cp), {
+        has_space = true;
+      });
+    });
+    w = (w + utf8_byte_len(c));
+  });
+  (prose : bool) =
+    ((has_space && !has_tex_chars) || (glued_to_spaceless && has_spaceless && !has_tex_markup));
+  if(_starts_with_amount(p, content_start, content_end) && prose, {
+    return(false);
+  });
+
+  // A space before the closer alone is Pandoc's rule for prose between two
+  // signs (`$HOME or $PATH`); on either side of the formula it is padding
+  if(close > content_start, {
+    (last : i32) = _cp_start_back(p, close, content_start);
+    if(_is_js_space_at(p, last, close), {
+      if(!(((open + i32(1)) < hi) && _is_js_space_at(p, open + i32(1), hi)), {
+        return(false);
+      });
+    });
+  });
+
+  // An amount right after the closer (`$0.204 … US$ 0,0017`) is currency
+  if(_starts_with_amount(p, close + i32(1), hi), {
+    return(false);
+  });
+  true
+});
+
+// ---------------------------------------------------------------------------
+// The parseMath shape (renderingOption MathJax)
+// ---------------------------------------------------------------------------
+
+// html-escaper's escape over math text — `& < > " '` — with a newline read as
+// a space (parseMath replaces `\n` in the wrapped text)
+_append_escaped_math_text :: (fn(out : *ArrayList(u8), p : *u8, start : i32, end : i32) -> unit)({
+  (mut(i) : i32) = start;
+  while(i < end, {
+    (c : u8) = (p.add(usize(i))).*;
+    cond(
+      (c == u8(0x26)) => out.*.extend_from_ptr((*u8)("&amp;"), usize(5)),
+      (c == u8(0x3C)) => out.*.extend_from_ptr((*u8)("&lt;"), usize(4)),
+      (c == u8(0x3E)) => out.*.extend_from_ptr((*u8)("&gt;"), usize(4)),
+      (c == u8(0x22)) => out.*.extend_from_ptr((*u8)("&quot;"), usize(6)),
+      (c == u8(0x27)) => out.*.extend_from_ptr((*u8)("&#39;"), usize(5)),
+      (c == u8(0x0A)) => {
+        _ := out.*.push(u8(0x20));
+      },
+      true => {
+        _ := out.*.push(c);
+      }
+    );
+    i = (i + i32(1));
+  });
+});
+
+// A delimiter's bytes (delimiters never carry a newline)
+math_append_delim :: (fn(out : *ArrayList(u8), s : &String) -> unit)({
+  (mut(k) : usize) = usize(0);
+  while(k < s.len(), {
+    _ := out.*.push(s.byte_at(k));
+    k = (k + usize(1));
+  });
+});
+
+_mathjax_exps_open :: (fn(out : *ArrayList(u8), display : bool) -> unit)({
+  if(display, {
+    out.*.extend_from_ptr((*u8)("<div class=\"mathjax-exps\">"), usize(26));
+  }, {
+    out.*.extend_from_ptr((*u8)("<span class=\"mathjax-exps\">"), usize(27));
+  });
+});
+
+_mathjax_exps_close :: (fn(out : *ArrayList(u8), display : bool) -> unit)({
+  if(display, {
+    out.*.extend_from_ptr((*u8)("</div>"), usize(6));
+  }, {
+    out.*.extend_from_ptr((*u8)("</span>"), usize(7));
+  });
+});
+
+// crossnote's parseMath with renderingOption MathJax: the wrapped formula
+// `<{div,span} class="mathjax-exps">openTag content closeTag</{div,span}>`.
+// [content_start, content_end) is the already-trimmed expression; an empty
+// one renders as nothing.
+append_mathjax_exps :: (
+  fn(
+    out : *ArrayList(u8),
+    display : bool,
+    pair : &MathDelimiter,
+    p : *u8,
+    content_start : i32,
+    content_end : i32
+  ) -> unit
+)({
+  if(content_start >= content_end, {
+    return();
+  });
+  _mathjax_exps_open(out, display);
+  math_append_delim(out, &pair.open);
+  _append_escaped_math_text(out, p, content_start, content_end);
+  math_append_delim(out, &pair.close);
+  _mathjax_exps_close(out, display);
+});
+
+// The same wrapper around a finished text (the inline tokens carry
+// `openTag content closeTag` as one stored string; parseMath returns nothing
+// for an empty one)
+append_mathjax_exps_text :: (fn(out : *ArrayList(u8), display : bool, p : *u8, len : i32) -> unit)({
+  if(len <= i32(0), {
+    return();
+  });
+  _mathjax_exps_open(out, display);
+  _append_escaped_math_text(out, p, i32(0), len);
+  _mathjax_exps_close(out, display);
+});
+
+// ---------------------------------------------------------------------------
+// renderMathInHtml — the html_block pass
+// ---------------------------------------------------------------------------
+
+// Whether bytes [at, at + n) of `p` equal the ASCII name (case-insensitive);
+// [_, hi) bounds the readable range
+_ci_equals :: (fn(p : *u8, at : i32, hi : i32, name : &(str, static), n : i32) -> bool)({
+  if((at + n) > hi, {
+    return(false);
+  });
+  (mut(k) : i32) = i32(0);
+  (mut(same) : bool) = true;
+  while((k < n) && same, {
+    (c : u8) = (p.add(usize(at + k))).*;
+    (nc : u8) = (name.ptr().add(usize(k))).*;
+    (lc : u8) = cond(
+      ((c >= u8(0x41)) && (c <= u8(0x5A))) => (c + u8(0x20)),
+      true => c
+    );
+    (ln : u8) = cond(
+      ((nc >= u8(0x41)) && (nc <= u8(0x5A))) => (nc + u8(0x20)),
+      true => nc
+    );
+    if(lc != ln, {
+      same = false;
+    });
+    k = (k + i32(1));
+  });
+  same
+});
+
+// [A-Za-z0-9_]
+_is_word_byte :: (fn(c : u8) -> bool)(
+  ((c >= u8(0x41)) && (c <= u8(0x5A))) || ((c >= u8(0x61)) && (c <= u8(0x7A))) || ((c >= u8(0x30)) && (c <= u8(0x39))) || (c == u8(0x5F))
+);
+
+// The length of the protected open tag's name at `at` — one of
+// code, pre, script, style — or 0 when none matches
+_protected_name_len :: (fn(p : *u8, at : i32, hi : i32) -> i32)({
+  cond(
+    _ci_equals(p, at, hi, "code", i32(4)) => i32(4),
+    _ci_equals(p, at, hi, "pre", i32(3)) => i32(3),
+    _ci_equals(p, at, hi, "script", i32(6)) => i32(6),
+    _ci_equals(p, at, hi, "style", i32(5)) => i32(5),
+    true => i32(0)
+  )
+});
+
+// The length of the placeholder open tag's name at `at` — div or span — or 0
+_placeholder_name_len :: (fn(p : *u8, at : i32, hi : i32) -> i32)({
+  cond(
+    _ci_equals(p, at, hi, "div", i32(3)) => i32(3),
+    _ci_equals(p, at, hi, "span", i32(4)) => i32(4),
+    true => i32(0)
+  )
+});
+
+// The `>` ending the open tag whose name of `name_len` bytes starts at `at`,
+// or -1. `\b` after the name and the `[^\n>]*` interior of `[^>]*>`.
+_tag_gt :: (fn(p : *u8, at : i32, hi : i32, name_len : i32) -> i32)({
+  (after : i32) = (at + name_len);
+  if((after < hi) && _is_word_byte((p.add(usize(after))).*), {
+    return(i32(-1));
+  });
+  (mut(gt) : i32) = after;
+  while((gt < hi) && ((p.add(usize(gt))).* != u8(0x3E)), {
+    gt = (gt + i32(1));
+  });
+  if(gt >= hi, {
+    return(i32(-1));
+  });
+  gt
+});
+
+// The end (exclusive) of the `</name>` that closes the open tag spelled
+// `name` (case-insensitive), or -1 when none follows. Its search starts
+// after `gt`, the open tag's `>`.
+_scan_close_tag :: (
+  fn(p : *u8, gt : i32, hi : i32, name : &(str, static), name_len : i32) -> i32
+)({
+  (mut(s) : i32) = (gt + i32(1));
+  while(s < hi, {
+    if(((p.add(usize(s))).* == u8(0x3C)) && ((s + i32(2) + name_len) < hi), {
+      if(((p.add(usize(s + i32(1)))).* == u8(0x2F)) && (_ci_equals(p, s + i32(2), hi, name, name_len) && ((p.add(usize(s + i32(2) + name_len))).* == u8(0x3E))), {
+        return(s + i32(2) + (name_len + i32(1)));
+      });
+    });
+    s = (s + i32(1));
+  });
+  i32(-1)
+});
+
+// The end of the `</name>` closing a protected or placeholder tag: the name
+// lengths 3–6 are distinct within each kind
+_close_tag_len :: (fn(p : *u8, gt : i32, hi : i32, name_len : i32, protected : bool) -> i32)({
+  cond(
+    protected => cond(
+      (name_len == i32(3)) => _scan_close_tag(p, gt, hi, "pre", name_len),
+      (name_len == i32(4)) => _scan_close_tag(p, gt, hi, "code", name_len),
+      (name_len == i32(5)) => _scan_close_tag(p, gt, hi, "style", name_len),
+      true => _scan_close_tag(p, gt, hi, "script", name_len)
+    ),
+    true => cond(
+      (name_len == i32(3)) => _scan_close_tag(p, gt, hi, "div", name_len),
+      true => _scan_close_tag(p, gt, hi, "span", name_len)
+    )
+  )
+});
+
+// The `>` of a `<div|span …>` open tag carrying a `class="…mathjax-exps…"`
+// attribute (a placeholder the block-delimiter pass wrote), or -1
+_placeholder_tag_gt :: (fn(p : *u8, at : i32, hi : i32) -> i32)({
+  (name_len : i32) = _placeholder_name_len(p, at, hi);
+  if(name_len == i32(0), {
+    return(i32(-1));
+  });
+  (gt : i32) = _tag_gt(p, at, hi, name_len);
+  if(gt < i32(0), {
+    return(i32(-1));
+  });
+  // The LAST `class` in the tag interior whose `="…mathjax-exps…"` matches
+  // (the regex's greedy `[^>]*class`)
+  (mut(pos) : i32) = (gt - i32(5));
+  while(pos >= (at + name_len), {
+    if(_ci_equals(p, pos, hi, "class", i32(5)), {
+      (mut(r) : i32) = (pos + i32(5));
+      while((r < gt) && _is_js_space_at(p, r, gt), {
+        r = (r + i32(1));
+      });
+      if((r < gt) && ((p.add(usize(r))).* == u8(0x3D)), {
+        r = (r + i32(1));
+        while((r < gt) && _is_js_space_at(p, r, gt), {
+          r = (r + i32(1));
+        });
+        if((r < gt) && ((p.add(usize(r))).* == u8(0x22)), {
+          // The value runs to the next `"` and must hold the word
+          // `mathjax-exps` with word boundaries on both sides
+          (value_start : i32) = (r + i32(1));
+          (mut(q) : i32) = value_start;
+          while((q < gt) && ((p.add(usize(q))).* != u8(0x22)), {
+            q = (q + i32(1));
+          });
+          if((q < gt) && ((q - value_start) >= i32(12)), {
+            // The last occurrence the greedy `[^"]*` reaches
+            (mut(m) : i32) = (q - i32(12));
+            (mut(found) : bool) = false;
+            while((m >= value_start) && !found, {
+              if(_ci_equals(p, m, hi, "mathjax-exps", i32(12)), {
+                (before_ok : bool) = ((m == value_start) || !_is_word_byte((p.add(usize(m - i32(1)))).*));
+                (after_at : i32) = (m + i32(12));
+                (after_ok : bool) = ((after_at >= q) || !_is_word_byte((p.add(usize(after_at))).*));
+                if(before_ok && after_ok, {
+                  found = true;
+                });
+              });
+              if(!found, {
+                m = (m - i32(1));
+              });
+            });
+            if(found, {
+              return(gt);
+            });
+          });
+        });
+      });
+    });
+    pos = (pos - i32(1));
+  });
+  i32(-1)
+});
+
+// Whether `at` starts the pair's `open` delimiter
+pair_open_at :: (fn(p : *u8, at : i32, hi : i32, pair : &MathDelimiter) -> bool)(
+  math_delim_starts_with(p, at, hi, &pair.open)
+);
+
+// Whether `at` starts the `s` delimiter within [_, hi)
+math_delim_starts_with :: (fn(p : *u8, at : i32, hi : i32, s : &String) -> bool)({
+  (n : i32) = i32(s.len());
+  if(((at + n) > hi) || (n == i32(0)), {
+    return(false);
+  });
+  (mut(k) : i32) = i32(0);
+  (mut(same) : bool) = true;
+  while((k < n) && same, {
+    if((p.add(usize(at + k))).* != s.byte_at(usize(k)), {
+      same = false;
+    });
+    k = (k + i32(1));
+  });
+  same
+});
+
+// The JS-trimmed range of [start, end)
+math_trim_range :: (fn(p : *u8, start : i32, end : i32, out_start : *i32, out_end : *i32) -> unit)({
+  (mut(s) : i32) = start;
+  (mut(e) : i32) = end;
+  while((s < e) && _is_js_space_at(p, s, end), {
+    s = (s + utf8_byte_len((p.add(usize(s))).*));
+  });
+  while(e > s, {
+    (last : i32) = _cp_start_back(p, e, s);
+    if(!_is_js_space_at(p, last, end), {
+      break;
+    });
+    e = last;
+  });
+  out_start.* = s;
+  out_end.* = e;
+});
+
+// Whether the pair is the `$`…`$` the currency heuristics read
+math_is_dollar_pair :: (fn(open : &String, close : &String) -> bool)(
+  (open.len() == usize(1)) && ((open.byte_at(usize(0)) == u8(0x24)) && ((close.len() == usize(1)) && (close.byte_at(usize(0)) == u8(0x24))))
+);
+
+// Replace every `openTag … closeTag` in [s, e) of `p` with the parseMath
+// output, appending to `out`. Backslash escapes skip the next byte; an
+// unmatched opener is emitted literally; the `$` pair stays text when
+// isDollarMathSpan reads currency. `lo` bounds what the currency check may
+// read before an opener (the segment start).
+_replace_delimited :: (
+  fn(
+    p : *u8,
+    lo : i32,
+    s : i32,
+    e : i32,
+    pair : &MathDelimiter,
+    display : bool,
+    out : *ArrayList(u8)
+  ) -> unit
+)({
+  (open_len : i32) = i32(pair.open.len());
+  (close_len : i32) = i32(pair.close.len());
+  (mut(i) : i32) = s;
+  while(i < e, {
+    if(!math_delim_starts_with(p, i, e, &pair.open), {
+      _ := out.*.push((p.add(usize(i))).*);
+      i = (i + i32(1));
+    }, {
+      // Scan for the closer, honouring `\` escapes
+      (mut(j) : i32) = (i + open_len);
+      (mut(end) : i32) = i32(-1);
+      while(j < e, {
+        if(math_delim_starts_with(p, j, e, &pair.close), {
+          end = j;
+          j = e;
+        }, {
+          if((p.add(usize(j))).* == u8(0x5C), {
+            j = (j + i32(1));
+          });
+          j = (j + i32(1));
+        });
+      });
+      if(end < i32(0), {
+        // Unmatched opener — emit literally and move on
+        (mut(k) : i32) = i32(0);
+        while(k < open_len, {
+          _ := out.*.push((p.add(usize(i + k))).*);
+          k = (k + i32(1));
+        });
+        i = (i + open_len);
+      }, {
+        // A currency `$` is text, same as in the inline rule
+        if(math_is_dollar_pair(&pair.open, &pair.close) && !is_dollar_math_span(p, lo, e, i, end), {
+          _ := out.*.push((p.add(usize(i))).*);
+          i = (i + i32(1));
+        }, {
+          (mut(cs) : i32) = i32(0);
+          (mut(ce) : i32) = i32(0);
+          math_trim_range(p, i + open_len, end, addr_of(cs), addr_of(ce));
+          append_mathjax_exps(out, display, pair, p, cs, ce);
+          i = (end + close_len);
+        });
+      });
+    });
+  });
+});
+
+// The inline-delimiter passes over one unprotected range: each pair reads the
+// previous pass's output. w2/w3 ping-pong; the result lands in `out`.
+_inline_passes :: (
+  fn(p : *u8, s : i32, e : i32, options : *Options, out : *ArrayList(u8), w2 : *ArrayList(u8), w3 : *ArrayList(u8)) -> unit
+)({
+  (npairs : usize) = options.*.math_inline_delimiters.len();
+  if(npairs == usize(0), {
+    out.*.extend_from_ptr(p.add(usize(s)), usize(e - s));
+    return();
+  });
+  w2.*.clear();
+  _replace_delimited(p, s, s, e, &options.*.math_inline_delimiters(usize(0)), false, w2);
+  (mut(k) : usize) = usize(1);
+  while(k < npairs, {
+    w3.*.clear();
+    (w2_ptr : *u8) = match(w2.*.ptr(), .Some(bp) => bp, .None => (*u8)(""));
+    _replace_delimited(w2_ptr, i32(0), i32(0), i32(w2.*.len()), &options.*.math_inline_delimiters(k), false, w3);
+    // w2 takes w3's bytes for the next pass
+    w2.*.clear();
+    (w3_ptr : *u8) = match(w3.*.ptr(), .Some(cp) => cp, .None => (*u8)(""));
+    w2.*.extend_from_ptr(w3_ptr, w3.*.len());
+    k = (k + usize(1));
+  });
+  (w2_final : *u8) = match(w2.*.ptr(), .Some(fp) => fp, .None => (*u8)(""));
+  out.*.extend_from_ptr(w2_final, w2.*.len());
+});
+
+// One scan segment of the html_block output: the block delimiters first
+// (each pass reads the previous pass's output; w1 holds the result, w2/w3 are
+// the phase's scratch), then the placeholders the pass wrote are protected
+// while the inline delimiters run over what is around them.
+_render_segment :: (
+  fn(
+    p : *u8,
+    lo : i32,
+    s : i32,
+    e : i32,
+    options : *Options,
+    out : *ArrayList(u8),
+    w1 : *ArrayList(u8),
+    w2 : *ArrayList(u8),
+    w3 : *ArrayList(u8)
+  ) -> unit
+)({
+  // Phase A: the block delimiter passes, result in w1
+  w1.*.clear();
+  (nblocks : usize) = options.*.math_block_delimiters.len();
+  if(nblocks == usize(0), {
+    w1.*.extend_from_ptr(p.add(usize(s)), usize(e - s));
+  }, {
+    _replace_delimited(p, lo, s, e, &options.*.math_block_delimiters(usize(0)), true, w1);
+    (mut(bi) : usize) = usize(1);
+    while(bi < nblocks, {
+      w2.*.clear();
+      (w1_ptr : *u8) = match(w1.*.ptr(), .Some(bp) => bp, .None => (*u8)(""));
+      _replace_delimited(w1_ptr, i32(0), i32(0), i32(w1.*.len()), &options.*.math_block_delimiters(bi), true, w2);
+      w1.*.clear();
+      (w2_ptr : *u8) = match(w2.*.ptr(), .Some(cp) => cp, .None => (*u8)(""));
+      w1.*.extend_from_ptr(w2_ptr, w2.*.len());
+      bi = (bi + usize(1));
+    });
+  });
+
+  // Phase B: protect the placeholders, inline-replace what is around them
+  (w1_len : i32) = i32(w1.*.len());
+  (w1_ptr : *u8) = match(w1.*.ptr(), .Some(fp) => fp, .None => (*u8)(""));
+  (mut(last) : i32) = i32(0);
+  (mut(scan) : i32) = i32(0);
+  (mut(done) : bool) = false;
+  while(!done, {
+    // The next placeholder open tag at or after `scan`
+    (mut(ms) : i32) = i32(-1);
+    (mut(me) : i32) = i32(-1);
+    (mut(q) : i32) = scan;
+    while((q < w1_len) && (ms < i32(0)), {
+      if((w1_ptr.add(usize(q))).* == u8(0x3C), {
+        (gt : i32) = _placeholder_tag_gt(w1_ptr, q + i32(1), w1_len);
+        if(gt >= i32(0), {
+          (nl : i32) = _placeholder_name_len(w1_ptr, q + i32(1), w1_len);
+          (ce : i32) = _close_tag_len(w1_ptr, gt, w1_len, nl, false);
+          if(ce >= i32(0), {
+            ms = q;
+            me = ce;
+          }, {
+            q = (q + i32(1));
+          });
+        }, {
+          q = (q + i32(1));
+        });
+      }, {
+        q = (q + i32(1));
+      });
+    });
+    if(ms < i32(0), {
+      _inline_passes(w1_ptr, last, w1_len, options, out, w2, w3);
+      done = true;
+    }, {
+      _inline_passes(w1_ptr, last, ms, options, out, w2, w3);
+      out.*.extend_from_ptr(w1_ptr.add(usize(ms)), usize(me - ms));
+      last = me;
+      scan = me;
+    });
+  });
+});
+
+// Scan the html_block output [start, total) of `buf` for math delimiters and
+// replace each with the parseMath output. Content inside `<code>`,
+// `<pre>`, `<script>` and `<style>` tags is preserved verbatim. `out`, `w1`,
+// `w2` and `w3` are the caller's reusable buffers. The buffer is rewritten in
+// place.
+render_math_in_html :: (
+  fn(buf : *ArrayList(u8), start : usize, options : *Options, out : *ArrayList(u8), w1 : *ArrayList(u8), w2 : *ArrayList(u8), w3 : *ArrayList(u8)) -> unit
+)({
+  if(!options.*.enable_math, {
+    return();
+  });
+  (total : usize) = buf.*.len();
+  if(start >= total, {
+    return();
+  });
+  (base : *u8) = match(buf.*.ptr(), .Some(bp) => bp.add(start), .None => (*u8)(""));
+  (html_len : i32) = i32(total - start);
+
+  out.*.clear();
+  (mut(last) : i32) = i32(0);
+  (mut(scan) : i32) = i32(0);
+  (mut(done) : bool) = false;
+  while(!done, {
+    // The next protected `<code|pre|script|style>…</…>` at or after `scan`
+    (mut(ms) : i32) = i32(-1);
+    (mut(me) : i32) = i32(-1);
+    (mut(q) : i32) = scan;
+    while((q < html_len) && (ms < i32(0)), {
+      if((base.add(usize(q))).* == u8(0x3C), {
+        (nl : i32) = _protected_name_len(base, q + i32(1), html_len);
+        if(nl > i32(0), {
+          (gt : i32) = _tag_gt(base, q + i32(1), html_len, nl);
+          if(gt >= i32(0), {
+            (ce : i32) = _close_tag_len(base, gt, html_len, nl, true);
+            if(ce >= i32(0), {
+              ms = q;
+              me = ce;
+            }, {
+              q = (q + i32(1));
+            });
+          }, {
+            q = (q + i32(1));
+          });
+        }, {
+          q = (q + i32(1));
+        });
+      }, {
+        q = (q + i32(1));
+      });
+    });
+    if(ms < i32(0), {
+      _render_segment(base, i32(0), last, html_len, options, out, w1, w2, w3);
+      done = true;
+    }, {
+      _render_segment(base, i32(0), last, ms, options, out, w1, w2, w3);
+      out.*.extend_from_ptr(base.add(usize(ms)), usize(me - ms));
+      last = me;
+      scan = me;
+    });
+  });
+
+  // Rewrite the block's bytes with the processed output
+  buf.*.truncate(start);
+  (out_ptr : *u8) = match(out.*.ptr(), .Some(op) => op, .None => (*u8)(""));
+  buf.*.extend_from_ptr(out_ptr, out.*.len());
+});
+
+export(
+  is_dollar_math_span,
+  pair_open_at,
+  math_trim_range,
+  math_delim_starts_with,
+  math_is_dollar_pair,
+  math_append_delim,
+  append_mathjax_exps,
+  append_mathjax_exps_text,
+  render_math_in_html
+);

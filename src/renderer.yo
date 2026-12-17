@@ -10,6 +10,7 @@ pragma(Pragma.AllowUnsafe);
 { escape_html_buf, escape_html_string, append_raw_buf, append_lit, append_string } :: import("./common/utils.yo");
 { decode_named_entity } :: import("./common/entities.yo");
 { lookup_emoji } :: import("./data/emoji-data.yo");
+{ append_mathjax_exps_text } :: import("./common/math.yo");
 
 // In-place move: copy `count` bytes from s+src_off to s+dst_off (skip when equal)
 _memmove_inline :: (fn(s : *u8, dst_off : usize, src_off : usize, count : usize) -> unit)(
@@ -1430,23 +1431,21 @@ impl(
       self.*.lit("</mark>");
     })
   ),
-  // Math inline: <span class="mathjax-exps">$content$</span>
-  math_inline : (fn(self : *Self, start : i32, end : i32) -> unit)({
+  // Math inline: crossnote's parseMath in its MathJax shape — the escaped
+  // `openTag content closeTag` text wrapped in
+  // <span class="mathjax-exps">…</span>
+  math_inline : (fn(self : *Self, ptr : *u8, len : i32) -> unit)({
     if(self.*.img_nest > i32(0), {
       return();
     });
-    self.*.lit("<span class=\"mathjax-exps\">$");
-    escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, start, end);
-    self.*.lit("$</span>");
+    append_mathjax_exps_text(addr_of(self.*.buf), false, ptr, len);
   }),
-  // Math block (inline context): <div class="mathjax-exps">$$content$$</div>
-  math_block : (fn(self : *Self, start : i32, end : i32) -> unit)({
+  // Math block: the same wrapper in display mode, a <div>
+  math_block : (fn(self : *Self, ptr : *u8, len : i32) -> unit)({
     if(self.*.img_nest > i32(0), {
       return();
     });
-    self.*.lit("<div class=\"mathjax-exps\">$$");
-    escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, start, end);
-    self.*.lit("$$</div>");
+    append_mathjax_exps_text(addr_of(self.*.buf), true, ptr, len);
   }),
   // Link open: <a href="..." title="...">
   open_link : (fn(self : *Self, href : &String, title : &String) -> unit)({

@@ -551,8 +551,22 @@ _emit_inline_token :: (fn(renderer : *HtmlRenderer, tok : *InlineToken, src : *u
     (t == i32(InlineType.SuperscriptClose)) => renderer.*.close_superscript(),
     (t == i32(InlineType.MarkOpen)) => renderer.*.open_mark(),
     (t == i32(InlineType.MarkClose)) => renderer.*.close_mark(),
-    (t == i32(InlineType.MathInline)) => renderer.*.math_inline(tok.*.start, tok.*.end),
-    (t == i32(InlineType.MathBlock)) => renderer.*.math_block(tok.*.start, tok.*.end),
+    (t == i32(InlineType.MathInline)) => {
+      // The token carries its `openTag content closeTag` text in the stored
+      // strings (the delimiter pair is configurable, so no source range)
+      if(tok.*.content_idx >= i32(0), {
+        (mp : *u8) = state.*.stored_ptr(tok.*.content_idx);
+        (ml : i32) = state.*.stored_len(tok.*.content_idx);
+        renderer.*.math_inline(mp, ml);
+      });
+    },
+    (t == i32(InlineType.MathBlock)) => {
+      if(tok.*.content_idx >= i32(0), {
+        (mp2 : *u8) = state.*.stored_ptr(tok.*.content_idx);
+        (ml2 : i32) = state.*.stored_len(tok.*.content_idx);
+        renderer.*.math_block(mp2, ml2);
+      });
+    },
     (t == i32(InlineType.Emoji)) => renderer.*.emoji(tok.*.start, tok.*.end),
     (t == i32(InlineType.Wikilink)) => renderer.*.wikilink(tok.*.info_start, tok.*.info_end, tok.*.title_start, tok.*.title_end),
     (t == i32(InlineType.CriticMarkup)) => renderer.*.critic_markup(tok.*.markup_char, tok.*.info_start, tok.*.info_end, tok.*.title_start, tok.*.title_end),

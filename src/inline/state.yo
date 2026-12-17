@@ -9,7 +9,7 @@ pragma(Pragma.AllowUnsafe);
 { GlobalAllocator } :: import("std/allocator");
 { calloc, free } :: GlobalAllocator;
 { memset } :: import("std/libc/string.yo");
-{ Options, Env, Delimiter, InlineType, LinkMarker, EmphasisPair } :: import("../types.yo");
+{ Options, Env, Delimiter, InlineType, LinkMarker, EmphasisPair, MathDelimiter } :: import("../types.yo");
 { HtmlRenderer } :: import("../renderer.yo");
 { is_space, string_bytes, append_string } :: import("../common/utils.yo");
 
@@ -165,6 +165,59 @@ _get_special_table :: (fn() -> *u8)(
   )
 );
 
+// Mark the first byte of every configured math delimiter (the pairs' open
+// tags) special in `local`, and record the bytes in the four 64-bit words
+// the dispatch reads. A math delimiter may start on an ordinary byte (a
+// custom `@@…@@` pair), and the scan loops must stop there so the rule can
+// try.
+_math_bits_mark :: (
+  fn(
+    list : &ArrayList(MathDelimiter),
+    local : &mut ArrayList(u8),
+    bits0 : &mut u64,
+    bits1 : &mut u64,
+    bits2 : &mut u64,
+    bits3 : &mut u64
+  ) -> unit
+)({
+  (mut(i) : usize) = usize(0);
+  while(i < list.len(), {
+    if(list(i).open.len() > usize(0), {
+      (b : u8) = list(i).open.byte_at(usize(0));
+      local(usize(b)) = u8(1);
+      (word : i32) = (i32(b) >> 6);
+      (bit : i32) = (i32(b) & i32(63));
+      cond(
+        (word == 0) => {
+          bits0.* = (bits0.* | (u64(1) << u64(bit)));
+        },
+        (word == 1) => {
+          bits1.* = (bits1.* | (u64(1) << u64(bit)));
+        },
+        (word == 2) => {
+          bits2.* = (bits2.* | (u64(1) << u64(bit)));
+        },
+        true => {
+          bits3.* = (bits3.* | (u64(1) << u64(bit)));
+        }
+      );
+    });
+    i = (i + usize(1));
+  });
+});
+
+// The state's own copy of the shared special table with the math bytes
+// marked, plus the bits: built once per parse, only when math is on
+_math_special_table :: (
+  fn(options : *Options, bits0 : &mut u64, bits1 : &mut u64, bits2 : &mut u64, bits3 : &mut u64) -> ArrayList(u8)
+)({
+  (mut(local) : ArrayList(u8)) = ArrayList(u8).with_capacity(usize(256));
+  local.extend_from_ptr(_get_special_table(), usize(256));
+  _math_bits_mark(&options.*.math_block_delimiters, &mut local, bits0, bits1, bits2, bits3);
+  _math_bits_mark(&options.*.math_inline_delimiters, &mut local, bits0, bits1, bits2, bits3);
+  local
+});
+
 InlineState :: struct(
   // inline content bytes (None for range-based parsing); owns the buffer
   // src_ptr points into
@@ -217,13 +270,35 @@ InlineState :: struct(
   renderer : *HtmlRenderer,
   options : *Options,
   // 256-byte lookup table: table[ch] != 0 means ch is an inline special character
-  special_table : *u8
+  special_table : *u8,
+  // When math is on this owns the state's copy of the shared table with the
+  // math delimiters' first bytes marked special; empty otherwise (`special_table`
+  // then reads the shared table directly)
+  _local_special_table : ArrayList(u8),
+  // The same bytes as a 256-bit set in four words: may the inline math rule
+  // try at this byte
+  _math_bits0 : u64,
+  _math_bits1 : u64,
+  _math_bits2 : u64,
+  _math_bits3 : u64
 );
 
 impl(
   InlineState,
   // Create a reusable state with pre-allocated buffers
-  reusable : (fn(env : *Env, renderer : *HtmlRenderer, options : *Options) -> Self)(
+  reusable : (fn(env : *Env, renderer : *HtmlRenderer, options : *Options) -> Self)({
+    (mut(local_table) : ArrayList(u8)) = ArrayList(u8).new();
+    (mut(table_ptr) : *u8) = _get_special_table();
+    (mut(b0) : u64) = u64(0);
+    (mut(b1) : u64) = u64(0);
+    (mut(b2) : u64) = u64(0);
+    (mut(b3) : u64) = u64(0);
+    if(options.*.enable_math, {
+      local_table = _math_special_table(options, &mut b0, &mut b1, &mut b2, &mut b3);
+      // The list moves into the state below; a move keeps the heap buffer, so
+      // the pointer stays valid for the whole parse
+      table_ptr = match(local_table.ptr(), .Some(p) => p, .None => (*u8)(""));
+    });
     Self(
       src : .None,
       src_ptr : (*u8)(""),
@@ -251,9 +326,14 @@ impl(
       env : env,
       renderer : renderer,
       options : options,
-      special_table : _get_special_table()
+      special_table : table_ptr,
+      _local_special_table : local_table,
+      _math_bits0 : b0,
+      _math_bits1 : b1,
+      _math_bits2 : b2,
+      _math_bits3 : b3
     )
-  ),
+  }),
   // Store a string's bytes in _str_buf and return its index
   store_string : (fn(self : *Self, s : &String) -> i32)({
     (idx : i32) = i32(self.*._str_offsets.len());

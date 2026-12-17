@@ -341,6 +341,15 @@ LinkMarker :: struct(
 derive(LinkMarker, Copy, Clone);
 
 // A resolved emphasis/strong/strikethrough pair for rendering
+// A smartquote replacement: the byte position of a straight quote in the
+// inline source and the curly kind to write (0=left ", 1=right ",
+// 2=left ', 3=right ')
+SQReplace :: struct(
+  byte_pos : i32,
+  kind : u8
+);
+derive(SQReplace, Copy, Clone);
+
 EmphasisPair :: struct(
   // token index of opener text
   opener_tok : i32,
@@ -357,6 +366,7 @@ export(
   default_options,
   commonmark_options,
   MathDelimiter,
+  SQReplace,
   ParentType,
   TableAlign,
   InlineType,

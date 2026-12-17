@@ -26,7 +26,7 @@ pragma(Pragma.AllowUnsafe);
 { String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 { InlineState, InlineToken } :: import("./state.yo");
-{ Options, EmphasisPair, InlineType } :: import("../types.yo");
+{ Options, EmphasisPair, SQReplace, InlineType } :: import("../types.yo");
 { HtmlRenderer } :: import("../renderer.yo");
 { normalize_link_buf } :: import("../common/normalize-link.yo");
 { unescaped_slice_buf } :: import("../common/unescape.yo");
@@ -137,6 +137,57 @@ _desc_has_content :: (fn(src : *u8, start : i32, end : i32) -> bool)({
   false
 });
 
+// The curly quote bytes for a smartquote replacement kind
+// (0=left ", 1=right ", 2=left ', 3=right ')
+_emit_quote_utf8 :: (fn(buf : *ArrayList(u8), kind : u8) -> unit)({
+  _ := buf.*.push(u8(0xE2));
+  _ := buf.*.push(u8(0x80));
+  (last : u8) = cond(
+    (kind == u8(0)) => u8(0x9C),
+    (kind == u8(1)) => u8(0x9D),
+    (kind == u8(2)) => u8(0x98),
+    true => u8(0x99)
+  );
+  _ := buf.*.push(last);
+});
+
+// Append the raw bytes [start, end), substituting the smartquote
+// replacement positions inside the range with curly quotes — the
+// description is written unescaped, so it cannot go through renderer.text
+// like the visible text does.
+_append_raw_with_sq :: (
+  fn(buf : *ArrayList(u8), src : *u8, start : i32, end : i32, replaces : *ArrayList(SQReplace)) -> unit
+)({
+  (mut(cur) : i32) = start;
+  while(cur < end, {
+    (mut(next_pos) : i32) = (i32(0) - i32(1));
+    (mut(next_kind) : u8) = u8(0);
+    (repl_count : i32) = i32(replaces.*.len());
+    (mut(ri) : i32) = i32(0);
+    while(ri < repl_count, {
+      (r : SQReplace) = replaces.*(usize(ri));
+      if((r.byte_pos >= cur) && (r.byte_pos < end), {
+        if((next_pos == (i32(0) - i32(1))) || (r.byte_pos < next_pos), {
+          next_pos = r.byte_pos;
+          next_kind = r.kind;
+        });
+      });
+      ri = (ri + i32(1));
+    });
+
+    if(next_pos == (i32(0) - i32(1)), {
+      buf.*.extend_from_ptr(src.add(usize(cur)), usize(end - cur));
+      cur = end;
+    }, {
+      if(next_pos > cur, {
+        buf.*.extend_from_ptr(src.add(usize(cur)), usize(next_pos - cur));
+      });
+      _emit_quote_utf8(buf, next_kind);
+      cur = (next_pos + i32(1));
+    });
+  });
+});
+
 // renderMediaEmbed: the <audio>/<video> block. Nothing is escaped — the
 // plugin concatenates the address, mime type, attributes and description
 // into the HTML as they are. media_type is 1 for audio, 2 for video; the
@@ -149,7 +200,10 @@ html5_embed_render :: (
     url_buf : *ArrayList(u8),
     mime_buf : *ArrayList(u8),
     desc_ptr : *u8,
-    desc_len : i32
+    desc_len : i32,
+    desc_abs_start : i32,
+    sq_replaces : *ArrayList(SQReplace),
+    has_sq : bool
   ) -> unit
 )({
   (is_audio : bool) = (media_type == i32(1));
@@ -189,7 +243,17 @@ html5_embed_render :: (
   });
   if((desc_len > i32(0)) && _desc_has_content(desc_ptr, i32(0), desc_len), {
     append_lit(buf, "\nHere is a description of the content: ");
-    buf.*.extend_from_ptr(desc_ptr, usize(desc_len));
+    // For a link embed the description is the first child's content, which
+    // markdown-it's smartquotes rewrote before the plugin read it — the
+    // replacements are keyed by the absolute source offset, so only a
+    // description that is a source range can take them (desc_abs_start
+    // is -1 for the stored ones and the image call site passes has_sq =
+    // false: an image's raw label never goes through the typographer)
+    if(has_sq && (desc_abs_start >= i32(0)), {
+      _append_raw_with_sq(buf, renderer.*.src_ptr, desc_abs_start, desc_abs_start + desc_len, sq_replaces);
+    }, {
+      buf.*.extend_from_ptr(desc_ptr, usize(desc_len));
+    });
   });
   if(is_audio, {
     append_lit(buf, "\n</audio>");

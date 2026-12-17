@@ -23,8 +23,7 @@
 // embedded link throws inside the plugin, so crossnote renders nothing for
 // such input; this port leaves those tokens visible instead.
 pragma(Pragma.AllowUnsafe);
-import("std/string");
-
+{ String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 { InlineState, InlineToken } :: import("./state.yo");
 { Options, EmphasisPair, InlineType } :: import("../types.yo");
@@ -32,6 +31,7 @@ import("std/string");
 { normalize_link_buf } :: import("../common/normalize-link.yo");
 { unescaped_slice_buf } :: import("../common/unescape.yo");
 { append_lit, append_string, append_raw_buf } :: import("../common/utils.yo");
+{ try_decode_entity } :: import("../common/unescape.yo");
 { lookup_media_mime } :: import("../data/html5-embed-mime-data.yo");
 
 // mimoza's getMimeType on the normalized address, classified the way the
@@ -140,17 +140,16 @@ _desc_has_content :: (fn(src : *u8, start : i32, end : i32) -> bool)({
 // renderMediaEmbed: the <audio>/<video> block. Nothing is escaped — the
 // plugin concatenates the address, mime type, attributes and description
 // into the HTML as they are. media_type is 1 for audio, 2 for video; the
-// address comes normalized in url_buf; the description is the raw source
-// range [desc_start, desc_end).
+// address comes normalized in url_buf; the description is desc_len bytes
+// at desc_ptr (an image's raw label, or the link's first child text).
 html5_embed_render :: (
   fn(
     renderer : *HtmlRenderer,
     media_type : i32,
     url_buf : *ArrayList(u8),
     mime_buf : *ArrayList(u8),
-    src : *u8,
-    desc_start : i32,
-    desc_end : i32
+    desc_ptr : *u8,
+    desc_len : i32
   ) -> unit
 )({
   (is_audio : bool) = (media_type == i32(1));
@@ -188,9 +187,9 @@ html5_embed_render :: (
   }, {
     append_lit(buf, "\" download>download a copy of the video file</a> instead.");
   });
-  if((desc_end > desc_start) && _desc_has_content(src, desc_start, desc_end), {
+  if((desc_len > i32(0)) && _desc_has_content(desc_ptr, i32(0), desc_len), {
     append_lit(buf, "\nHere is a description of the content: ");
-    append_raw_buf(buf, src, desc_start, desc_end);
+    buf.*.extend_from_ptr(desc_ptr, usize(desc_len));
   });
   if(is_audio, {
     append_lit(buf, "\n</audio>");
@@ -290,20 +289,74 @@ html5_embed_plan :: (fn(state : *InlineState) -> unit)({
         (media : i32) = _html5_embed_decision(state, addr_of(state.*.tokens(usize(i))), use_link, addr_of(state.*._link_buf2), addr_of(state.*._link_buf1));
         if(media != i32(0), {
           addr_of(state.*.tokens(usize(i))).*.markup_len = u8(media);
-          // The description is the content of the link's first child —
-          // a plain text token's source range, empty otherwise
+          // The description is the content of the link's first child. The
+          // children this port can reproduce are the plain text ones —
+          // markdown-it's fragments_join merges neighboring text and
+          // text_special tokens into one text token whose content is the
+          // concatenation of theirs: a contiguous source range, except
+          // that a text_special token holds the escaped char without its
+          // backslash. A different first child makes the plugin's
+          // clearTokens throw, so crossnote renders nothing there. A run
+          // without a skipped backslash stays a source range; otherwise
+          // the bytes are built and stored (content_idx, unused on
+          // LinkOpen otherwise).
           (mut(desc_start) : i32) = i32(0);
           (mut(desc_end) : i32) = i32(0);
-          if((i + i32(1)) < tok_count, {
-            (child : InlineToken) = state.*.tokens(usize(i + i32(1)));
+          (mut(desc_buf) : ArrayList(u8)) = ArrayList(u8).new();
+          (mut(desc_built) : bool) = false;
+          (mut(di) : i32) = (i + i32(1));
+          while(di < tok_count, {
+            (child : InlineToken) = state.*.tokens(usize(di));
             (ct : i32) = i32(child.type_name);
             if(((ct == i32(InlineType.Text)) || (ct == i32(InlineType.TextSpecial))) && (child.content_idx < i32(0)), {
-              desc_start = child.start;
-              desc_end = child.end;
-            });
+              if(desc_end == i32(0), {
+                desc_start = child.start;
+                desc_end = child.end;
+                desc_buf.extend_from_ptr(state.*.src_ptr.add(usize(child.start)), usize(child.end - child.start));
+              }, if(desc_end == child.start, {
+                desc_buf.extend_from_ptr(state.*.src_ptr.add(usize(child.start)), usize(child.end - child.start));
+                desc_end = child.end;
+              }, if((child.start == (desc_end + i32(1))) && (i32((state.*.src_ptr.add(usize(desc_end))).*) == i32(0x5C)), {
+                // the escaped char without its backslash
+                desc_built = true;
+                desc_buf.extend_from_ptr(state.*.src_ptr.add(usize(child.start)), usize(child.end - child.start));
+                desc_end = child.end;
+              }, {
+                di = tok_count; // a gap — not one merged token
+              })));
+              di = (di + i32(1));
+            }, if(ct == i32(InlineType.Entity), {
+              // markdown-it's entity rule makes a text token carrying the
+              // decoded content, which fragments_join merges into the run
+              if((desc_end == i32(0)) || (desc_end == child.start), {
+                if(desc_end == i32(0), {
+                  desc_start = child.start;
+                });
+                (e_end : i32) = try_decode_entity(state.*.src_ptr, child.start, child.end, addr_of(desc_buf));
+                if(e_end > i32(0), {
+                  desc_built = true;
+                  desc_end = child.end;
+                  di = (di + i32(1));
+                }, {
+                  di = tok_count; // stop
+                });
+              }, {
+                di = tok_count; // stop
+              });
+            }, {
+              di = tok_count; // stop
+            }));
           });
-          addr_of(state.*.tokens(usize(i))).*.info_start = desc_start;
-          addr_of(state.*.tokens(usize(i))).*.info_end = desc_end;
+          (open_ptr : *InlineToken) = addr_of(state.*.tokens(usize(i)));
+          if(desc_built, {
+            (desc_str : String) = String.from_bytes(desc_buf);
+            open_ptr.*.content_idx = state.*.store_string(&desc_str);
+            open_ptr.*.info_start = i32(0);
+            open_ptr.*.info_end = i32(0);
+          }, {
+            open_ptr.*.info_start = desc_start;
+            open_ptr.*.info_end = desc_end;
+          });
           (close_idx : i32) = _find_span_close(state, i, .LinkOpen, .LinkClose);
           if(close_idx > i, {
             (mut(j) : i32) = (i + i32(1));

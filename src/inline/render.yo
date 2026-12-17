@@ -626,8 +626,15 @@ _emit_inline_token :: (fn(renderer : *HtmlRenderer, tok : *InlineToken, tok_idx 
       if(tok.*.markup_len != u8(0), {
         // An html5 media embed instead of the link (the plan pass stores the
         // media type in markup_len) — the description is the first child's
-        // content range it recorded
-        html5_embed_render(renderer, i32(tok.*.markup_len), addr_of(state.*._link_buf2), addr_of(state.*._link_buf1), src, tok.*.info_start, tok.*.info_end);
+        // merged text: the range it recorded, or the stored bytes when the
+        // run skipped a backslash
+        if(tok.*.content_idx >= i32(0), {
+          (dp : *u8) = state.*.stored_ptr(tok.*.content_idx);
+          (dl : i32) = state.*.stored_len(tok.*.content_idx);
+          html5_embed_render(renderer, i32(tok.*.markup_len), addr_of(state.*._link_buf2), addr_of(state.*._link_buf1), dp, dl);
+        }, {
+          html5_embed_render(renderer, i32(tok.*.markup_len), addr_of(state.*._link_buf2), addr_of(state.*._link_buf1), src.add(usize(tok.*.info_start)), tok.*.info_end - tok.*.info_start);
+        });
       }, {
         if(tok.*.title_idx >= i32(0), {
           (tp : *u8) = state.*.stored_ptr(tok.*.title_idx);
@@ -659,7 +666,7 @@ _emit_inline_token :: (fn(renderer : *HtmlRenderer, tok : *InlineToken, tok_idx 
         // An html5 media embed instead of the img tag (media type in
         // markup_len) — the description is the raw label, parsed into
         // info_start/info_end
-        html5_embed_render(renderer, i32(tok.*.markup_len), addr_of(state.*._link_buf2), addr_of(state.*._link_buf1), src, tok.*.info_start, tok.*.info_end);
+        html5_embed_render(renderer, i32(tok.*.markup_len), addr_of(state.*._link_buf2), addr_of(state.*._link_buf1), src.add(usize(tok.*.info_start)), tok.*.info_end - tok.*.info_start);
       }, {
         if(tok.*.title_idx >= i32(0), {
           (tp2 : *u8) = state.*.stored_ptr(tok.*.title_idx);

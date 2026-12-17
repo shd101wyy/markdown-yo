@@ -1025,6 +1025,29 @@ _compact_tight_range :: (fn(self : *HtmlRenderer, from_pos : usize, to_pos : usi
   src_buf.*.truncate(wi + tail_len);
 });
 
+// JavaScript's encodeURIComponent over the bytes [start, end): every byte
+// outside A-Z a-z 0-9 - _ . ! ~ * ' ( ) becomes %XX, uppercase hex (a byte
+// above 0x7F is one of the escaped bytes: UTF-8 bytes go one by one)
+_encode_uri_component :: (fn(out : *ArrayList(u8), src : *u8, start : i32, end : i32) -> unit)({
+  (mut(i) : i32) = start;
+  while(i < end, {
+    (c : u8) = (src.add(usize(i))).*;
+    if(((c >= u8(0x41)) && (c <= u8(0x5A))) || ((c >= u8(0x61)) && (c <= u8(0x7A))) || ((c >= u8(0x30)) && (c <= u8(0x39))) || (c == u8(0x2D)) || (c == u8(0x5F)) || (c == u8(0x2E)) || (c == u8(0x21)) || (c == u8(0x7E)) || (c == u8(0x2A)) || (c == u8(0x27)) || (c == u8(0x28)) || (c == u8(0x29)), {
+      _ := out.*.push(c);
+    }, {
+      _ := out.*.push(u8(0x25)); // %
+      _ := out.*.push(_upper_hex_digit(c / u8(0x10)));
+      _ := out.*.push(_upper_hex_digit(c % u8(0x10)));
+    });
+    i = (i + i32(1));
+  });
+});
+
+// One uppercase hex digit of a byte
+_upper_hex_digit :: (fn(v : u8) -> u8)(
+  cond((v < u8(10)) => (u8(0x30) + v), true => ((u8(0x41) + v) - u8(10)))
+);
+
 HtmlRenderer :: struct(
   // output buffer
   buf : ArrayList(u8),
@@ -1092,7 +1115,31 @@ HtmlRenderer :: struct(
   _slice_active : bool,
   _slice_from : usize,
   _slice_break : usize,
-  _slice_p_start : usize
+  _slice_p_start : usize,
+  // Buffer position of the heading open tag's attribute spot: right after
+  // the tag name, before a data-source-line attribute (-1 = not in a heading
+  // that takes curly-bracket attributes). The curly pass splices the
+  // heading's `{ … }` attributes in there after the inline parse, which is
+  // where markdown-it's render-time attrSet puts its data-source-line: after
+  // them.
+  attr_insert_pos : i32,
+  // Attribute bytes the inline render hands the next open_link/open_image:
+  // ` key="value" …`, built by the curly pass and stored in the inline
+  // state's string buffer. Consumed (or dropped) by the next open call.
+  _attrs_ptr : *u8,
+  _attrs_len : i32,
+  // An image's attribute bytes, saved from open to close (the tag is
+  // completed in close_image, after the title)
+  _img_attrs : ArrayList(u8),
+  // Renders the markdown of an ![@embedding] widget's decoded text. The
+  // top-level parser fills this; the default renders nothing.
+  markdown_renderer : (fn(src : &String, options : &Options) -> String)
+);
+
+// The default markdown_renderer: an embedding that never reached
+// markdown_to_html has nothing to re-render into
+_no_markdown_renderer :: (fn(src : &String, options : &Options) -> String)(
+  String.new()
 );
 
 impl(
@@ -1129,7 +1176,12 @@ impl(
       _slice_active : false,
       _slice_from : usize(0),
       _slice_break : usize(0),
-      _slice_p_start : usize(0)
+      _slice_p_start : usize(0),
+      attr_insert_pos : (i32(0) - i32(1)),
+      _attrs_ptr : (*u8)(""),
+      _attrs_len : (i32(0) - i32(1)),
+      _img_attrs : ArrayList(u8).new(),
+      markdown_renderer : _no_markdown_renderer
     )
   }),
   // Point the renderer at the bytes the block state parses. BlockState calls
@@ -1216,6 +1268,51 @@ impl(
     self.*._slice_from = self.*.buf.len();
     self.*._slice_break = self.*._slice_from;
     self.*._slice_active = true;
+  }),
+  // Drop a pending heading attribute spot (a heading whose inline content
+  // never got parsed takes no attributes)
+  cancel_heading_attrs : (fn(self : *Self) -> unit)({
+    self.*.attr_insert_pos = (i32(0) - i32(1));
+  }),
+  // Splice the curly-bracket attribute bytes ` key="value" …` into the
+  // heading open tag at the spot open_heading recorded
+  splice_heading_attrs : (fn(self : *Self, attrs_buf : *ArrayList(u8)) -> unit)({
+    (pos : usize) = usize(self.*.attr_insert_pos);
+    self.*.attr_insert_pos = (i32(0) - i32(1));
+    (n : usize) = attrs_buf.*.len();
+    if(n > usize(0), {
+      (old_len : usize) = self.*.buf.len();
+      self.*.buf.resize_with_byte(old_len + n, int(0));
+      (buf_ptr : *u8) = match(
+        self.*.buf.ptr(),
+        .Some(p) => p,
+        .None => (*u8)("")
+      );
+      // move the tail (the data-source-line attribute and the `>`) right
+      _memmove_inline(buf_ptr, pos + n, pos, old_len - pos);
+      (src_ptr : *u8) = match(
+        attrs_buf.*.ptr(),
+        .Some(p) => p,
+        .None => (*u8)("")
+      );
+      _ := unsafe(memmove((*void)(buf_ptr.add(pos)), (*void)(src_ptr), n));
+    });
+  }),
+  // Queue the attribute bytes of the link or image the render is about to
+  // open (a pointer into the inline state's string buffer, consumed by the
+  // next open_link/open_image call)
+  set_pending_attrs : (fn(self : *Self, ptr : *u8, len : i32) -> unit)({
+    self.*._attrs_ptr = ptr;
+    self.*._attrs_len = len;
+  }),
+  // Append queued attribute bytes and clear them
+  _emit_pending_attrs : (fn(self : *Self) -> unit)({
+    if(self.*._attrs_len >= i32(0), {
+      if(self.*._attrs_len > i32(0), {
+        self.*.buf.extend_from_ptr(self.*._attrs_ptr, usize(self.*._attrs_len));
+      });
+      self.*._attrs_len = (i32(0) - i32(1));
+    });
   }),
   // Append HTML-escaped source bytes [start, end)
   escaped : (fn(self : *Self, start : i32, end : i32) -> unit)(
@@ -1544,6 +1641,11 @@ impl(
       (level == i32(5)) => self.*.lit("<h5"),
       true => self.*.lit("<h6")
     );
+    // The curly pass splices the heading's `{ … }` attributes right here,
+    // before the data-source-line attribute markdown-it adds at render time
+    if(self.*.options.*.enable_attributes, {
+      self.*.attr_insert_pos = i32(self.*.buf.len());
+    });
     self.*.source_attr();
     _ := self.*.buf.push(u8(0x3E)); // >
   }),
@@ -2344,6 +2446,7 @@ impl(
   // Link open: <a href="..." title="...">
   open_link : (fn(self : *Self, href : &String, title : &String) -> unit)({
     if(self.*.img_nest > i32(0), {
+      self.*._attrs_len = (i32(0) - i32(1));
       return();
     });
     self.*.lit("<a href=\"");
@@ -2357,6 +2460,7 @@ impl(
   // Buffer-based: href from buf, title from String
   open_link_buf : (fn(self : *Self, href_buf : *ArrayList(u8), title : &String) -> unit)({
     if(self.*.img_nest > i32(0), {
+      self.*._attrs_len = (i32(0) - i32(1));
       return();
     });
     self.*.lit("<a href=\"");
@@ -2370,6 +2474,7 @@ impl(
   // Buffer-based: href from buf, title from raw bytes (zero-RC)
   open_link_buf_raw : (fn(self : *Self, href_buf : *ArrayList(u8), title_ptr : *u8, title_len : i32) -> unit)({
     if(self.*.img_nest > i32(0), {
+      self.*._attrs_len = (i32(0) - i32(1));
       return();
     });
     self.*.lit("<a href=\"");
@@ -2378,11 +2483,19 @@ impl(
       self.*.lit("\" title=\"");
       escape_html_buf(addr_of(self.*.buf), title_ptr, i32(0), title_len);
     });
-    self.*.lit("\">");
+    if(self.*._attrs_len >= i32(0), {
+      // close the quote the href or the title left open first
+      self.*.byte(u8(0x22)); // "
+      self.*._emit_pending_attrs();
+      self.*.lit(">");
+    }, {
+      self.*.lit("\">");
+    });
   }),
   // Buffer-based: href from buf, title from buf
   open_link_raw : (fn(self : *Self, href_buf : *ArrayList(u8), title_buf : *ArrayList(u8)) -> unit)({
     if(self.*.img_nest > i32(0), {
+      self.*._attrs_len = (i32(0) - i32(1));
       return();
     });
     self.*.lit("<a href=\"");
@@ -2391,7 +2504,14 @@ impl(
       self.*.lit("\" title=\"");
       self.*.escaped_raw(title_buf);
     });
-    self.*.lit("\">");
+    if(self.*._attrs_len >= i32(0), {
+      // close the quote the href or the title left open first
+      self.*.byte(u8(0x22)); // "
+      self.*._emit_pending_attrs();
+      self.*.lit(">");
+    }, {
+      self.*.lit("\">");
+    });
   }),
   close_link : (fn(self : *Self) -> unit)(
     if(self.*.img_nest == i32(0), {
@@ -2404,6 +2524,7 @@ impl(
   // When img_nest > 0, we're inside another image's alt text — suppress the tag,
   // but still increment nest so we track depth properly.
   open_image : (fn(self : *Self, src : &String, title : &String) -> unit)({
+    self.*._attrs_len = (i32(0) - i32(1));
     if(self.*.img_nest > i32(0), {
       self.*.img_nest = (self.*.img_nest + i32(1));
       return();
@@ -2417,6 +2538,7 @@ impl(
   }),
   // Buffer-based: src from buf, title from String
   open_image_buf : (fn(self : *Self, src_buf : *ArrayList(u8), title : &String) -> unit)({
+    self.*._attrs_len = (i32(0) - i32(1));
     if(self.*.img_nest > i32(0), {
       self.*.img_nest = (self.*.img_nest + i32(1));
       return();
@@ -2430,9 +2552,24 @@ impl(
   }),
   // Buffer-based: src from buf, title from raw bytes (zero-RC)
   open_image_buf_raw : (fn(self : *Self, src_buf : *ArrayList(u8), title_ptr : *u8, title_len : i32) -> unit)({
+    // Take the queued attributes off the books either way: a nested image's
+    // bundle belongs to no one, a top one is kept for close_image
+    (mut(keep_attrs) : bool) = false;
+    (mut(attrs_len) : i32) = i32(0);
+    if((self.*.img_nest == i32(0)) && (self.*._attrs_len > i32(0)), {
+      keep_attrs = true;
+      attrs_len = self.*._attrs_len;
+    });
+    self.*._attrs_len = (i32(0) - i32(1));
     if(self.*.img_nest > i32(0), {
       self.*.img_nest = (self.*.img_nest + i32(1));
       return();
+    });
+    self.*._img_attrs.clear();
+    if(keep_attrs, {
+      (mut(bytes) : ArrayList(u8)) = ArrayList(u8).with_capacity(usize(attrs_len));
+      bytes.extend_from_ptr(self.*._attrs_ptr, usize(attrs_len));
+      self.*._img_attrs = bytes;
     });
     self.*.lit("<img src=\"");
     self.*.escaped_raw(src_buf);
@@ -2449,9 +2586,24 @@ impl(
   }),
   // Buffer-based: src from buf, title from buf
   open_image_raw : (fn(self : *Self, src_buf : *ArrayList(u8), title_buf : *ArrayList(u8)) -> unit)({
+    // Take the queued attributes off the books either way: a nested image's
+    // bundle belongs to no one, a top one is kept for close_image
+    (mut(keep_attrs) : bool) = false;
+    (mut(attrs_len) : i32) = i32(0);
+    if((self.*.img_nest == i32(0)) && (self.*._attrs_len > i32(0)), {
+      keep_attrs = true;
+      attrs_len = self.*._attrs_len;
+    });
+    self.*._attrs_len = (i32(0) - i32(1));
     if(self.*.img_nest > i32(0), {
       self.*.img_nest = (self.*.img_nest + i32(1));
       return();
+    });
+    self.*._img_attrs.clear();
+    if(keep_attrs, {
+      (mut(bytes) : ArrayList(u8)) = ArrayList(u8).with_capacity(usize(attrs_len));
+      bytes.extend_from_ptr(self.*._attrs_ptr, usize(attrs_len));
+      self.*._img_attrs = bytes;
     });
     self.*.lit("<img src=\"");
     self.*.escaped_raw(src_buf);
@@ -2475,10 +2627,27 @@ impl(
       self.*.lit("\" title=\"");
       self.*.escaped_string(&self.*.img_title);
     });
-    cond(
-      self.*.options.*.xhtml_out => self.*.lit("\" />"),
-      true => self.*.lit("\">")
-    );
+    if(self.*._img_attrs.len() > usize(0), {
+      // Close the quote the alt or the title left open, add the attributes,
+      // then finish the tag without the extra quote
+      self.*.byte(u8(0x22)); // "
+      (attrs_ptr : ?*u8) = self.*._img_attrs.ptr();
+      match(
+        attrs_ptr,
+        .Some(p) => self.*.buf.extend_from_ptr(p, self.*._img_attrs.len()),
+        .None => ()
+      );
+      self.*._img_attrs.clear();
+      cond(
+        self.*.options.*.xhtml_out => self.*.lit(" />"),
+        true => self.*.lit(">")
+      );
+    }, {
+      cond(
+        self.*.options.*.xhtml_out => self.*.lit("\" />"),
+        true => self.*.lit("\">")
+      );
+    });
   }),
   softbreak : (fn(self : *Self) -> unit)({
     cond(
@@ -2586,6 +2755,21 @@ impl(
       // Unknown — pass through as-is (shouldn't happen since parser validated)
       self.*.raw(start, end);
     });
+  }),
+  // Inline #tag — <a class="tag" data-tag="…" href="tag://…">#…</a>
+  // Dropped inside image alt text: markdown-it's renderInlineAsText skips a
+  // tag token, so the whole `#name` vanishes from the alt.
+  tag : (fn(self : *Self, start : i32, end : i32) -> unit)({
+    if(self.*.img_nest > i32(0), {
+      return();
+    });
+    self.*.lit("<a class=\"tag\" data-tag=\"");
+    self.*.escaped(start, end);
+    self.*.lit("\" href=\"tag://");
+    _encode_uri_component(addr_of(self.*.buf), self.*.src_ptr, start, end);
+    self.*.lit("\">#");
+    self.*.escaped(start, end);
+    self.*.lit("</a>");
   }),
   // Wikilink — [[target]] or [[target|display text]]
   wikilink : (fn(self : *Self, href_start : i32, href_end : i32, display_start : i32, display_end : i32) -> unit)({

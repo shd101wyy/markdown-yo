@@ -12,6 +12,17 @@ pragma(Pragma.AllowUnsafe);
 { Options, Env, Delimiter, InlineType, LinkMarker, EmphasisPair, MathDelimiter } :: import("../types.yo");
 { HtmlRenderer } :: import("../renderer.yo");
 { is_space, string_bytes, append_string } :: import("../common/utils.yo");
+{ BlockAttributes } :: import("../common/block-attributes.yo");
+
+// An attribute bundle the curly-bracket pass attached to one inline token:
+// the token's index, the rendered ` key="value" …` string in _str_buf, and
+// the parsed attributes in the state's attr_values list
+AttrPair :: struct(
+  token_idx : i32,
+  str_idx : i32,
+  values_idx : i32
+);
+derive(AttrPair, Copy, Clone);
 
 // Lightweight inline token — pure value type, no RC fields
 // String content (entities, resolved URLs) stored separately in InlineState._str_buf
@@ -110,14 +121,18 @@ impl(
   )
 );
 
-// The table is constant, so one copy serves every InlineState: building it per
-// state leaked 256 bytes on every markdown_to_html call (nothing frees a raw
-// `*u8` field).
+// The tables are constant, so one copy of each serves every InlineState:
+// building them per state leaked 256 bytes on every markdown_to_html call
+// (nothing frees a raw `*u8` field). The `#` byte joins the specials only for
+// the `#tag` rule's dispatch.
 (mut(_special_table_ptr) : Option(*u8)) = .None;
+(mut(_special_table_tag_ptr) : Option(*u8)) = .None;
 
 // Initialize a 256-byte lookup table for inline special characters.
 // Returns a *(u8) where table[ch] != 0 means ch is special.
-_init_special_table :: (fn() -> *u8)({
+// `with_hash` marks `#` (0x23) special too, so the dispatch reaches the tag
+// rule; without it a document keeps its pure-text fast path.
+_init_special_table :: (fn(with_hash : bool) -> *u8)({
   (ptr : *u8) = match(
     unsafe(calloc(usize(256), usize(1))),
     .Some(p) => (*u8)(p),
@@ -127,11 +142,14 @@ _init_special_table :: (fn() -> *u8)({
     }
   );
   // 1 = inline special character (needs full inline dispatch)
-  // 0x0A = newline, 0x21 = !, 0x24 = $, 0x26 = &, 0x2A = *
+  // 0x0A = newline, 0x21 = !, 0x23 = #, 0x24 = $, 0x26 = &, 0x2A = *
   // 0x3C = <, 0x3D = =, 0x5B = [, 0x5C = \, 0x5D = ]
   // 0x5E = ^, 0x5F = _, 0x60 = `, 0x7B = {, 0x7E = ~
   (ptr.add(usize(0x0A))).* = u8(1);
   (ptr.add(usize(0x21))).* = u8(1);
+  if(with_hash, {
+    (ptr.add(usize(0x23))).* = u8(1);
+  });
   (ptr.add(usize(0x24))).* = u8(1);
   (ptr.add(usize(0x26))).* = u8(1);
   (ptr.add(usize(0x2A))).* = u8(1);
@@ -153,16 +171,28 @@ _init_special_table :: (fn() -> *u8)({
   ptr
 });
 
-_get_special_table :: (fn() -> *u8)(
-  match(
-    _special_table_ptr,
-    .Some(p) => p,
-    .None => {
-      (p : *u8) = _init_special_table();
-      _special_table_ptr = .Some(p);
-      p
-    }
-  )
+_get_special_table :: (fn(with_hash : bool) -> *u8)(
+  if(with_hash, {
+    match(
+      _special_table_tag_ptr,
+      .Some(p) => p,
+      .None => {
+        (p : *u8) = _init_special_table(true);
+        _special_table_tag_ptr = .Some(p);
+        p
+      }
+    )
+  }, {
+    match(
+      _special_table_ptr,
+      .Some(p) => p,
+      .None => {
+        (p : *u8) = _init_special_table(false);
+        _special_table_ptr = .Some(p);
+        p
+      }
+    )
+  })
 );
 
 // Mark the first byte of every configured math delimiter (the pairs' open
@@ -212,7 +242,7 @@ _math_special_table :: (
   fn(options : *Options, bits0 : &mut u64, bits1 : &mut u64, bits2 : &mut u64, bits3 : &mut u64) -> ArrayList(u8)
 )({
   (mut(local) : ArrayList(u8)) = ArrayList(u8).with_capacity(usize(256));
-  local.extend_from_ptr(_get_special_table(), usize(256));
+  local.extend_from_ptr(_get_special_table(options.*.enable_tag), usize(256));
   _math_bits_mark(&options.*.math_block_delimiters, &mut local, bits0, bits1, bits2, bits3);
   _math_bits_mark(&options.*.math_inline_delimiters, &mut local, bits0, bits1, bits2, bits3);
   local
@@ -284,7 +314,13 @@ InlineState :: struct(
   _math_bits0 : u64,
   _math_bits1 : u64,
   _math_bits2 : u64,
-  _math_bits3 : u64
+  _math_bits3 : u64,
+  // Attribute bundles the curly-bracket pass built for this parse's tokens,
+  // in token order: the pairs feed the link/image renderers and the
+  // ![@embedding] widget; attr_cursor walks it during the render
+  attr_pairs : ArrayList(AttrPair),
+  attr_values : ArrayList(BlockAttributes),
+  attr_cursor : i32
 );
 
 impl(
@@ -292,7 +328,7 @@ impl(
   // Create a reusable state with pre-allocated buffers
   reusable : (fn(env : *Env, renderer : *HtmlRenderer, options : *Options) -> Self)({
     (mut(local_table) : ArrayList(u8)) = ArrayList(u8).new();
-    (mut(table_ptr) : *u8) = _get_special_table();
+    (mut(table_ptr) : *u8) = _get_special_table(options.*.enable_tag);
     (mut(b0) : u64) = u64(0);
     (mut(b1) : u64) = u64(0);
     (mut(b2) : u64) = u64(0);
@@ -336,7 +372,10 @@ impl(
       _math_bits0 : b0,
       _math_bits1 : b1,
       _math_bits2 : b2,
-      _math_bits3 : b3
+      _math_bits3 : b3,
+      attr_pairs : ArrayList(AttrPair).new(),
+      attr_values : ArrayList(BlockAttributes).new(),
+      attr_cursor : i32(0)
     )
   }),
   // Store a string's bytes in _str_buf and return its index
@@ -374,6 +413,9 @@ impl(
     self.*.resolved_pairs.clear();
     self.*._str_buf.clear();
     self.*._str_offsets.clear();
+    self.*.attr_pairs.clear();
+    self.*.attr_values.clear();
+    self.*.attr_cursor = i32(0);
     self.*.src = .None;
     self.*.src_ptr = ptr;
     self.*.pos = i32(0);
@@ -385,6 +427,7 @@ impl(
     self.*.cache = .None;
     self.*.backticks = .None;
     self.*.backticks_scanned = false;
+    self.*.special_table = _get_special_table(self.*.options.*.enable_tag);
   }),
   // Reset for string-based parsing. Clears lists but keeps allocated capacity.
   reset_for_string : (fn(self : *Self, src : &String) -> unit)({
@@ -395,6 +438,9 @@ impl(
     self.*.resolved_pairs.clear();
     self.*._str_buf.clear();
     self.*._str_offsets.clear();
+    self.*.attr_pairs.clear();
+    self.*.attr_values.clear();
+    self.*.attr_cursor = i32(0);
     (bytes : ArrayList(u8)) = string_bytes(src);
     (len : i32) = i32(bytes.len());
     (src_p : *u8) = match(
@@ -432,4 +478,4 @@ impl(
   )
 );
 
-export(InlineToken, InlineState);
+export(InlineToken, InlineState, AttrPair);

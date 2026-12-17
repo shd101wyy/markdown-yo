@@ -25,6 +25,8 @@ pragma(Pragma.AllowUnsafe);
 { inline_wikilink } :: import("./wikilink.yo");
 { inline_critic } :: import("./critic.yo");
 { inline_footnote_ref, inline_footnote_inline } :: import("./footnote.yo");
+{ inline_tag } :: import("./tag.yo");
+{ apply_curly_attributes } :: import("./attributes.yo");
 { inline_render } :: import("./render.yo");
 
 // Check if a byte is a special inline character that could trigger a rule
@@ -179,6 +181,13 @@ _inline_dispatch :: (fn(state : *InlineState) -> unit)({
           matched = inline_critic(state);
         });
       },
+      // # — inline tag (the dispatch only reaches it when enable_tag made
+      // the byte special)
+      (ch == i32(0x23)) => {
+        if(state.*.options.*.enable_tag, {
+          matched = inline_tag(state);
+        });
+      },
       true => ()
     );
 
@@ -243,6 +252,9 @@ inline_parse :: (fn(inline_state : *InlineState, src : &String) -> unit)({
 // Uses the provided reusable InlineState to avoid repeated allocations.
 inline_parse_range :: (fn(inline_state : *InlineState, src_ptr : *u8, start : i32, end : i32) -> unit)({
   if(end <= start, {
+    // no dispatch happens, so a heading waiting for its attribute splice is
+    // cancelled here: a pending spot must never leak into the next block
+    inline_state.*.renderer.*.cancel_heading_attrs();
     return();
   });
 
@@ -293,6 +305,10 @@ inline_parse_range :: (fn(inline_state : *InlineState, src_ptr : *u8, start : i3
     inline_state.*.reset_for_ptr(src_ptr.add(usize(start)), len);
     _inline_dispatch(inline_state);
   }, {
+    // no dispatch happens on the paths below, so a heading waiting for its
+    // attribute splice is cancelled here: a pending spot must never leak
+    // into the next block
+    inline_state.*.renderer.*.cancel_heading_attrs();
     if(inline_state.*.options.*.typographer, {
       (len : i32) = (end - start);
       inline_state.*.reset_for_ptr(src_ptr.add(usize(start)), len);

@@ -1,0 +1,133 @@
+// markdown-yo — inline #tag rule
+//
+// A port of crossnote's custom-markdown-it-features/tag.ts: `#tag-name`,
+// `#parent/child`. The rule runs before autolink at every `#` the text scan
+// stops at (the dispatch only tries it when `enable_tag` is on).
+//
+// Not a tag when:
+// - inside a link's label (markdown-it raises `linkLevel` around the label's
+//   tokenize; the markers still open here say where a link label begins — an
+//   image label parses at level zero, so its tags fire and are then dropped
+//   by the renderer's alt-text suppression);
+// - preceded by `/ & ? \`, a digit, an ASCII letter, `_` or `-`;
+// - inside a `{ … }` attribute span on the same line (a walk back to a `{`
+//   before any `}` or newline);
+// - the name holds no ASCII letter or `_`.
+pragma(Pragma.AllowUnsafe);
+{ InlineState, InlineToken } :: import("./state.yo");
+
+_is_tag_name_char :: (fn(c : i32) -> bool)(
+  ((c >= i32(0x30)) && (c <= i32(0x39))) || ((c >= i32(0x41)) && (c <= i32(0x5A))) || ((c >= i32(0x61)) && (c <= i32(0x7A))) || (c == i32(0x5F)) || (c == i32(0x2D)) || (c == i32(0x2F))
+);
+
+inline_tag :: (fn(state : *InlineState) -> bool)({
+  (pos : i32) = state.*.pos;
+
+  // A link label's content never yields tags (its image siblings do: the
+  // fresh alt-text parse of markdown-it's image rule runs at level zero, and
+  // the renderer drops a tag inside alt text).
+  (mut(in_link_label) : bool) = false;
+  (mut(m) : i32) = i32(state.*.link_markers.len());
+  while(m > i32(0), {
+    m = (m - i32(1));
+    (marker_active : bool) = state.*.link_markers(usize(m)).active;
+    (marker_is_image : bool) = state.*.link_markers(usize(m)).is_image;
+    if(marker_active && !marker_is_image, {
+      in_link_label = true;
+    });
+  });
+  if(in_link_label, {
+    return(false);
+  });
+
+  // Not after a word character, a URL fragment's `/`, an entity's `&`, a
+  // query's `?` or a backslash
+  if(pos > i32(0), {
+    (prev : i32) = i32((state.*.src_ptr.add(usize(pos - i32(1)))).*);
+    cond(
+      (prev == i32(0x2F)) => return(false),
+      (prev == i32(0x26)) => return(false),
+      (prev == i32(0x3F)) => return(false),
+      (prev == i32(0x5C)) => return(false),
+      ((prev >= i32(0x30)) && (prev <= i32(0x39))) => return(false),
+      ((prev >= i32(0x41)) && (prev <= i32(0x5A))) => return(false),
+      ((prev >= i32(0x61)) && (prev <= i32(0x7A))) => return(false),
+      (prev == i32(0x5F)) => return(false),
+      (prev == i32(0x2D)) => return(false),
+      true => ()
+    );
+  });
+
+  // Not inside a `{ … }` attribute span on the same line
+  {
+    (mut(p) : i32) = (pos - i32(1));
+    while(p >= i32(0), {
+      (ch : i32) = i32((state.*.src_ptr.add(usize(p))).*);
+      if((ch == i32(0x7D)) || (ch == i32(0x0A)), {
+        break;
+      });
+      if(ch == i32(0x7B), {
+        return(false);
+      });
+      p = (p - i32(1));
+    });
+  };
+
+  // Scan forward: the name is digits, letters, `_`, `-` and `/`
+  (mut(end) : i32) = (pos + i32(1));
+  (max : i32) = state.*.pos_max;
+  while(end < max, {
+    if(_is_tag_name_char(i32((state.*.src_ptr.add(usize(end))).*)), {
+      end = (end + i32(1));
+    }, {
+      break;
+    });
+  });
+  if(end == (pos + i32(1)), {
+    return(false);
+  });
+
+  // At least one letter or `_` (digits and the rest of the set alone are not
+  // a name)
+  (mut(has_word_char) : bool) = false;
+  (mut(j) : i32) = (pos + i32(1));
+  while(j < end, {
+    (c : i32) = i32((state.*.src_ptr.add(usize(j))).*);
+    if(((c >= i32(0x41)) && (c <= i32(0x5A))) || ((c >= i32(0x61)) && (c <= i32(0x7A))) || (c == i32(0x5F)), {
+      has_word_char = true;
+    });
+    j = (j + i32(1));
+  });
+  if(!has_word_char, {
+    return(false);
+  });
+
+  state.*.push_pending();
+  _ := state.*.tokens.push(
+    InlineToken(
+      type_name : .Tag,
+      start : (pos + i32(1)),
+      end : end,
+      nesting : i32(0),
+      level : state.*.level,
+      info_start : i32(0),
+      info_end : i32(0),
+      title_start : i32(0),
+      title_end : i32(0),
+      markup_char : u8(0),
+      markup_len : u8(0),
+      block : false,
+      hidden : false,
+      content_idx : (i32(0) - i32(1)),
+      href_idx : (i32(0) - i32(1)),
+      title_idx : (i32(0) - i32(1))
+    )
+  );
+
+  state.*.pos = end;
+  state.*.pending_start = state.*.pos;
+  state.*.pending_end = state.*.pos;
+  true
+});
+
+export(inline_tag);

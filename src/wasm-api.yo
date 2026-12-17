@@ -2,6 +2,7 @@
 //
 // Exports C-callable functions for Emscripten:
 //   wasm_render(input_ptr, input_len, flags) -> *(u8)
+//   wasm_render_with_config(input_ptr, input_len, flags, config_ptr, config_len) -> *(u8)
 //   wasm_result_len() -> i32
 //   wasm_free(ptr) -> unit
 //
@@ -24,6 +25,28 @@
 //   bit 15 (32768) = source_map
 //   bit 16 (65536) = breaks (convert \n to <br>)
 //   bit 17 (131072) = xhtml_out (self-close tags: <br /> vs <br>)
+//   bit 18 (262144) = linkify (bare addresses become links)
+//   bit 19 (524288) = code_block_role (<pre data-role="codeBlock" …>)
+//   bit 20 (1048576) = attributes ({#id .class key=value})
+//   bit 21 (2097152) = colon_fence (::: fences)
+//   bit 22 (4194304) = tag (inline #tags)
+//   bit 23 (8388608) = html5_embed (audio and video embeds)
+//   bit 24 (16777216) = embedding (![@embedding](…){embedding=…})
+//   bit 25 (33554432) = svg_data_uri (data:image/svg+xml addresses)
+//   bit 26 (67108864) = wikilink_github_style ([[text | link]])
+//
+// The options that are not a yes or no travel as text to
+// wasm_render_with_config: one `name<TAB>value` per line, UTF-8. A name may
+// come once, except the two delimiter names, which name one pair each (the
+// first of them replaces the default pairs):
+//   lang_prefix                      the CSS class prefix of fenced code
+//   html5_embed_use_image_syntax     true | false
+//   html5_embed_use_link_syntax      true | false
+//   html5_embed_allow_http           true | false
+//   html5_embed_audio_attributes     the attributes of the <audio> element
+//   html5_embed_video_attributes     the attributes of the <video> element
+//   math_inline_delim                OPEN US CLOSE (US is the byte 0x1f)
+//   math_block_delim                 OPEN US CLOSE
 //
 // Usage from JS:
 //   const ptr = Module._wasm_render(inputPtr, inputLen, flags);
@@ -36,7 +59,7 @@ pragma(Pragma.AllowUnsafe);
 { malloc, free } :: import("std/libc/stdlib");
 { memcpy } :: import("std/libc/string");
 { markdown_to_html } :: import("./parser.yo");
-{ Options, default_options, commonmark_options } :: import("./types.yo");
+{ Options, MathDelimiter, default_options, commonmark_options } :: import("./types.yo");
 { string_bytes } :: import("./common/utils.yo");
 
 // Thread-local state for last result length
@@ -45,17 +68,8 @@ pragma(Pragma.AllowUnsafe);
 // Empty main — required for Yo runtime init when WASM module loads
 main :: (fn() -> unit)(());
 
-// Render markdown to HTML. Returns a malloc'd pointer to the result bytes.
-// Caller must call wasm_free() on the returned pointer.
-wasm_render :: (fn(input_ptr : *u8, input_len : i32, flags : i32) -> *u8)({
-  (ilen : usize) = usize(input_len);
-
-  // Build input String from raw bytes
-  mut(buf) := ArrayList(u8).with_capacity(ilen);
-  buf.extend_from_ptr(input_ptr, ilen);
-  input := String.from_bytes(buf);
-
-  // Parse option flags
+// The options a flags bitmask names
+_options_from_flags :: (fn(flags : i32) -> Options)({
   (mut(opts) : Options) = cond(
     ((flags & i32(1)) != i32(0)) => commonmark_options(),
     true => default_options()
@@ -111,9 +125,124 @@ wasm_render :: (fn(input_ptr : *u8, input_len : i32, flags : i32) -> *u8)({
   if((flags & i32(131072)) != i32(0), {
     opts.xhtml_out = true;
   });
+  if((flags & i32(262144)) != i32(0), {
+    opts.linkify = true;
+  });
+  if((flags & i32(524288)) != i32(0), {
+    opts.enable_code_block_role = true;
+  });
+  if((flags & i32(1048576)) != i32(0), {
+    opts.enable_attributes = true;
+  });
+  if((flags & i32(2097152)) != i32(0), {
+    opts.enable_colon_fence = true;
+  });
+  if((flags & i32(4194304)) != i32(0), {
+    opts.enable_tag = true;
+  });
+  if((flags & i32(8388608)) != i32(0), {
+    opts.enable_html5_embed = true;
+  });
+  if((flags & i32(16777216)) != i32(0), {
+    opts.enable_embedding = true;
+  });
+  if((flags & i32(33554432)) != i32(0), {
+    opts.allow_svg_data_uri = true;
+  });
+  if((flags & i32(67108864)) != i32(0), {
+    opts.wikilink_github_style = true;
+  });
+  opts
+});
 
-  // Render
-  result := markdown_to_html(&input, &opts);
+// Byte offset of the US byte (0x1f) that separates a delimiter pair, or the
+// length of `value` when it has none
+_us_index :: (fn(value : &String) -> usize)({
+  (mut(i) : usize) = usize(0);
+  while((i < value.len()) && (value.byte_at(i) != u8(0x1F)), {
+    i = (i + usize(1));
+  });
+  i
+});
+
+// "true" and "false" are the only values a yes-or-no config line takes;
+// anything else is false
+_config_bool :: (fn(value : &String) -> bool)(value.* == `true`);
+
+// Apply the config text of wasm_render_with_config to `opts` (see the header)
+_apply_config :: (fn(opts : &mut Options, config : &String) -> unit)({
+  (len : usize) = config.len();
+  (mut(pos) : usize) = usize(0);
+  (mut(math_inline_seen) : bool) = false;
+  (mut(math_block_seen) : bool) = false;
+  while(pos < len, {
+    (mut(line_end) : usize) = pos;
+    while((line_end < len) && (config.byte_at(line_end) != u8(0x0A)), {
+      line_end = (line_end + usize(1));
+    });
+    (mut(tab) : usize) = pos;
+    while((tab < line_end) && (config.byte_at(tab) != u8(0x09)), {
+      tab = (tab + usize(1));
+    });
+    (name : String) = config.substring(pos, tab);
+    (value : String) = cond(
+      (tab < line_end) => config.substring(tab + usize(1), line_end),
+      true => String.new()
+    );
+    cond(
+      (name == `lang_prefix`) => {
+        opts.lang_prefix = value;
+      },
+      (name == `html5_embed_use_image_syntax`) => {
+        opts.html5_embed_use_image_syntax = _config_bool(&value);
+      },
+      (name == `html5_embed_use_link_syntax`) => {
+        opts.html5_embed_use_link_syntax = _config_bool(&value);
+      },
+      (name == `html5_embed_allow_http`) => {
+        opts.html5_embed_allow_http = _config_bool(&value);
+      },
+      (name == `html5_embed_audio_attributes`) => {
+        opts.html5_embed_audio_attributes = value;
+      },
+      (name == `html5_embed_video_attributes`) => {
+        opts.html5_embed_video_attributes = value;
+      },
+      (name == `math_inline_delim`) => {
+        if(!math_inline_seen, {
+          opts.math_inline_delimiters.clear();
+          math_inline_seen = true;
+        });
+        (sep : usize) = _us_index(&value);
+        _ := opts.math_inline_delimiters.push(
+          MathDelimiter(
+            open : value.substring(usize(0), sep),
+            close : value.substring(sep + usize(1), value.len())
+          )
+        );
+      },
+      (name == `math_block_delim`) => {
+        if(!math_block_seen, {
+          opts.math_block_delimiters.clear();
+          math_block_seen = true;
+        });
+        (sep : usize) = _us_index(&value);
+        _ := opts.math_block_delimiters.push(
+          MathDelimiter(
+            open : value.substring(usize(0), sep),
+            close : value.substring(sep + usize(1), value.len())
+          )
+        );
+      },
+      true => ()
+    );
+    pos = (line_end + usize(1));
+  });
+});
+
+// Render `input` and copy the result into a malloc'd buffer
+_render_to_heap :: (fn(input : &String, opts : &Options) -> *u8)({
+  result := markdown_to_html(input, opts);
 
   // Get result bytes and copy to malloc'd buffer
   result_bytes := string_bytes(&result);
@@ -138,6 +267,42 @@ wasm_render :: (fn(input_ptr : *u8, input_len : i32, flags : i32) -> *u8)({
   )
 });
 
+// Render markdown to HTML. Returns a malloc'd pointer to the result bytes.
+// Caller must call wasm_free() on the returned pointer.
+wasm_render :: (fn(input_ptr : *u8, input_len : i32, flags : i32) -> *u8)({
+  (ilen : usize) = usize(input_len);
+
+  // Build input String from raw bytes
+  mut(buf) := ArrayList(u8).with_capacity(ilen);
+  buf.extend_from_ptr(input_ptr, ilen);
+  input := String.from_bytes(buf);
+
+  opts := _options_from_flags(flags);
+  _render_to_heap(&input, &opts)
+});
+
+// Render markdown to HTML with the text options of wasm_render_with_config
+// applied on top of the flags. Returns a malloc'd pointer to the result bytes.
+// Caller must call wasm_free() on the returned pointer.
+wasm_render_with_config :: (fn(input_ptr : *u8, input_len : i32, flags : i32, config_ptr : *u8, config_len : i32) -> *u8)({
+  (ilen : usize) = usize(input_len);
+
+  // Build input String from raw bytes
+  mut(buf) := ArrayList(u8).with_capacity(ilen);
+  buf.extend_from_ptr(input_ptr, ilen);
+  input := String.from_bytes(buf);
+
+  // Build config String from raw bytes
+  (clen : usize) = usize(config_len);
+  mut(config_buf) := ArrayList(u8).with_capacity(clen);
+  config_buf.extend_from_ptr(config_ptr, clen);
+  config := String.from_bytes(config_buf);
+
+  (mut(opts) : Options) = _options_from_flags(flags);
+  _apply_config(&mut opts, &config);
+  _render_to_heap(&input, &opts)
+});
+
 // Return the byte length of the last wasm_render result.
 wasm_result_len :: (fn() -> i32)(g_last_result_len);
 
@@ -147,4 +312,4 @@ wasm_free :: (fn(ptr : *u8) -> unit)({
   unsafe(free(p));
 });
 
-export(main, wasm_render, wasm_result_len, wasm_free);
+export(main, wasm_render, wasm_render_with_config, wasm_result_len, wasm_free);

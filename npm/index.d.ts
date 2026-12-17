@@ -38,7 +38,41 @@ export interface RenderOptions {
   breaks?: boolean;
   /** Self-close tags as <br /> instead of <br> (default: false) */
   xhtmlOut?: boolean;
-  /** Enable all optional features (default: false) */
+  /** Turn bare addresses into links (default: false) */
+  linkify?: boolean;
+  /** Render fenced code as <pre data-role="codeBlock" …>, the shape crossnote's enhancers read (default: false) */
+  codeBlockRole?: boolean;
+  /** Enable {#id .class key=value} after headings, links and images (default: false) */
+  attributes?: boolean;
+  /** Enable ::: fences: diagram code blocks and divs (default: false) */
+  colonFence?: boolean;
+  /** Enable inline #tags (default: false) */
+  tag?: boolean;
+  /** Enable audio and video embeds (default: false) */
+  html5Embed?: boolean;
+  /** Embed through the image syntax (default: true) */
+  html5EmbedUseImageSyntax?: boolean;
+  /** Embed through the link syntax (default: false) */
+  html5EmbedUseLinkSyntax?: boolean;
+  /** Embed http:, https: and // addresses (default: false) */
+  html5EmbedAllowHttp?: boolean;
+  /** Attributes of the <audio> element (default: controls preload="metadata") */
+  html5EmbedAudioAttributes?: string;
+  /** Attributes of the <video> element (default: controls preload="metadata") */
+  html5EmbedVideoAttributes?: string;
+  /** Enable ![@embedding](…){embedding=…} (default: false) */
+  embedding?: boolean;
+  /** Allow data:image/svg+xml addresses in links and images (default: false) */
+  svgDataUri?: boolean;
+  /** Inline math pairs, replacing [["$", "$"]] */
+  mathInlineDelimiters?: string[][];
+  /** Block math pairs, replacing [["$$", "$$"]] */
+  mathBlockDelimiters?: string[][];
+  /** Read [[text | link]] as GitHub does: text first (default: false) */
+  wikilinkGithubStyle?: boolean;
+  /** CSS class prefix of fenced code blocks (default: "language-") */
+  langPrefix?: string;
+  /** Enable all optional extensions (default: false) */
   fullFeatures?: boolean;
 }
 

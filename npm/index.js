@@ -36,7 +36,24 @@ const createMarkdownYo =
  * @property {boolean} [sourceMap=false] - Emit data-source-line attributes on block elements
  * @property {boolean} [breaks=false] - Convert newlines in paragraphs to <br>
  * @property {boolean} [xhtmlOut=false] - Self-close tags as <br /> instead of <br>
- * @property {boolean} [fullFeatures=false] - Enable all optional features
+ * @property {boolean} [linkify=false] - Turn bare addresses into links
+ * @property {boolean} [codeBlockRole=false] - Render fenced code as <pre data-role="codeBlock" …>
+ * @property {boolean} [attributes=false] - Enable {#id .class key=value} after headings, links and images
+ * @property {boolean} [colonFence=false] - Enable ::: fences: diagram code blocks and divs
+ * @property {boolean} [tag=false] - Enable inline #tags
+ * @property {boolean} [html5Embed=false] - Enable audio and video embeds
+ * @property {boolean} [html5EmbedUseImageSyntax=true] - Embed through the image syntax
+ * @property {boolean} [html5EmbedUseLinkSyntax=false] - Embed through the link syntax
+ * @property {boolean} [html5EmbedAllowHttp=false] - Embed http:, https: and // addresses
+ * @property {string} [html5EmbedAudioAttributes] - Attributes of the <audio> element
+ * @property {string} [html5EmbedVideoAttributes] - Attributes of the <video> element
+ * @property {boolean} [embedding=false] - Enable ![@embedding](…){embedding=…}
+ * @property {boolean} [svgDataUri=false] - Allow data:image/svg+xml addresses in links and images
+ * @property {string[][]} [mathInlineDelimiters] - Inline math pairs, replacing [["$", "$"]]
+ * @property {string[][]} [mathBlockDelimiters] - Block math pairs, replacing [["$$", "$$"]]
+ * @property {boolean} [wikilinkGithubStyle=false] - Read [[text | link]] as GitHub does: text first
+ * @property {string} [langPrefix] - CSS class prefix of fenced code blocks (default: "language-")
+ * @property {boolean} [fullFeatures=false] - Enable all optional extensions
  */
 
 /**
@@ -72,7 +89,52 @@ function buildFlags(options) {
   if (options.sourceMap) flags |= 32768;
   if (options.breaks) flags |= 65536;
   if (options.xhtmlOut) flags |= 131072;
+  if (options.linkify) flags |= 262144;
+  if (options.codeBlockRole) flags |= 524288;
+  if (options.attributes || options.fullFeatures) flags |= 1048576;
+  if (options.colonFence || options.fullFeatures) flags |= 2097152;
+  if (options.tag || options.fullFeatures) flags |= 4194304;
+  if (options.html5Embed || options.fullFeatures) flags |= 8388608;
+  if (options.embedding || options.fullFeatures) flags |= 16777216;
+  if (options.svgDataUri) flags |= 33554432;
+  if (options.wikilinkGithubStyle) flags |= 67108864;
   return flags;
+}
+
+/**
+ * Build the config text for the options that are not a yes or no: one
+ * `name<TAB>value` line each (the format is documented in src/wasm-api.yo).
+ * Empty when the options hold none.
+ * @param {RenderOptions} [options]
+ * @returns {string}
+ */
+function buildConfig(options) {
+  if (!options) return "";
+  const lines = [];
+  const add = (name, value) => lines.push(`${name}\t${value}`);
+  if (options.langPrefix !== undefined) add("lang_prefix", options.langPrefix);
+  if (options.html5EmbedUseImageSyntax !== undefined) {
+    add("html5_embed_use_image_syntax", options.html5EmbedUseImageSyntax);
+  }
+  if (options.html5EmbedUseLinkSyntax !== undefined) {
+    add("html5_embed_use_link_syntax", options.html5EmbedUseLinkSyntax);
+  }
+  if (options.html5EmbedAllowHttp !== undefined) {
+    add("html5_embed_allow_http", options.html5EmbedAllowHttp);
+  }
+  if (options.html5EmbedAudioAttributes !== undefined) {
+    add("html5_embed_audio_attributes", options.html5EmbedAudioAttributes);
+  }
+  if (options.html5EmbedVideoAttributes !== undefined) {
+    add("html5_embed_video_attributes", options.html5EmbedVideoAttributes);
+  }
+  for (const [open, close] of options.mathInlineDelimiters || []) {
+    add("math_inline_delim", `${open}\x1f${close}`);
+  }
+  for (const [open, close] of options.mathBlockDelimiters || []) {
+    add("math_block_delim", `${open}\x1f${close}`);
+  }
+  return lines.length ? lines.join("\n") + "\n" : "";
 }
 
 /**
@@ -132,11 +194,30 @@ async function createRenderer(wasmOptions, defaultOptions) {
       try {
         wasmModule.HEAPU8.set(inputBytes, inputPtr);
         const flags = buildFlags(merged);
-        const resultPtr = wasmModule._wasm_render(
-          inputPtr,
-          inputBytes.length,
-          flags,
-        );
+        const config = buildConfig(merged);
+        let resultPtr;
+        if (config) {
+          const configBytes = encoder.encode(config);
+          const configPtr = wasmModule._malloc(configBytes.length);
+          try {
+            wasmModule.HEAPU8.set(configBytes, configPtr);
+            resultPtr = wasmModule._wasm_render_with_config(
+              inputPtr,
+              inputBytes.length,
+              flags,
+              configPtr,
+              configBytes.length,
+            );
+          } finally {
+            wasmModule._free(configPtr);
+          }
+        } else {
+          resultPtr = wasmModule._wasm_render(
+            inputPtr,
+            inputBytes.length,
+            flags,
+          );
+        }
         const resultLen = wasmModule._wasm_result_len();
         const resultBytes = wasmModule.HEAPU8.slice(
           resultPtr,

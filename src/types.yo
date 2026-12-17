@@ -51,9 +51,55 @@ Options :: struct(
   enable_footnote : bool,
   // Emit data-source-line attributes on block elements
   enable_source_map : bool,
+  // Fenced code as <pre data-role="codeBlock" data-info=… data-parsed-info=…
+  // data-normalized-info=…>, the shape crossnote's enhancers read, with {…}
+  // attributes taken from the info string
+  enable_code_block_role : bool,
+  // {#id .class key=value} after a heading, a link or an image
+  enable_attributes : bool,
+  // ::: fences: a code fence for the diagram languages, otherwise a div
+  enable_colon_fence : bool,
+  // Inline #tags
+  enable_tag : bool,
+  // Audio and video through the image and link syntaxes
+  enable_html5_embed : bool,
+  // An image whose address ends in an audio or video extension becomes a player
+  html5_embed_use_image_syntax : bool,
+  // A link whose address ends in an audio or video extension becomes a player
+  html5_embed_use_link_syntax : bool,
+  // Embed http:, https: and // addresses too
+  html5_embed_allow_http : bool,
+  // The attributes of the <audio> element
+  html5_embed_audio_attributes : String,
+  // The attributes of the <video> element
+  html5_embed_video_attributes : String,
+  // ![@embedding](…){embedding=…} renders the text the attribute carries
+  enable_embedding : bool,
+  // data:image/svg+xml addresses in links and images
+  allow_svg_data_uri : bool,
+  // Inline math delimiter pairs, tried in order
+  math_inline_delimiters : ArrayList(MathDelimiter),
+  // Block math delimiter pairs, tried in order
+  math_block_delimiters : ArrayList(MathDelimiter),
+  // [[text | link]] (GitHub) instead of [[link | text]]
+  wikilink_github_style : bool,
   max_nesting : i32 // Max nesting depth
 );
 derive(Options, Clone);
+
+// One math delimiter pair, as `$` and `$` or `\(` and `\)`
+MathDelimiter :: struct(
+  open : String,
+  close : String
+);
+derive(MathDelimiter, Clone);
+
+// The default delimiter pairs of one math kind: `$`…`$` inline, `$$`…`$$` block
+_default_delimiters :: (fn(open : &str, close : &str) -> ArrayList(MathDelimiter))({
+  mut(list) := ArrayList(MathDelimiter).new();
+  _ := list.push(MathDelimiter(open : String.from(open), close : String.from(close)));
+  list
+});
 
 // An abbreviation entry: byte ranges into the source for pattern and title
 AbbrEntry :: struct(
@@ -88,6 +134,21 @@ default_options :: (fn() -> Options)(
     enable_callout : false,
     enable_footnote : false,
     enable_source_map : false,
+    enable_code_block_role : false,
+    enable_attributes : false,
+    enable_colon_fence : false,
+    enable_tag : false,
+    enable_html5_embed : false,
+    html5_embed_use_image_syntax : true,
+    html5_embed_use_link_syntax : false,
+    html5_embed_allow_http : false,
+    html5_embed_audio_attributes : `controls preload="metadata"`,
+    html5_embed_video_attributes : `controls preload="metadata"`,
+    enable_embedding : false,
+    allow_svg_data_uri : false,
+    math_inline_delimiters : _default_delimiters("$", "$"),
+    math_block_delimiters : _default_delimiters("$$", "$$"),
+    wikilink_github_style : false,
     max_nesting : i32(100)
   )
 );
@@ -115,6 +176,21 @@ commonmark_options :: (fn() -> Options)(
     enable_callout : false,
     enable_footnote : false,
     enable_source_map : false,
+    enable_code_block_role : false,
+    enable_attributes : false,
+    enable_colon_fence : false,
+    enable_tag : false,
+    enable_html5_embed : false,
+    html5_embed_use_image_syntax : true,
+    html5_embed_use_link_syntax : false,
+    html5_embed_allow_http : false,
+    html5_embed_audio_attributes : `controls preload="metadata"`,
+    html5_embed_video_attributes : `controls preload="metadata"`,
+    enable_embedding : false,
+    allow_svg_data_uri : false,
+    math_inline_delimiters : _default_delimiters("$", "$"),
+    math_block_delimiters : _default_delimiters("$$", "$$"),
+    wikilink_github_style : false,
     max_nesting : i32(20)
   )
 );
@@ -278,6 +354,7 @@ export(
   Options,
   default_options,
   commonmark_options,
+  MathDelimiter,
   ParentType,
   TableAlign,
   InlineType,

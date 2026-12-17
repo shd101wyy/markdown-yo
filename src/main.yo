@@ -25,7 +25,7 @@ pragma(Pragma.AllowUnsafe);
   FILE
 } :: import("std/libc/stdio");
 { markdown_to_html } :: import("./parser.yo");
-{ Options, default_options, commonmark_options } :: import("./types.yo");
+{ Options, MathDelimiter, default_options, commonmark_options } :: import("./types.yo");
 
 // Read entire file into a String
 _read_file :: (fn(path : &String) -> Option(String))({
@@ -90,7 +90,39 @@ _read_stdin :: (fn() -> String)({
   String.from_bytes(buf)
 });
 
-_HELP_TEXT :: "markdown-yo — Fast markdown to HTML converter\n\nUsage:\n  markdown-yo [options] <file>   Render file to stdout\n  cat file.md | markdown-yo -   Read from stdin\n\nOptions:\n  --html            Enable HTML tags in source\n  --typographer     Enable typographic replacements\n  --no-lang-prefix  Remove language prefix from fenced code blocks\n  --commonmark      Use CommonMark preset\n  --subscript       Enable subscript (~text~)\n  --superscript     Enable superscript (^text^)\n  --mark            Enable mark/highlight (==text==)\n  --math            Enable math ($..$ and $$..$$)\n  --emoji           Enable emoji shortcodes (:smile:)\n  --wikilink        Enable wikilinks ([[page]] or [[page|text]])\n  --critic          Enable critic markup ({++add++}, {--del--}, etc.)\n  --abbr            Enable abbreviations (*[abbr]: expansion)\n  --deflist         Enable definition lists\n  --admonition      Enable admonition blocks (!!! type / ??? type / ???+ type)\n  --callout         Enable callouts (> [!type] title)\n  --footnote        Enable footnotes ([^id] and [^id]: content)\n  --source-map      Emit data-source-line attributes on block elements\n  --full-features   Enable all extensions\n  --repeat N        Run N iterations, output timing to stderr\n  -h, --help        Show this help\n";
+_HELP_TEXT :: "markdown-yo — Fast markdown to HTML converter\n\nUsage:\n  markdown-yo [options] <file>   Render file to stdout\n  cat file.md | markdown-yo -   Read from stdin\n\nOptions:\n  --html            Enable HTML tags in source\n  --typographer     Enable typographic replacements\n  --breaks          Turn a newline inside a paragraph into <br>\n  --xhtml           Self-close tags: <br /> instead of <br>\n  --linkify         Turn bare addresses into links\n  --lang-prefix P  CSS class prefix of fenced code blocks (default: language-)\n  --no-lang-prefix  Remove language prefix from fenced code blocks\n  --commonmark      Use CommonMark preset\n  --subscript       Enable subscript (~text~)\n  --superscript     Enable superscript (^text^)\n  --mark            Enable mark/highlight (==text==)\n  --math            Enable math ($..$ and $$..$$)\n  --math-inline-delim OPEN CLOSE\n                    Add an inline math pair, replacing $ $ (repeatable)\n  --math-block-delim OPEN CLOSE\n                    Add a block math pair, replacing $$ $$ (repeatable)\n  --emoji           Enable emoji shortcodes (:smile:)\n  --wikilink        Enable wikilinks ([[page]] or [[page|text]])\n  --wikilink-github-style\n                    Read [[text | link]] as GitHub does: text first\n  --critic          Enable critic markup ({++add++}, {--del--}, etc.)\n  --abbr            Enable abbreviations (*[abbr]: expansion)\n  --deflist         Enable definition lists\n  --admonition      Enable admonition blocks (!!! type / ??? type / ???+ type)\n  --callout         Enable callouts (> [!type] title)\n  --footnote        Enable footnotes ([^id] and [^id]: content)\n  --tag             Enable inline #tags\n  --attributes      Enable {#id .class key=value} after headings, links, images\n  --colon-fence     Enable ::: fences (diagram code blocks and divs)\n  --html5-embed     Enable audio and video embeds (image syntax)\n  --no-html5-embed-image-syntax\n                    Do not embed through the image syntax\n  --html5-embed-link-syntax\n                    Embed through the link syntax too\n  --html5-embed-allow-http\n                    Embed http:, https: and // addresses too\n  --html5-embed-audio-attrs S\n                    Attributes of the <audio> element (default: controls preload=\"metadata\")\n  --html5-embed-video-attrs S\n                    Attributes of the <video> element (default: controls preload=\"metadata\")\n  --embedding        Enable ![@embedding](…){embedding=…}\n  --svg-data-uri     Allow data:image/svg+xml addresses in links and images\n  --code-block-role Render fenced code as <pre data-role=\"codeBlock\" …>\n  --source-map      Emit data-source-line attributes on block elements\n  --full-features    Enable all extensions\n  --repeat N        Run N iterations, output timing to stderr\n  -h, --help        Show this help\n";
+
+// The argument that follows `ai`, or an empty string at the end of `argv`
+_next_arg :: (fn(argv : &ArrayList(String), ai : usize) -> String)(
+  if((ai + usize(1)) < argv.len(), argv(ai + usize(1)).clone(), String.new())
+);
+
+// Read the OPEN CLOSE pair that follows a --math-*-delim flag into `flat`,
+// which holds its pairs in sequence. Returns the index of the last argument read.
+_read_delimiter_pair :: (fn(argv : &ArrayList(String), ai : usize, flat : &mut ArrayList(String)) -> usize)({
+  (mut(next) : usize) = (ai + usize(1));
+  if((next < argv.len()) && (argv(next).len() > usize(0)), {
+    _ := flat.push(argv(next).clone());
+    next = (next + usize(1));
+    if((next < argv.len()) && (argv(next).len() > usize(0)), {
+      _ := flat.push(argv(next).clone());
+    }, {
+      // An opener on its own is not a pair: drop it
+      _ := flat.pop();
+    });
+  });
+  next
+});
+
+// Replace the delimiter pairs of `dst` with those `flat` holds in sequence
+_set_delimiters :: (fn(flat : &ArrayList(String), dst : &mut ArrayList(MathDelimiter)) -> unit)({
+  dst.clear();
+  (mut(i) : usize) = usize(0);
+  while((i + usize(1)) < flat.len(), {
+    _ := dst.push(MathDelimiter(open : flat(i).clone(), close : flat(i + usize(1)).clone()));
+    i = (i + usize(2));
+  });
+});
 
 main :: (fn() -> unit)({
   argv := args();
@@ -105,19 +137,38 @@ main :: (fn() -> unit)({
   (mut(html_enabled) : bool) = false;
   (mut(typographer_enabled) : bool) = false;
   (mut(no_lang_prefix) : bool) = false;
+  (mut(lang_prefix) : Option(String)) = .None;
   (mut(use_commonmark) : bool) = false;
+  (mut(enable_linkify) : bool) = false;
+  (mut(enable_breaks) : bool) = false;
+  (mut(enable_xhtml) : bool) = false;
   (mut(enable_subscript) : bool) = false;
   (mut(enable_superscript) : bool) = false;
   (mut(enable_mark) : bool) = false;
   (mut(enable_math) : bool) = false;
   (mut(enable_emoji) : bool) = false;
   (mut(enable_wikilink) : bool) = false;
+  (mut(enable_wikilink_github_style) : bool) = false;
   (mut(enable_critic) : bool) = false;
   (mut(enable_abbr) : bool) = false;
   (mut(enable_deflist) : bool) = false;
   (mut(enable_admonition) : bool) = false;
   (mut(enable_callout) : bool) = false;
   (mut(enable_footnote) : bool) = false;
+  (mut(enable_tag) : bool) = false;
+  (mut(enable_attributes) : bool) = false;
+  (mut(enable_colon_fence) : bool) = false;
+  (mut(enable_html5_embed) : bool) = false;
+  (mut(no_html5_image_syntax) : bool) = false;
+  (mut(enable_html5_link_syntax) : bool) = false;
+  (mut(enable_html5_allow_http) : bool) = false;
+  (mut(html5_audio_attributes) : Option(String)) = .None;
+  (mut(html5_video_attributes) : Option(String)) = .None;
+  (mut(enable_embedding) : bool) = false;
+  (mut(allow_svg_data_uri) : bool) = false;
+  mut(math_inline_delims) := ArrayList(String).new();
+  mut(math_block_delims) := ArrayList(String).new();
+  (mut(enable_code_block_role) : bool) = false;
   (mut(enable_source_map) : bool) = false;
   (mut(full_features) : bool) = false;
   (mut(file_path) : Option(String)) = .None;
@@ -141,11 +192,71 @@ main :: (fn() -> unit)({
       (arg == `--typographer`) => {
         typographer_enabled = true;
       },
+      (arg == `--breaks`) => {
+        enable_breaks = true;
+      },
+      (arg == `--xhtml`) => {
+        enable_xhtml = true;
+      },
+      (arg == `--linkify`) => {
+        enable_linkify = true;
+      },
+      (arg == `--lang-prefix`) => {
+        lang_prefix = .Some(_next_arg(&argv, ai));
+        ai = (ai + usize(1));
+      },
       (arg == `--no-lang-prefix`) => {
         no_lang_prefix = true;
       },
       (arg == `--commonmark`) => {
         use_commonmark = true;
+      },
+      (arg == `--math-inline-delim`) => {
+        ai = _read_delimiter_pair(&argv, ai, &mut math_inline_delims);
+      },
+      (arg == `--math-block-delim`) => {
+        ai = _read_delimiter_pair(&argv, ai, &mut math_block_delims);
+      },
+      (arg == `--wikilink-github-style`) => {
+        enable_wikilink_github_style = true;
+      },
+      (arg == `--tag`) => {
+        enable_tag = true;
+      },
+      (arg == `--attributes`) => {
+        enable_attributes = true;
+      },
+      (arg == `--colon-fence`) => {
+        enable_colon_fence = true;
+      },
+      (arg == `--html5-embed`) => {
+        enable_html5_embed = true;
+      },
+      (arg == `--no-html5-embed-image-syntax`) => {
+        no_html5_image_syntax = true;
+      },
+      (arg == `--html5-embed-link-syntax`) => {
+        enable_html5_link_syntax = true;
+      },
+      (arg == `--html5-embed-allow-http`) => {
+        enable_html5_allow_http = true;
+      },
+      (arg == `--html5-embed-audio-attrs`) => {
+        html5_audio_attributes = .Some(_next_arg(&argv, ai));
+        ai = (ai + usize(1));
+      },
+      (arg == `--html5-embed-video-attrs`) => {
+        html5_video_attributes = .Some(_next_arg(&argv, ai));
+        ai = (ai + usize(1));
+      },
+      (arg == `--embedding`) => {
+        enable_embedding = true;
+      },
+      (arg == `--svg-data-uri`) => {
+        allow_svg_data_uri = true;
+      },
+      (arg == `--code-block-role`) => {
+        enable_code_block_role = true;
       },
       (arg == `--subscript`) => {
         enable_subscript = true;
@@ -213,6 +324,75 @@ main :: (fn() -> unit)({
   opts.typographer = typographer_enabled;
   if(no_lang_prefix, {
     opts.lang_prefix = ``;
+  });
+  match(
+    lang_prefix,
+    .Some(prefix) => {
+      opts.lang_prefix = prefix;
+    },
+    .None => ()
+  );
+  if(enable_linkify, {
+    opts.linkify = true;
+  });
+  if(enable_breaks, {
+    opts.breaks = true;
+  });
+  if(enable_xhtml, {
+    opts.xhtml_out = true;
+  });
+  if(math_inline_delims.len() > usize(0), {
+    _set_delimiters(&math_inline_delims, &mut opts.math_inline_delimiters);
+  });
+  if(math_block_delims.len() > usize(0), {
+    _set_delimiters(&math_block_delims, &mut opts.math_block_delimiters);
+  });
+  if(enable_wikilink_github_style, {
+    opts.wikilink_github_style = true;
+  });
+  if(enable_tag || full_features, {
+    opts.enable_tag = true;
+  });
+  if(enable_attributes || full_features, {
+    opts.enable_attributes = true;
+  });
+  if(enable_colon_fence || full_features, {
+    opts.enable_colon_fence = true;
+  });
+  if(enable_html5_embed || full_features, {
+    opts.enable_html5_embed = true;
+  });
+  if(no_html5_image_syntax, {
+    opts.html5_embed_use_image_syntax = false;
+  });
+  if(enable_html5_link_syntax, {
+    opts.html5_embed_use_link_syntax = true;
+  });
+  if(enable_html5_allow_http, {
+    opts.html5_embed_allow_http = true;
+  });
+  match(
+    html5_audio_attributes,
+    .Some(attrs) => {
+      opts.html5_embed_audio_attributes = attrs;
+    },
+    .None => ()
+  );
+  match(
+    html5_video_attributes,
+    .Some(attrs) => {
+      opts.html5_embed_video_attributes = attrs;
+    },
+    .None => ()
+  );
+  if(enable_embedding || full_features, {
+    opts.enable_embedding = true;
+  });
+  if(allow_svg_data_uri, {
+    opts.allow_svg_data_uri = true;
+  });
+  if(enable_code_block_role, {
+    opts.enable_code_block_role = true;
   });
   if(enable_subscript || full_features, {
     opts.enable_subscript = true;

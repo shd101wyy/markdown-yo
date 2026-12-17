@@ -523,6 +523,64 @@ _set_token_attrs :: (fn(renderer : *HtmlRenderer, state : *InlineState, tok_idx 
   });
 });
 
+// A text whose bytes are stored: a linkified address's display, an
+// autolink's text. markdown-it's replace rule skips what sits in an
+// automatic link, so dashes and ellipses stay, and its smartquotes rule
+// does not: the quotes in the bytes are smartened, with the bytes as their
+// own context — but only when the inline block's own source holds a quote
+// character, which is where that rule starts. (The emoji shortcuts are an
+// inline rule, which never sees this text.)
+_emit_stored_text :: (fn(renderer : *HtmlRenderer, ptr : *u8, len : i32) -> unit)({
+  if(!renderer.*.options.*.typographer, {
+    escape_html_buf(addr_of(renderer.*.buf), ptr, i32(0), len);
+    return();
+  });
+  // While an inline block renders, the renderer's source is that block
+  (mut(quote_in_source) : bool) = false;
+  (mut(qi) : i32) = i32(0);
+  while(!quote_in_source && (qi < renderer.*.src_len), {
+    (qb : u8) = (renderer.*.src_ptr.add(usize(qi))).*;
+    if((qb == u8(0x22)) || (qb == u8(0x27)), {
+      quote_in_source = true;
+    });
+    qi = (qi + i32(1));
+  });
+  if(!quote_in_source, {
+    escape_html_buf(addr_of(renderer.*.buf), ptr, i32(0), len);
+    return();
+  });
+  (mut(one) : ArrayList(InlineToken)) = ArrayList(InlineToken).new();
+  _ := one.push(InlineToken.text(i32(0), len, i32(0)));
+  (mut(no_pairs) : ArrayList(EmphasisPair)) = ArrayList(EmphasisPair).new();
+  (mut(replaces) : ArrayList(SQReplace)) = ArrayList(SQReplace).new();
+  _process_smartquotes(addr_of(one), addr_of(no_pairs), ptr, addr_of(replaces));
+
+  (mut(cur) : i32) = i32(0);
+  while(cur < len, {
+    (mut(next_pos) : i32) = (i32(0) - i32(1));
+    (mut(next_kind) : u8) = u8(0);
+    (mut(ri) : i32) = i32(0);
+    while(ri < i32(replaces.len()), {
+      (r : SQReplace) = replaces(usize(ri));
+      if((r.byte_pos >= cur) && (r.byte_pos < len) && ((next_pos < i32(0)) || (r.byte_pos < next_pos)), {
+        next_pos = r.byte_pos;
+        next_kind = r.kind;
+      });
+      ri = (ri + i32(1));
+    });
+    if(next_pos < i32(0), {
+      escape_html_buf(addr_of(renderer.*.buf), ptr, cur, len);
+      cur = len;
+    }, {
+      if(next_pos > cur, {
+        escape_html_buf(addr_of(renderer.*.buf), ptr, cur, next_pos);
+      });
+      _emit_quote_utf8(addr_of(renderer.*.buf), next_kind);
+      cur = (next_pos + i32(1));
+    });
+  });
+});
+
 // Emit a single inline token to the renderer (non-paired tokens).
 // Returns the index rendering continues at: the token after this one, or,
 // for an ![@embedding] widget, past its whole alt (nothing inside renders).
@@ -541,11 +599,12 @@ _emit_inline_token :: (fn(renderer : *HtmlRenderer, tok : *InlineToken, tok_idx 
 
   cond(
     (t == i32(InlineType.Text)) => {
-      // If content string index is set, use the stored string (e.g., normalized autolink text)
+      // If content string index is set, use the stored string (a linkified
+      // address's display, an autolink's text)
       if(tok.*.content_idx >= i32(0), {
         (cp : *u8) = state.*.stored_ptr(tok.*.content_idx);
         (cl : i32) = state.*.stored_len(tok.*.content_idx);
-        escape_html_buf(addr_of(renderer.*.buf), cp, i32(0), cl);
+        _emit_stored_text(renderer, cp, cl);
       }, {
         if(tok.*.end > tok.*.start, {
           renderer.*.text(tok.*.start, tok.*.end);
@@ -871,7 +930,9 @@ inline_render :: (fn(state : *InlineState) -> unit)({
           });
         });
       }, {
-        if(has_sq && (i32(tok.type_name) == i32(InlineType.Text)) && !tok.hidden, {
+        // A text with stored bytes (a linkified address's display) has no
+        // source range for the replacement list: it goes through the emitter
+        if(has_sq && (i32(tok.type_name) == i32(InlineType.Text)) && !tok.hidden && (tok.content_idx < i32(0)), {
           if(tok.end > tok.start, {
             _emit_text_with_sq(renderer, tok.start, tok.end, addr_of(state.*._sq_replaces));
           });

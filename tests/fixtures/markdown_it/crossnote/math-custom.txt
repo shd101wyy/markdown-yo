@@ -1,0 +1,23 @@
+{"cfg":{"mathRenderingOption":"MathJax","mathInlineDelimiters":[["\\(","\\)"]],"mathBlockDelimiters":[["\\[","\\]"]]},"opts":{"breaks":false,"linkify":false},"yo":["--html","--math","--math-inline-delim","\\(","\\)","--math-block-delim","\\[","\\]"],"note":"custom math delimiters, as crossnote's config allows"}
+
+custom inline delimiters
+.
+\(x\) and $x$
+.
+<p><span class="mathjax-exps">\(x\)</span> and $x$</p>
+.
+custom block delimiters
+.
+\[
+x = y
+\]
+.
+<div class="mathjax-exps">\[x = y\]</div>
+\ No newline at end of output
+.
+custom delimiters with dollars disabled
+.
+$x$ is text but \(y\) is math.
+.
+<p>$x$ is text but <span class="mathjax-exps">\(y\)</span> is math.</p>
+.

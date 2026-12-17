@@ -1,0 +1,8 @@
+{"cfg":{"mathRenderingOption":"None"},"opts":{"breaks":false,"linkify":false},"yo":["--html"],"note":"mathRenderingOption None: dollars are plain text"}
+
+math off
+.
+$x$ and $$y$$
+.
+<p>$x$ and $$y$$</p>
+.

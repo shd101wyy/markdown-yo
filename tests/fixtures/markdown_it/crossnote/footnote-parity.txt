@@ -1,0 +1,76 @@
+{"opts":{"breaks":false,"linkify":false},"yo":["--html","--footnote"],"note":"extra footnote cases fixed for parity: def claims its line before the reference rule, lazy continuation, dynamic nested refs, backrefs after non-paragraph tails"}
+
+def line terminates a paragraph
+.
+text
+[^1]: note
+
+more [^1]
+.
+<p>text</p>
+<p>more <sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup></p>
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p>note <a href="#fnref1" class="footnote-backref">↩︎</a></p>
+</li>
+</ol>
+</section>
+.
+case-sensitive labels with two distinct defs
+.
+r [^a] s [^A]
+
+[^a]: lower
+[^A]: UPPER
+.
+<p>r <sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup> s <sup class="footnote-ref"><a href="#fn2" id="fnref2">[2]</a></sup></p>
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p>lower <a href="#fnref1" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn2" class="footnote-item"><p>UPPER <a href="#fnref2" class="footnote-backref">↩︎</a></p>
+</li>
+</ol>
+</section>
+.
+lazy continuation of a definition paragraph
+.
+lazy [^1]
+
+[^1]: one
+two
+.
+<p>lazy <sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup></p>
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p>one
+two <a href="#fnref1" class="footnote-backref">↩︎</a></p>
+</li>
+</ol>
+</section>
+.
+empty definition
+.
+x [^1]
+
+[^1]:
+.
+<p>x <sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup></p>
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"> <a href="#fnref1" class="footnote-backref">↩︎</a></li>
+</ol>
+</section>
+.
+reference inside a code span
+.
+a [`[^1]`] b
+
+[^1]: note
+.
+<p>a [<code>[^1]</code>] b</p>
+.

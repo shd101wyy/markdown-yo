@@ -1,0 +1,53 @@
+{"cfg":{"enableCriticMarkupSyntax":true},"opts":{"breaks":false,"linkify":false},"yo":["--html","--critic","--subscript","--superscript","--mark"],"note":"extra critic cases fixed for parity: raw unescaped content, the split-failed error markup, spaces kept in content"}
+
+content spaces are kept raw
+.
+{-- not critic --}
+.
+<p><del> not critic </del></p>
+.
+insertion with spaces
+.
+{++ spaces ++}
+.
+<p><ins> spaces </ins></p>
+.
+substitution with the arrow first
+.
+{~~~>x~~}
+.
+<p><del></del><ins>x</ins></p>
+.
+substitution with the arrow last
+.
+{~~x~>~~}
+.
+<p><del>x</del><ins></ins></p>
+.
+comment with the other marker inside
+.
+{>> a >> b <<}
+.
+<p><span style="display:none"> a >> b </span></p>
+.
+critic in a table cell
+.
+| a | b |
+|---|---|
+| {--x--} | {++y++} |
+.
+<table>
+<thead>
+<tr>
+<th>a</th>
+<th>b</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><del>x</del></td>
+<td><ins>y</ins></td>
+</tr>
+</tbody>
+</table>
+.

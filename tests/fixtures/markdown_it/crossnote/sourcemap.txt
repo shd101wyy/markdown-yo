@@ -1,0 +1,256 @@
+{"opts":{"breaks":false,"linkify":false,"typographer":false,"sourceMap":true},"yo":["--html","--source-map","--admonition","--callout","--footnote","--deflist","--abbr","--subscript","--superscript","--mark"],"note":"data-source-line on every *_open token that has a map and goes through renderToken; all always-on features enabled as in crossnote"}
+
+paragraph
+.
+first para
+
+second para
+.
+<p data-source-line="1">first para</p>
+<p data-source-line="3">second para</p>
+.
+headings
+.
+# one
+
+text
+
+## two
+.
+<h1 data-source-line="1">one</h1>
+<p data-source-line="3">text</p>
+<h2 data-source-line="5">two</h2>
+.
+blockquote
+.
+> quoted
+
+> > nested
+.
+<blockquote>
+<p data-source-line="1">quoted</p>
+</blockquote>
+<blockquote>
+<blockquote>
+<p data-source-line="3">nested</p>
+</blockquote>
+</blockquote>
+.
+lists
+.
+- a
+- b
+
+1. one
+2. two
+.
+<ul data-source-line="1">
+<li data-source-line="1">a</li>
+<li data-source-line="2">b</li>
+</ul>
+<ol data-source-line="4">
+<li data-source-line="4">one</li>
+<li data-source-line="5">two</li>
+</ol>
+.
+nested list
+.
+- a
+  - b
+    - c
+
+after
+.
+<ul data-source-line="1">
+<li data-source-line="1">a
+<ul data-source-line="2">
+<li data-source-line="2">b
+<ul data-source-line="3">
+<li data-source-line="3">c</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<p data-source-line="5">after</p>
+.
+loose list
+.
+- a
+
+- b
+.
+<ul data-source-line="1">
+<li data-source-line="1">
+<p data-source-line="1">a</p>
+</li>
+<li data-source-line="3">
+<p data-source-line="3">b</p>
+</li>
+</ul>
+.
+indented code
+.
+    code
+.
+<pre><code>code
+</code></pre>
+.
+hr
+.
+above
+
+---
+
+below
+.
+<p data-source-line="1">above</p>
+<hr>
+<p data-source-line="5">below</p>
+.
+table
+.
+| a |
+|---|
+| b |
+.
+<table data-source-line="1">
+<thead data-source-line="1">
+<tr data-source-line="1">
+<th>a</th>
+</tr>
+</thead>
+<tbody data-source-line="3">
+<tr data-source-line="3">
+<td>b</td>
+</tr>
+</tbody>
+</table>
+.
+html block
+.
+<div>
+x
+</div>
+
+para
+.
+<div>
+x
+</div>
+<p data-source-line="5">para</p>
+.
+first line is a paragraph
+.
+text only
+.
+<p data-source-line="1">text only</p>
+.
+blank lines before
+.
+
+
+after blanks
+.
+<p data-source-line="3">after blanks</p>
+.
+list with paragraphs
+.
+- a
+
+  more
+
+- b
+.
+<ul data-source-line="1">
+<li data-source-line="1">
+<p data-source-line="1">a</p>
+<p data-source-line="3">more</p>
+</li>
+<li data-source-line="5">
+<p data-source-line="5">b</p>
+</li>
+</ul>
+.
+blockquote with list
+.
+> - x
+> - y
+>
+> para
+.
+<blockquote>
+<ul data-source-line="1">
+<li data-source-line="1">x</li>
+<li data-source-line="2">y</li>
+</ul>
+<p data-source-line="4">para</p>
+</blockquote>
+.
+empty list item
+.
+- 
+- b
+.
+<ul data-source-line="1">
+<li data-source-line="1"></li>
+<li data-source-line="2">b</li>
+</ul>
+.
+setext heading
+.
+Heading
+=======
+.
+<h1 data-source-line="1">Heading</h1>
+.
+deflist
+.
+term
+: def
+
+term2
+: def2
+.
+<dl data-source-line="1">
+<dt data-source-line="1">term</dt>
+<dd data-source-line="2">def</dd>
+<dt data-source-line="4">term2</dt>
+<dd data-source-line="4">def2</dd>
+</dl>
+.
+footnote
+.
+para[^1]
+
+[^1]: note text
+.
+<p data-source-line="1">para<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup></p>
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p data-source-line="3">note text <a href="#fnref1" class="footnote-backref">↩︎</a></p>
+</li>
+</ol>
+</section>
+.
+admonition
+.
+!!! note
+    Body.
+.
+<div class="admonition note" data-source-line="1">
+<p class="admonition-title" data-source-line="1">Note</p>
+<p data-source-line="2">Body.</p>
+</div>
+.
+callout
+.
+> [!note]
+> body
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">Note</div>
+<p data-source-line="1">body</p>
+</div>
+.

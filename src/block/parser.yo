@@ -764,6 +764,11 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
               if(dl_content_start >= i32(0), {
                 // ── Begin inline deflist handling ──
                 (mut(dl_term_tight) : bool) = !dl_skipped_empty;
+                // crossnote's dd_open token carries the map [nextLine, …],
+                // and after a group transition nextLine still points at the
+                // new group's dt line — the first dd of a later group shares
+                // the dt's source line
+                (mut(dl_dd_new_group) : bool) = false;
                 (mut(dl_dt_line) : i32) = line;
                 (mut(dl_dd_line) : i32) = dl_next_line;
 
@@ -797,7 +802,12 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
                   // Inner loop: consume all <dd> definitions for this term
                   (mut(dd_done) : bool) = false;
                   while(!dd_done, {
-                    state.*.renderer.*.set_source_line(dl_dd_line);
+                    if(dl_dd_new_group, {
+                      state.*.renderer.*.set_source_line(dl_dt_line);
+                      dl_dd_new_group = false;
+                    }, {
+                      state.*.renderer.*.set_source_line(dl_dd_line);
+                    });
                     (dd_buf_start : usize) = state.*.renderer.*.buf_pos();
                     state.*.renderer.*.dd_open();
                     state.*.level = (state.*.level + i32(1));
@@ -899,6 +909,7 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
                     if(state.*.is_empty(dl_dt_line), {
                       dl_done = true;
                     });
+                    dl_dd_new_group = true;
                   });
                   if(!dl_done, {
                     if(state.sc(dl_dt_line) < state.*.blk_indent, {

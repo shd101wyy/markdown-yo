@@ -852,6 +852,10 @@ inline_render :: (fn(state : *InlineState) -> unit)({
         pi = (pi + i32(1));
       });
 
+      // _emit_inline_token answers with the index the render continues at
+      // (past an ![@embedding] widget's whole alt); tok_idx stays the
+      // current token's for the open-tag scan below
+      (mut(next_idx) : i32) = (tok_idx + i32(1));
       if(is_delimiter_text, {
         (new_start : i32) = (tok.start + closer_consumed);
         (new_end : i32) = (tok.end - opener_consumed);
@@ -868,7 +872,7 @@ inline_render :: (fn(state : *InlineState) -> unit)({
             _emit_text_with_sq(renderer, tok.start, tok.end, addr_of(sq_replaces));
           });
         }, {
-          tok_idx = _emit_inline_token(renderer, addr_of(tok), tok_idx, state.*.src_ptr, state);
+          next_idx = _emit_inline_token(renderer, addr_of(tok), tok_idx, state.*.src_ptr, state);
         });
       });
 
@@ -881,7 +885,7 @@ inline_render :: (fn(state : *InlineState) -> unit)({
         oi = (oi - i32(1));
       });
 
-      tok_idx = (tok_idx + i32(1));
+      tok_idx = next_idx;
     });
 
     renderer.*.src_ptr = saved_src_ptr;
@@ -934,6 +938,8 @@ inline_render :: (fn(state : *InlineState) -> unit)({
           pi = (pi + i32(1));
         });
 
+        // as in the smartquotes path above
+        (mut(next_idx) : i32) = (tok_idx + i32(1));
         if(is_delimiter_text, {
           (new_start : i32) = (tok.start + closer_consumed);
           (new_end : i32) = (tok.end - opener_consumed);
@@ -941,7 +947,7 @@ inline_render :: (fn(state : *InlineState) -> unit)({
             renderer.*.text(new_start, new_end);
           });
         }, {
-          tok_idx = _emit_inline_token(renderer, addr_of(tok), tok_idx, state.*.src_ptr, state);
+          next_idx = _emit_inline_token(renderer, addr_of(tok), tok_idx, state.*.src_ptr, state);
         });
 
         (mut(oi) : i32) = (pair_count - i32(1));
@@ -953,7 +959,7 @@ inline_render :: (fn(state : *InlineState) -> unit)({
           oi = (oi - i32(1));
         });
 
-        tok_idx = (tok_idx + i32(1));
+        tok_idx = next_idx;
       });
     });
 

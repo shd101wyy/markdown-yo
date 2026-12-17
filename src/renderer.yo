@@ -743,7 +743,9 @@ _compact_tight_range :: (fn(self : *HtmlRenderer, from_pos : usize, to_pos : usi
   (mut(ri) : usize) = from_pos;
   (mut(wi) : usize) = from_pos;
   (mut(depth) : i32) = i32(0);
+  // No span is recorded while the compaction runs, so the count is fixed
   (mut(d) : usize) = usize(0);
+  (span_count : usize) = self.*.widget_spans.len();
 
   while(ri < limit, {
     (ch : u8) = (s.add(ri)).*;
@@ -751,16 +753,18 @@ _compact_tight_range :: (fn(self : *HtmlRenderer, from_pos : usize, to_pos : usi
 
     // An ![@embedding] widget's span is content: copy it verbatim, the
     // compaction only rewrites the block parser's own paragraph tags
-    while((d < self.*.widget_spans.len()) && (i32(self.*.widget_spans(d).start) < i32(ri)), {
-      d = (d + usize(1));
-    });
-    if((d < self.*.widget_spans.len()) && (i32(self.*.widget_spans(d).start) == i32(ri)), {
-      (span_len : usize) = usize(self.*.widget_spans(d).len);
-      _memmove_inline(s, wi, ri, span_len);
-      ri = (ri + span_len);
-      wi = (wi + span_len);
-      d = (d + usize(1));
-      continue;
+    if(span_count > usize(0), {
+      while((d < span_count) && (i32(self.*.widget_spans(d).start) < i32(ri)), {
+        d = (d + usize(1));
+      });
+      if((d < span_count) && (i32(self.*.widget_spans(d).start) == i32(ri)), {
+        (span_len : usize) = usize(self.*.widget_spans(d).len);
+        _memmove_inline(s, wi, ri, span_len);
+        ri = (ri + span_len);
+        wi = (wi + span_len);
+        d = (d + usize(1));
+        continue;
+      });
     });
 
     // --- Depth tracking tags (copy in-place) ---

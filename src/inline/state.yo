@@ -308,7 +308,9 @@ InlineState :: struct(
   // a `[^label]` there stays literal text)
   no_footnotes : bool,
   // Reusable linkify buffers: the found matches, the wrapped test's
-  // transformed copy, and the prefixed url of the link being built.
+  // transformed copy, and the prefixed url of the link being built. They
+  // take memory on first use: three allocations per inline block would be
+  // paid on every render for a pass most configurations never run.
   _lk_matches : ArrayList(LinkifyMatch),
   _lk_scratch : ArrayList(u8),
   _lk_href : ArrayList(u8),
@@ -373,9 +375,9 @@ impl(
       entity_buf : ArrayList(u8).with_capacity(usize(8)),
       _str_buf : ArrayList(u8).with_capacity(usize(512)),
       _str_offsets : ArrayList(i32).with_capacity(usize(16)),
-      _lk_matches : ArrayList(LinkifyMatch).with_capacity(usize(8)),
-      _lk_scratch : ArrayList(u8).with_capacity(usize(256)),
-      _lk_href : ArrayList(u8).with_capacity(usize(256)),
+      _lk_matches : ArrayList(LinkifyMatch).new(),
+      _lk_scratch : ArrayList(u8).new(),
+      _lk_href : ArrayList(u8).new(),
       env : env,
       renderer : renderer,
       options : options,

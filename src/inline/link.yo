@@ -103,21 +103,22 @@ _check_protocol :: (fn(buf : *u8, buf_len : i32) -> bool)({
     });
   });
 
-  // data: (4 chars) — block unless data:image/
+  // data: (4 chars) — block unless data:image/(gif|png|jpeg|webp);
   if(colon_pos == i32(4), {
     if((_to_lower((buf.add(usize(0))).*) == u8(0x64))
     && (_to_lower((buf.add(usize(1))).*) == u8(0x61)), {
       if((_to_lower((buf.add(usize(2))).*) == u8(0x74))
       && (_to_lower((buf.add(usize(3))).*) == u8(0x61)), {
-        // Allow data:image/ (11+ decoded bytes)
-        if(buf_len >= i32(11), {
+        // markdown-it's GOOD_DATA_RE: /^data:image\/(gif|png|jpeg|webp);/.
+        // data:image/ is 11 bytes, the shortest subtype 4 more
+        if(buf_len >= i32(15), {
           if((_to_lower((buf.add(usize(5))).*) == u8(0x69))
           && (_to_lower((buf.add(usize(6))).*) == u8(0x6D)), {
             if((_to_lower((buf.add(usize(7))).*) == u8(0x61))
             && (_to_lower((buf.add(usize(8))).*) == u8(0x67)), {
               if((_to_lower((buf.add(usize(9))).*) == u8(0x65))
               && ((buf.add(usize(10))).* == u8(0x2F)), {
-                return(true);
+                return(_good_data_type(buf.add(usize(11)), buf_len - i32(11)));
               });
             });
           });
@@ -128,6 +129,28 @@ _check_protocol :: (fn(buf : *u8, buf_len : i32) -> bool)({
   });
 
   true
+});
+
+// The subtype after "data:image/": gif, png, jpeg or webp, then ';'. Case
+// is folded, like markdown-it's regex on the lowercased address.
+_good_data_type :: (fn(p : *u8, len : i32) -> bool)({
+  (b0 : u8) = _to_lower((p.add(usize(0))).*);
+  (p1 : u8) = _to_lower((p.add(usize(1))).*);
+  (p2 : u8) = _to_lower((p.add(usize(2))).*);
+  cond(
+    // gif
+    (b0 == u8(0x67)) => ((len >= i32(4)) && (p1 == u8(0x69)) && (p2 == u8(0x66)) && ((p.add(usize(3))).* == u8(0x3B))),
+    // png
+    (b0 == u8(0x70)) => ((len >= i32(4)) && (p1 == u8(0x6E)) && (p2 == u8(0x67)) && ((p.add(usize(3))).* == u8(0x3B))),
+    // jpeg
+    (b0 == u8(0x6A)) => ((len >= i32(5)) && (p1 == u8(0x70)) && (p2 == u8(0x65)) && (_to_lower((p.add(usize(3))).*) == u8(0x67)) && ((p.add(usize(4))).* == u8(0x3B))),
+    // webp
+    (b0 == u8(0x77)) => cond(
+      ((len < i32(5)) || (p1 != u8(0x65)) || (p2 != u8(0x62))) => false,
+      true => ((_to_lower((p.add(usize(3))).*) == u8(0x70)) && ((p.add(usize(4))).* == u8(0x3B)))
+    ),
+    true => false
+  )
 });
 
 // crossnote's validateLink wrapper (src/notebook/index.ts): a link or image

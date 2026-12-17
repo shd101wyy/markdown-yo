@@ -12,9 +12,9 @@
 // GitHub's way: the display is then the first side. The alias is used as
 // written (never formatted).
 //
-// The href stays the raw target as written, before the first |; resolving
-// it against the notebook is the host's job (crossnote's notebook
-// post-processes <a href="…" class="wikilink">).
+// The href is the raw target as written — the link side of the | split,
+// trimmed — and resolving it against the notebook is the host's job
+// (crossnote's notebook post-processes <a href="…" class="wikilink">).
 pragma(Pragma.AllowUnsafe);
 { String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");
@@ -53,19 +53,24 @@ _trim_ws_len :: (fn(src : *u8, i : i32, max : i32) -> i32)({
   )
 });
 
-// Trim JavaScript whitespace off both ends of [start, end) and append the
-// rest to out. Walks whole code points, never a bare byte.
-_append_trimmed :: (fn(src : *u8, start : i32, end : i32, out : *ArrayList(u8)) -> unit)({
+// The first position of [start, end) that is not JavaScript whitespace.
+// Walks whole code points, never a bare byte.
+_trimmed_start :: (fn(src : *u8, start : i32, end : i32) -> i32)({
   (mut(s) : i32) = start;
   while((s < end) && (_trim_ws_len(src, s, end) > i32(0)), {
     s = (s + _trim_ws_len(src, s, end));
   });
+  s
+});
+
+// The end of [start, end) without its trailing JavaScript whitespace
+_trimmed_end :: (fn(src : *u8, start : i32, end : i32) -> i32)({
   (mut(e) : i32) = end;
   (mut(trim_tail) : bool) = true;
-  while(trim_tail && (e > s), {
-    // The first byte of the last code point in [s, e)
+  while(trim_tail && (e > start), {
+    // The first byte of the last code point in [start, e)
     (mut(p) : i32) = (e - i32(1));
-    while((p > s) && ((i32((src.add(usize(p))).*) & i32(0xC0)) == i32(0x80)), {
+    while((p > start) && ((i32((src.add(usize(p))).*) & i32(0xC0)) == i32(0x80)), {
       p = (p - i32(1));
     });
     if(_trim_ws_len(src, p, end) > i32(0), {
@@ -74,6 +79,14 @@ _append_trimmed :: (fn(src : *u8, start : i32, end : i32, out : *ArrayList(u8)) 
       trim_tail = false;
     });
   });
+  e
+});
+
+// Trim JavaScript whitespace off both ends of [start, end) and append the
+// rest to out.
+_append_trimmed :: (fn(src : *u8, start : i32, end : i32, out : *ArrayList(u8)) -> unit)({
+  (s : i32) = _trimmed_start(src, start, end);
+  (e : i32) = _trimmed_end(src, s, end);
   if(e > s, {
     out.*.extend_from_ptr(src.add(usize(s)), usize(e - s));
   });
@@ -244,6 +257,7 @@ inline_wikilink :: (fn(state : *InlineState) -> bool)({
   // not stop the scan (crossnote's rule runs to the end of state.src)
   (mut(end) : i32) = (i32(0) - i32(1));
   (mut(pipe_pos) : i32) = (i32(0) - i32(1));
+  (mut(pipe2_pos) : i32) = (i32(0) - i32(1));
   (mut(scan) : i32) = (pos + i32(2));
 
   while((scan < max) && (end < i32(0)), {
@@ -256,8 +270,16 @@ inline_wikilink :: (fn(state : *InlineState) -> bool)({
       if((ch == i32(0x5D)) && (((scan + i32(1)) < max) && (i32((src.add(usize(scan + i32(1)))).*) == i32(0x5D))), {
         end = scan;
       }, {
-        if((ch == i32(0x7C)) && (pipe_pos == (i32(0) - i32(1))), {
-          pipe_pos = scan;
+        if(ch == i32(0x7C), {
+          cond(
+            (pipe_pos < i32(0)) => {
+              pipe_pos = scan;
+            },
+            (pipe2_pos < i32(0)) => {
+              pipe2_pos = scan;
+            },
+            true => ()
+          );
         });
         scan = (scan + i32(1));
       });
@@ -296,6 +318,26 @@ inline_wikilink :: (fn(state : *InlineState) -> bool)({
     title_idx = state.*.store_string(&display_str);
   });
 
+  // The target as written: crossnote's processWikilink splits the content
+  // on every | and reads the link off the first side, or off the second
+  // when the style is GitHub's ([[a|b|c]]: the link is a, or b), trimmed
+  // as it reads it. Resolving the address against the notebook stays with
+  // the host (crossnote's markdown-yo post-processing).
+  (side_start : i32) = cond(
+    (state.*.options.*.wikilink_github_style && (pipe_pos >= i32(0))) => (pipe_pos + i32(1)),
+    true => content_start
+  );
+  (side_end : i32) = cond(
+    (pipe_pos < i32(0)) => content_end,
+    state.*.options.*.wikilink_github_style => cond(
+      (pipe2_pos >= i32(0)) => pipe2_pos,
+      true => content_end
+    ),
+    true => pipe_pos
+  );
+  (href_start : i32) = _trimmed_start(src, side_start, side_end);
+  (href_end : i32) = _trimmed_end(src, href_start, side_end);
+
   // Create a single Wikilink token storing href in info and display in title
   state.*.push_pending();
   tok := InlineToken(
@@ -304,11 +346,8 @@ inline_wikilink :: (fn(state : *InlineState) -> bool)({
     end : (end + i32(2)),
     nesting : i32(0),
     level : state.*.level,
-    info_start : content_start,
-    info_end : cond(
-      (pipe_pos >= i32(0)) => pipe_pos,
-      true => content_end
-    ),
+    info_start : href_start,
+    info_end : href_end,
     title_start : title_start,
     title_end : title_end,
     markup_char : u8(0x5B),

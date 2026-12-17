@@ -123,7 +123,7 @@ _inline_dispatch :: (fn(state : *InlineState) -> unit)({
       },
       // ^ — superscript or inline footnote
       (ch == i32(0x5E)) => {
-        if(state.*.options.*.enable_footnote, {
+        if(state.*.options.*.enable_footnote && !state.*.no_footnotes, {
           matched = inline_footnote_inline(state);
         });
         if(!matched && state.*.options.*.enable_superscript, {
@@ -149,7 +149,7 @@ _inline_dispatch :: (fn(state : *InlineState) -> unit)({
         if(state.*.options.*.enable_wikilink && (ch == i32(0x5B)), {
           matched = inline_wikilink(state);
         });
-        if(!matched && (state.*.options.*.enable_footnote && (ch == i32(0x5B))), {
+        if(!matched && (state.*.options.*.enable_footnote && !state.*.no_footnotes && (ch == i32(0x5B))), {
           matched = inline_footnote_ref(state);
         });
         if(!matched, {

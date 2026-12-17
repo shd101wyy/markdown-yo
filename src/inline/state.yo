@@ -269,6 +269,10 @@ InlineState :: struct(
   env : *Env,
   renderer : *HtmlRenderer,
   options : *Options,
+  // Footnote refs and inline footnotes parse nowhere (crossnote renders
+  // callout titles through md.renderInline with `env.footnotes` dropped, and
+  // a `[^label]` there stays literal text)
+  no_footnotes : bool,
   // 256-byte lookup table: table[ch] != 0 means ch is an inline special character
   special_table : *u8,
   // When math is on this owns the state's copy of the shared table with the
@@ -326,6 +330,7 @@ impl(
       env : env,
       renderer : renderer,
       options : options,
+      no_footnotes : false,
       special_table : table_ptr,
       _local_special_table : local_table,
       _math_bits0 : b0,

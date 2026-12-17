@@ -464,6 +464,38 @@ _src_eq_ci :: (fn(src : *u8, start : i32, end : i32, lit : *u8, lit_len : i32) -
   true
 });
 
+// Check whether output bytes [0, wi) end with an open tag `<nn>` or `<nn …>`
+// (two-byte tag name). Used to strip the newline after an empty tight `<li>`
+// or `<dd>`, whether or not the source map added attributes to the tag.
+_buf_ends_with_open_tag :: (fn(s : *u8, wi : usize, n0 : u8, n1 : u8) -> bool)({
+  if(wi < usize(4), {
+    return(false);
+  });
+  if((s.add(wi - usize(1))).* != u8(0x3E), {
+    return(false);
+  });
+  // Walk back to the '<' that opens the tag (data-source-line is the only
+  // attribute these tags grow, well under this bound).
+  (mut(i) : usize) = (wi - usize(1));
+  (mut(steps) : usize) = usize(0);
+  (mut(found) : bool) = false;
+  while((steps < usize(96)) && !found && (i > usize(0)), {
+    i = (i - usize(1));
+    steps = (steps + usize(1));
+    if((s.add(i)).* == u8(0x3C), {
+      found = true;
+    });
+  });
+  if(!found, {
+    return(false);
+  });
+  if(((wi - i) < usize(4)) || ((s.add(i + usize(1))).* != n0) || ((s.add(i + usize(2))).* != n1), {
+    return(false);
+  });
+  (after : u8) = (s.add(i + usize(3))).*;
+  (after == u8(0x3E)) || ((after == u8(0x20)) || (after == u8(0x09)))
+});
+
 // Check if source bytes [start, end) form a known admonition type (case-insensitive).
 _is_known_admonition_type :: (fn(src : *u8, start : i32, end : i32) -> bool)(
   _src_eq_ci(src, start, end, (*u8)("note"), i32(4))
@@ -517,11 +549,7 @@ _is_known_admonition_type :: (fn(src : *u8, start : i32, end : i32) -> bool)(
                                                   _src_eq_ci(src, start, end, (*u8)("snippet"), i32(7))
                                                   || (
                                                     _src_eq_ci(src, start, end, (*u8)("quote"), i32(5))
-                                                    || (
-                                                      _src_eq_ci(src, start, end, (*u8)("cite"), i32(4))
-                                                      ||
-                                                        _src_eq_ci(src, start, end, (*u8)("important"), i32(9))
-                                                    )
+                                                    || _src_eq_ci(src, start, end, (*u8)("cite"), i32(4))
                                                   )
                                                 )
                                               )
@@ -920,30 +948,10 @@ _compact_tight_range :: (fn(self : *HtmlRenderer, from_pos : usize, to_pos : usi
             // \n<p...> at depth 0 — total bytes to skip: 1 (\n) + 2 (<p) + p_tag_extra
             (p_skip : usize) = (usize(3) + p_tag_extra);
             // Only skip the \n when previous output ends with <li> or <dd>
-            if((wi >= usize(4)) &&
-              (
-                ((s.add(wi - usize(4))).* == u8(0x3C)) &&
-                  (
-                    ((s.add(wi - usize(3))).* == u8(0x6C)) &&
-                      (
-                        ((s.add(wi - usize(2))).* == u8(0x69)) &&
-                          ((s.add(wi - usize(1))).* == u8(0x3E))
-                      )
-                  )
-              ), {
+            if(_buf_ends_with_open_tag(s, wi, u8(0x6C), u8(0x69)), {
               // After <li>: skip \n<p...> entirely
               ri = (ri + p_skip);
-            }, if((wi >= usize(4)) &&
-              (
-                ((s.add(wi - usize(4))).* == u8(0x3C)) &&
-                  (
-                    ((s.add(wi - usize(3))).* == u8(0x64)) &&
-                      (
-                        ((s.add(wi - usize(2))).* == u8(0x64)) &&
-                          ((s.add(wi - usize(1))).* == u8(0x3E))
-                      )
-                  )
-              ), {
+            }, if(_buf_ends_with_open_tag(s, wi, u8(0x64), u8(0x64)), {
               // After <dd>: skip \n<p...> entirely
               ri = (ri + p_skip);
             }, {
@@ -960,60 +968,34 @@ _compact_tight_range :: (fn(self : *HtmlRenderer, from_pos : usize, to_pos : usi
           });
         }, {
           // Check for empty tight item: output ends with <li> and next is \n</li>
-          if((depth == i32(0)) && (wi >= usize(4)) &&
-            (remaining >= usize(6))
-            &&
+          if((depth == i32(0)) && (remaining >= usize(6)) &&
+            _buf_ends_with_open_tag(s, wi, u8(0x6C), u8(0x69)) &&
               (
-                ((s.add(wi - usize(4))).* == u8(0x3C)) &&
+                ((s.add(ri + usize(1))).* == u8(0x3C)) &&
                   (
-                    ((s.add(wi - usize(3))).* == u8(0x6C)) &&
+                    ((s.add(ri + usize(2))).* == u8(0x2F)) &&
                       (
-                        ((s.add(wi - usize(2))).* == u8(0x69)) &&
+                        ((s.add(ri + usize(3))).* == u8(0x6C)) &&
                           (
-                            ((s.add(wi - usize(1))).* == u8(0x3E)) &&
-                              (
-                                ((s.add(ri + usize(1))).* == u8(0x3C)) &&
-                                  (
-                                    ((s.add(ri + usize(2))).* == u8(0x2F)) &&
-                                      (
-                                        ((s.add(ri + usize(3))).* == u8(0x6C)) &&
-                                          (
-                                            ((s.add(ri + usize(4))).* == u8(0x69)) &&
-                                              ((s.add(ri + usize(5))).* == u8(0x3E))
-                                          )
-                                      )
-                                  )
-                              )
+                            ((s.add(ri + usize(4))).* == u8(0x69)) &&
+                              ((s.add(ri + usize(5))).* == u8(0x3E))
                           )
                       )
                   )
               ), {
             // Skip \n for empty tight item
             ri = (ri + usize(1));
-          }, if((depth == i32(0)) && (wi >= usize(4)) &&
-            (remaining >= usize(6))
-            &&
+          }, if((depth == i32(0)) && (remaining >= usize(6)) &&
+            _buf_ends_with_open_tag(s, wi, u8(0x64), u8(0x64)) &&
               (
-                ((s.add(wi - usize(4))).* == u8(0x3C)) &&
+                ((s.add(ri + usize(1))).* == u8(0x3C)) &&
                   (
-                    ((s.add(wi - usize(3))).* == u8(0x64)) &&
+                    ((s.add(ri + usize(2))).* == u8(0x2F)) &&
                       (
-                        ((s.add(wi - usize(2))).* == u8(0x64)) &&
+                        ((s.add(ri + usize(3))).* == u8(0x64)) &&
                           (
-                            ((s.add(wi - usize(1))).* == u8(0x3E)) &&
-                              (
-                                ((s.add(ri + usize(1))).* == u8(0x3C)) &&
-                                  (
-                                    ((s.add(ri + usize(2))).* == u8(0x2F)) &&
-                                      (
-                                        ((s.add(ri + usize(3))).* == u8(0x64)) &&
-                                          (
-                                            ((s.add(ri + usize(4))).* == u8(0x64)) &&
-                                              ((s.add(ri + usize(5))).* == u8(0x3E))
-                                          )
-                                      )
-                                  )
-                              )
+                            ((s.add(ri + usize(4))).* == u8(0x64)) &&
+                              ((s.add(ri + usize(5))).* == u8(0x3E))
                           )
                       )
                   )
@@ -1091,7 +1073,15 @@ HtmlRenderer :: struct(
   // close_list_item adds the fence's list-item break when nothing has been
   // written since (markdown-it renders the break when the next token closes
   // a list item)
-  _code_block_role_end : usize
+  _code_block_role_end : usize,
+  // Crossnote callout marker-paragraph state: 1 = the first block of the
+  // callout body continues the marker paragraph (its `<p>` carries the marker
+  // line); 2 = the marker paragraph was hidden and the next visible block
+  // needs the "\n" markdown-it's renderToken puts before a tag that follows a
+  // hidden close token; 0 = none.
+  _callout_first : i32,
+  // the callout's marker line (valid when _callout_first is 1)
+  _callout_marker_line : i32
 );
 
 impl(
@@ -1122,7 +1112,9 @@ impl(
       fn_in_section : false,
       _fn_current_backref : ``,
       _source_line : (i32(0) - i32(1)),
-      _code_block_role_end : usize(0)
+      _code_block_role_end : usize(0),
+      _callout_first : i32(0),
+      _callout_marker_line : (i32(0) - i32(1))
     )
   }),
   // Point the renderer at the bytes the block state parses. BlockState calls
@@ -1167,6 +1159,35 @@ impl(
       self.*._source_line = (i32(0) - i32(1));
     })
   ),
+  // Emit the "\n" markdown-it's renderToken puts before a visible open tag
+  // whose only neighbors since the last visible token are hidden (the callout's
+  // hidden marker paragraph). Consumes the callout state.
+  marker_para_kludge : (fn(self : *Self) -> unit)(
+    if(self.*._callout_first != i32(0), {
+      self.*.lit("\n");
+      self.*._callout_first = i32(0);
+    })
+  ),
+  // Clear the callout marker-paragraph state without emitting: raw-string
+  // renderers (blockquote and callout tags, fences, HTML blocks) never go
+  // through renderToken, so the kludge does not apply to them.
+  marker_para_clear : (fn(self : *Self) -> unit)(
+    if(self.*._callout_first != i32(0), {
+      self.*._callout_first = i32(0);
+    })
+  ),
+  // The callout's first body line continues the marker paragraph: the first
+  // `<p>` takes the marker line as its source line. Set by the callout
+  // detection in the block rule.
+  set_callout_first_para : (fn(self : *Self, marker_line : i32) -> unit)({
+    self.*._callout_first = i32(1);
+    self.*._callout_marker_line = marker_line;
+  }),
+  // The marker paragraph rendered hidden: the next visible block open gets
+  // renderToken's hidden-neighbor newline (marker_para_kludge).
+  set_callout_hidden_para : (fn(self : *Self) -> unit)({
+    self.*._callout_first = i32(2);
+  }),
   // Append HTML-escaped source bytes [start, end)
   escaped : (fn(self : *Self, start : i32, end : i32) -> unit)(
     escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, start, end)
@@ -1432,14 +1453,30 @@ impl(
   // Block-level events
   // -------------------------------------------------------------------
   open_paragraph : (fn(self : *Self) -> unit)({
-    self.*.lit("<p");
-    self.*.source_attr();
+    if(self.*._callout_first == i32(1), {
+      // The callout's first block continues the marker paragraph: markdown-it
+      // gives the paragraph the marker line as its start, so the source line
+      // is the marker's, not the first body line's.
+      self.*.lit("<p");
+      if(self.*.options.*.enable_source_map && (self.*._callout_marker_line >= i32(0)), {
+        self.*.lit(" data-source-line=\"");
+        _write_i32(addr_of(self.*.buf), self.*._callout_marker_line + i32(1));
+        _ := self.*.buf.push(u8(0x22)); // "
+      });
+      self.*._source_line = (i32(0) - i32(1));
+      self.*._callout_first = i32(0);
+    }, {
+      self.*.marker_para_kludge();
+      self.*.lit("<p");
+      self.*.source_attr();
+    });
     _ := self.*.buf.push(u8(0x3E)); // >
   }),
   close_paragraph : (fn(self : *Self) -> unit)(
     self.*.lit("</p>\n")
   ),
   open_heading : (fn(self : *Self, level : i32) -> unit)({
+    self.*.marker_para_kludge();
     cond(
       (level == i32(1)) => self.*.lit("<h1"),
       (level == i32(2)) => self.*.lit("<h2"),
@@ -1462,16 +1499,20 @@ impl(
     )
   ),
   open_blockquote : (fn(self : *Self) -> unit)({
-    self.*.lit("<blockquote");
-    self.*.source_attr();
-    self.*.lit(">\n");
+    // crossnote replaces the blockquote_open renderer rule (callout.ts), so a
+    // blockquote tag never carries data-source-line and never eats renderToken's
+    // hidden-neighbor newline
+    self.*.marker_para_clear();
+    self.*.lit("<blockquote>\n");
     // Save position after the \n to detect empty blockquotes
     self.*.bq_buf_pos = i32(self.*.buf.len());
   }),
   close_blockquote : (fn(self : *Self) -> unit)({
     // If no content was emitted since open, remove the trailing \n
     // to produce <blockquote></blockquote> instead of <blockquote>\n</blockquote>
-    if((self.*.bq_buf_pos >= i32(0)) && (i32(self.*.buf.len()) == self.*.bq_buf_pos), {
+    // (markdown-it's renderToken). With callouts on the tags are crossnote's
+    // raw strings, and the newline stays.
+    if(!self.*.options.*.enable_callout && (self.*.bq_buf_pos >= i32(0)) && (i32(self.*.buf.len()) == self.*.bq_buf_pos), {
       // Remove the \n that was added after <blockquote>
       self.*.buf.pop();
     });
@@ -1479,6 +1520,7 @@ impl(
     self.*.lit("</blockquote>\n");
   }),
   open_unordered_list : (fn(self : *Self) -> unit)({
+    self.*.marker_para_kludge();
     self.*.lit("<ul");
     self.*.source_attr();
     self.*.lit(">\n");
@@ -1486,25 +1528,30 @@ impl(
   close_unordered_list : (fn(self : *Self) -> unit)(
     self.*.lit("</ul>\n")
   ),
-  open_ordered_list : (fn(self : *Self, start : i32) -> unit)(
+  open_ordered_list : (fn(self : *Self, start : i32) -> unit)({
+    self.*.marker_para_kludge();
+    // attribute order matches markdown-it: the `start` attr is part of the
+    // token, data-source-line is attrSet afterwards by crossnote's sourcemap
     if(start == i32(1), {
       self.*.lit("<ol");
       self.*.source_attr();
       self.*.lit(">\n");
     }, {
-      self.*.lit("<ol");
-      self.*.source_attr();
-      self.*.lit(" start=\"");
+      self.*.lit("<ol start=\"");
       _write_i32(addr_of(self.*.buf), start);
-      self.*.lit("\">\n");
+      self.*.lit("\"");
+      self.*.source_attr();
+      self.*.lit(">\n");
     })
-  ),
+  }),
   close_ordered_list : (fn(self : *Self) -> unit)(
     self.*.lit("</ol>\n")
   ),
-  open_list_item : (fn(self : *Self) -> unit)(
-    self.*.lit("<li>\n")
-  ),
+  open_list_item : (fn(self : *Self) -> unit)({
+    self.*.lit("<li");
+    self.*.source_attr();
+    self.*.lit(">\n");
+  }),
   open_list_item_with_info : (fn(self : *Self, info : &String) -> unit)({
     // info is the marker string, e.g. "1." for ordered lists (used by markdown-it)
     self.*.lit("<li>");
@@ -1513,22 +1560,17 @@ impl(
     // If the last bytes in buffer are "<li>\n", remove the trailing \n
     // This handles empty list items: <li>\n</li> → <li></li>
     (bl : usize) = self.*.buf.len();
-    if((bl >= usize(5)) &&
-      (
-        (self.*.buf(bl - usize(5)) == u8(0x3C)) &&
-          (
-            (self.*.buf(bl - usize(4)) == u8(0x6C)) &&
-              (
-                (self.*.buf(bl - usize(3)) == u8(0x69)) &&
-                  (
-                    (self.*.buf(bl - usize(2)) == u8(0x3E)) &&
-                      (self.*.buf(bl - usize(1)) == u8(0x0A))
-                  )
-              )
-          )
-      ), {
-      // Truncate the trailing \n after <li>
-      self.*.buf.truncate(bl - usize(1));
+    if(bl >= usize(5), {
+      match(
+        self.*.buf.ptr(),
+        .Some(p) => {
+          if(_buf_ends_with_open_tag(p, bl - usize(1), u8(0x6C), u8(0x69)), {
+            // Truncate the trailing \n after <li>
+            self.*.buf.truncate(bl - usize(1));
+          });
+        },
+        .None => ()
+      );
     });
     // crossnote's code-block role renderer adds a newline after `</pre>` when
     // the next token closes a list item — when nothing was rendered between
@@ -1541,6 +1583,7 @@ impl(
   }),
   // Definition list methods
   dl_open : (fn(self : *Self) -> unit)({
+    self.*.marker_para_kludge();
     self.*.lit("<dl");
     self.*.source_attr();
     self.*.lit(">\n");
@@ -1564,21 +1607,16 @@ impl(
   dd_close : (fn(self : *Self) -> unit)({
     // Same pattern as close_list_item: remove trailing \n after <dd> for empty defs
     (bl : usize) = self.*.buf.len();
-    if((bl >= usize(5)) &&
-      (
-        (self.*.buf(bl - usize(5)) == u8(0x3C)) &&
-          (
-            (self.*.buf(bl - usize(4)) == u8(0x64)) &&
-              (
-                (self.*.buf(bl - usize(3)) == u8(0x64)) &&
-                  (
-                    (self.*.buf(bl - usize(2)) == u8(0x3E)) &&
-                      (self.*.buf(bl - usize(1)) == u8(0x0A))
-                  )
-              )
-          )
-      ), {
-      self.*.buf.truncate(bl - usize(1));
+    if(bl >= usize(5), {
+      match(
+        self.*.buf.ptr(),
+        .Some(p) => {
+          if(_buf_ends_with_open_tag(p, bl - usize(1), u8(0x64), u8(0x64)), {
+            self.*.buf.truncate(bl - usize(1));
+          });
+        },
+        .None => ()
+      );
     });
     self.*.lit("</dd>\n");
   }),
@@ -1672,61 +1710,113 @@ impl(
       true => self.*.lit("</div>\n")
     )
   ),
-  // Callout: > [!type] optional title — rendered from blockquote detection
-  callout_open : (fn(self : *Self, type_start : i32, type_end : i32, title_start : i32, title_end : i32, foldable : i32) -> unit)({
+  // Crossnote's `!!! type [title]` admonition — the div opens first and the
+  // caller inline-parses the title between admonition_title_open/close.
+  admonition_div_open : (fn(self : *Self, type_start : i32, type_end : i32) -> unit)({
+    self.*.marker_para_kludge();
+    self.*.lit("<div class=\"admonition ");
+    if(_is_known_admonition_type(self.*.src_ptr, type_start, type_end), {
+      self.*.push_range_lower(type_start, type_end);
+    }, {
+      self.*.lit("note");
+    });
+    self.*.lit("\"");
+    self.*.source_attr();
+    self.*.lit(">\n");
+  }),
+  admonition_title_open : (fn(self : *Self) -> unit)({
+    self.*.lit("<p class=\"admonition-title\"");
+    self.*.source_attr();
+    _ := self.*.buf.push(u8(0x3E)); // >
+  }),
+  admonition_title_close : (fn(self : *Self) -> unit)(
+    self.*.lit("</p>\n")
+  ),
+  // The default title of a crossnote admonition: the lowercased type with its
+  // first letter uppercased ("note" → "Note", "tldr" → "Tldr"); an unknown
+  // type becomes "note" first, so it renders "Note" as well.
+  admonition_default_title : (fn(self : *Self, type_start : i32, type_end : i32) -> unit)({
+    if((type_start < type_end) && _is_known_admonition_type(self.*.src_ptr, type_start, type_end), {
+      (tc : u8) = (self.*.src_ptr.add(usize(type_start))).*;
+      (lower : u8) = cond(((tc >= u8(0x41)) && (tc <= u8(0x5A))) => (tc + u8(0x20)), true => tc);
+      if((lower >= u8(0x61)) && (lower <= u8(0x7A)), {
+        self.*.buf.push(lower - u8(0x20));
+      }, {
+        self.*.buf.push(lower);
+      });
+      if((type_start + i32(1)) < type_end, {
+        self.*.push_range_lower(type_start + i32(1), type_end);
+      });
+    }, {
+      self.*.lit("Note");
+    });
+  }),
+  // Callout: > [!type] optional title — rendered from blockquote detection.
+  // crossnote builds these tags as raw strings in the blockquote renderer
+  // rule, so they carry no data-source-line and eat renderToken's
+  // hidden-neighbor newline. The caller inline-parses a custom title between
+  // callout_title_open/callout_title_close; an empty title range takes the
+  // type's default title from callout_default_title.
+  callout_div_open : (fn(self : *Self, type_start : i32, type_end : i32, foldable : i32) -> unit)({
     // foldable: 0 = not foldable, 1 = foldable open, -1 = foldable closed
+    self.*.marker_para_clear();
     if(foldable != i32(0), {
       self.*.lit("<details class=\"callout\" data-callout=\"");
       self.*.push_range_lower(type_start, type_end);
       self.*.lit("\"");
-      self.*.source_attr();
       if(foldable == i32(1), {
         self.*.lit(" open");
       });
-      self.*.lit(">\n<summary class=\"callout-title\">");
+      self.*.lit(">\n");
     }, {
       self.*.lit("<div class=\"callout\" data-callout=\"");
       self.*.push_range_lower(type_start, type_end);
-      self.*.lit("\"");
-      self.*.source_attr();
-      self.*.lit(">\n<div class=\"callout-title\">");
-    });
-    // Title content
-    if(title_start < title_end, {
-      self.*.escaped(title_start, title_end);
-    }, {
-      // Default titles — special cases first, then capitalize first letter
-      if(_src_eq_ci(self.*.src_ptr, type_start, type_end, (*u8)("tldr"), i32(4)), {
-        self.*.lit("TL;DR");
-      }, {
-        if(_src_eq_ci(self.*.src_ptr, type_start, type_end, (*u8)("faq"), i32(3)), {
-          self.*.lit("FAQ");
-        }, {
-          // Capitalize first letter of type, rest lowercase
-          (tc : u8) = (self.*.src_ptr.add(usize(type_start))).*;
-          if((tc >= u8(0x61)) && (tc <= u8(0x7A)), {
-            self.*.buf.push(tc - u8(0x20));
-          }, {
-            self.*.buf.push(tc);
-          });
-          if((type_start + i32(1)) < type_end, {
-            self.*.push_range_lower(type_start + i32(1), type_end);
-          });
-        });
-      });
-    });
-    if(foldable != i32(0), {
-      self.*.lit("</summary>\n");
-    }, {
-      self.*.lit("</div>\n");
+      self.*.lit("\">\n");
     });
   }),
-  callout_close : (fn(self : *Self, foldable : i32) -> unit)(
+  callout_title_open : (fn(self : *Self, foldable : i32) -> unit)(
     cond(
-      (foldable != i32(0)) => self.*.lit("</details>\n"),
+      (foldable != i32(0)) => self.*.lit("<summary class=\"callout-title\">"),
+      true => self.*.lit("<div class=\"callout-title\">")
+    )
+  ),
+  callout_title_close : (fn(self : *Self, foldable : i32) -> unit)(
+    cond(
+      (foldable != i32(0)) => self.*.lit("</summary>\n"),
       true => self.*.lit("</div>\n")
     )
   ),
+  // Default callout titles — crossnote's _calloutTitleMap: TL;DR and FAQ are
+  // special, every other type capitalizes its first letter.
+  callout_default_title : (fn(self : *Self, type_start : i32, type_end : i32) -> unit)({
+    if(_src_eq_ci(self.*.src_ptr, type_start, type_end, (*u8)("tldr"), i32(4)), {
+      self.*.lit("TL;DR");
+    }, {
+      if(_src_eq_ci(self.*.src_ptr, type_start, type_end, (*u8)("faq"), i32(3)), {
+        self.*.lit("FAQ");
+      }, {
+        // Capitalize first letter of type, rest lowercase
+        (tc : u8) = (self.*.src_ptr.add(usize(type_start))).*;
+        if((tc >= u8(0x61)) && (tc <= u8(0x7A)), {
+          self.*.buf.push(tc - u8(0x20));
+        }, {
+          self.*.buf.push(tc);
+        });
+        if((type_start + i32(1)) < type_end, {
+          self.*.push_range_lower(type_start + i32(1), type_end);
+        });
+      });
+    });
+  }),
+  callout_close : (fn(self : *Self, foldable : i32) -> unit)({
+    // an unconsumed marker-paragraph state (empty callout body) must not
+    // leak into the blocks that follow the callout
+    self.*._callout_first = i32(0);
+    cond(
+      (foldable != i32(0)) => self.*.lit("</details>\n"),
+      true => self.*.lit("</div>\n")
+    );
+  }),
   // -------------------------------------------------------------------
   // Footnote support
   // -------------------------------------------------------------------
@@ -1856,32 +1946,26 @@ impl(
   fn_has_refs : (fn(self : *Self) -> bool)(
     self.*._fn_count > i32(0)
   ),
-  hr : (fn(self : *Self) -> unit)(
+  hr : (fn(self : *Self) -> unit)({
+    // `hr` is not an *_open token: crossnote's sourcemap wrapper never tags it
+    self.*.marker_para_kludge();
     cond(
-      self.*.options.*.xhtml_out => {
-        self.*.lit("<hr");
-        self.*.source_attr();
-        self.*.lit(" />\n");
-      },
-      true => {
-        self.*.lit("<hr");
-        self.*.source_attr();
-        self.*.lit(">\n");
-      }
-    )
-  ),
-  // Code block (indented code, 4-space)
+      self.*.options.*.xhtml_out => self.*.lit("<hr />\n"),
+      true => self.*.lit("<hr>\n")
+    );
+  }),
+  // Code block (indented code, 4-space) — `code_block` is not *_open either
   code_block : (fn(self : *Self, start : i32, end : i32) -> unit)({
-    self.*.lit("<pre");
-    self.*.source_attr();
-    self.*.lit("><code>");
+    self.*.marker_para_clear();
+    self.*.lit("<pre><code>");
     self.*.escaped(start, end);
     self.*.lit("</code></pre>\n");
   }),
-  // Fenced code block with optional language
+  // Fenced code block with optional language — the fence renderer is a raw
+  // string rule in crossnote, so it carries no source line
   fence : (fn(self : *Self, content_start : i32, content_end : i32, lang_start : i32, lang_end : i32) -> unit)({
+    self.*.marker_para_clear();
     self.*.lit("<pre");
-    self.*.source_attr();
     if(lang_start < lang_end, {
       self.*.lit("><code class=\"");
       self.*.push_string(&self.*.options.*.lang_prefix);
@@ -2017,6 +2101,7 @@ impl(
   ),
   // Raw HTML block
   html_block : (fn(self : *Self, start : i32, end : i32) -> unit)({
+    self.*.marker_para_clear();
     self.*.raw(start, end);
     self.*.byte(u8(0x0A));
   }),
@@ -2024,6 +2109,7 @@ impl(
   // Table events
   // -------------------------------------------------------------------
   open_table : (fn(self : *Self) -> unit)({
+    self.*.marker_para_kludge();
     self.*.lit("<table");
     self.*.source_attr();
     self.*.lit(">\n");
@@ -2031,21 +2117,27 @@ impl(
   close_table : (fn(self : *Self) -> unit)(
     self.*.lit("</table>\n")
   ),
-  open_thead : (fn(self : *Self) -> unit)(
-    self.*.lit("<thead>\n")
-  ),
+  open_thead : (fn(self : *Self) -> unit)({
+    self.*.lit("<thead");
+    self.*.source_attr();
+    self.*.lit(">\n");
+  }),
   close_thead : (fn(self : *Self) -> unit)(
     self.*.lit("</thead>\n")
   ),
-  open_tbody : (fn(self : *Self) -> unit)(
-    self.*.lit("<tbody>\n")
-  ),
+  open_tbody : (fn(self : *Self) -> unit)({
+    self.*.lit("<tbody");
+    self.*.source_attr();
+    self.*.lit(">\n");
+  }),
   close_tbody : (fn(self : *Self) -> unit)(
     self.*.lit("</tbody>\n")
   ),
-  open_tr : (fn(self : *Self) -> unit)(
-    self.*.lit("<tr>\n")
-  ),
+  open_tr : (fn(self : *Self) -> unit)({
+    self.*.lit("<tr");
+    self.*.source_attr();
+    self.*.lit(">\n");
+  }),
   close_tr : (fn(self : *Self) -> unit)(
     self.*.lit("</tr>\n")
   ),

@@ -1,17 +1,17 @@
 Paragraph
+
+
 .
 Hello world
 .
 <p data-source-line="1">Hello world</p>
 .
-
 Heading
 .
 # Heading 1
 .
 <h1 data-source-line="1">Heading 1</h1>
 .
-
 Multiple headings
 .
 # H1
@@ -24,7 +24,6 @@ Multiple headings
 <h2 data-source-line="3">H2</h2>
 <h3 data-source-line="5">H3</h3>
 .
-
 Setext heading
 .
 Heading
@@ -32,43 +31,38 @@ Heading
 .
 <h1 data-source-line="1">Heading</h1>
 .
-
 Horizontal rule
 .
 ---
 .
-<hr data-source-line="1">
+<hr>
 .
-
 Blockquote
 .
 > blockquote text
 .
-<blockquote data-source-line="1">
+<blockquote>
 <p data-source-line="1">blockquote text</p>
 </blockquote>
 .
-
 Fenced code block
 .
 ```js
 var x = 1;
 ```
 .
-<pre data-source-line="1"><code class="language-js">var x = 1;
+<pre><code class="language-js">var x = 1;
 </code></pre>
 .
-
 Indented code block
 .
     code line 1
     code line 2
 .
-<pre data-source-line="1"><code>code line 1
+<pre><code>code line 1
 code line 2
 </code></pre>
 .
-
 Tight unordered list
 .
 - item 1
@@ -76,12 +70,11 @@ Tight unordered list
 - item 3
 .
 <ul data-source-line="1">
-<li>item 1</li>
-<li>item 2</li>
-<li>item 3</li>
+<li data-source-line="1">item 1</li>
+<li data-source-line="2">item 2</li>
+<li data-source-line="3">item 3</li>
 </ul>
 .
-
 Tight ordered list
 .
 1. first
@@ -89,12 +82,11 @@ Tight ordered list
 3. third
 .
 <ol data-source-line="1">
-<li>first</li>
-<li>second</li>
-<li>third</li>
+<li data-source-line="1">first</li>
+<li data-source-line="2">second</li>
+<li data-source-line="3">third</li>
 </ol>
 .
-
 Loose unordered list
 .
 - item 1
@@ -104,18 +96,17 @@ Loose unordered list
 - item 3
 .
 <ul data-source-line="1">
-<li>
+<li data-source-line="1">
 <p data-source-line="1">item 1</p>
 </li>
-<li>
+<li data-source-line="3">
 <p data-source-line="3">item 2</p>
 </li>
-<li>
+<li data-source-line="5">
 <p data-source-line="5">item 3</p>
 </li>
 </ul>
 .
-
 Loose ordered list
 .
 1. first
@@ -123,15 +114,14 @@ Loose ordered list
 2. second
 .
 <ol data-source-line="1">
-<li>
+<li data-source-line="1">
 <p data-source-line="1">first</p>
 </li>
-<li>
+<li data-source-line="3">
 <p data-source-line="3">second</p>
 </li>
 </ol>
 .
-
 Table
 .
 | A | B |
@@ -139,21 +129,20 @@ Table
 | 1 | 2 |
 .
 <table data-source-line="1">
-<thead>
-<tr>
+<thead data-source-line="1">
+<tr data-source-line="1">
 <th>A</th>
 <th>B</th>
 </tr>
 </thead>
-<tbody>
-<tr>
+<tbody data-source-line="3">
+<tr data-source-line="3">
 <td>1</td>
 <td>2</td>
 </tr>
 </tbody>
 </table>
 .
-
 Mixed blocks
 .
 # Title
@@ -170,40 +159,37 @@ Paragraph here.
 <h1 data-source-line="1">Title</h1>
 <p data-source-line="3">Paragraph here.</p>
 <ul data-source-line="5">
-<li>item a</li>
-<li>item b</li>
+<li data-source-line="5">item a</li>
+<li data-source-line="6">item b</li>
 </ul>
-<blockquote data-source-line="8">
+<blockquote>
 <p data-source-line="8">quote</p>
 </blockquote>
-<hr data-source-line="10">
+<hr>
 .
-
 Ordered list with start
 .
 3. three
 4. four
 .
-<ol data-source-line="1" start="3">
-<li>three</li>
-<li>four</li>
+<ol start="3" data-source-line="1">
+<li data-source-line="1">three</li>
+<li data-source-line="2">four</li>
 </ol>
 .
-
 Nested blockquote
 .
 > outer
 >
 > > inner
 .
-<blockquote data-source-line="1">
+<blockquote>
 <p data-source-line="1">outer</p>
-<blockquote data-source-line="3">
+<blockquote>
 <p data-source-line="3">inner</p>
 </blockquote>
 </blockquote>
 .
-
 Nested list
 .
 - a
@@ -212,16 +198,15 @@ Nested list
 - d
 .
 <ul data-source-line="1">
-<li>a
+<li data-source-line="1">a
 <ul data-source-line="2">
-<li>b</li>
-<li>c</li>
+<li data-source-line="2">b</li>
+<li data-source-line="3">c</li>
 </ul>
 </li>
-<li>d</li>
+<li data-source-line="4">d</li>
 </ul>
 .
-
 Multiple paragraphs
 .
 First paragraph.

@@ -122,3 +122,74 @@ check_admonition_marker :: (
 });
 
 export(check_admonition_marker);
+
+// Crossnote's admonition marker (custom-markdown-it-features/admonition.ts):
+// a run of 3+ '!' at the line start, then the remainder of the line trimmed of
+// whitespace; the type is everything up to the first space (any bytes, also
+// tabs and quotes — only spaces split), lowercased by the caller's type check;
+// the title is the rest of the line after that one space, trailing whitespace
+// already trimmed. `!!!note` (no space) is a valid admonition.
+check_admonition_bang :: (
+  fn(
+    state : *BlockState,
+    line : i32,
+    type_start_out : *i32,
+    type_end_out : *i32,
+    title_start_out : *i32,
+    title_end_out : *i32
+  ) -> bool
+)({
+  (start : i32) = (state.bm(line) + state.ts(line));
+  (max : i32) = state.em(line);
+
+  if((start + i32(3)) > max, {
+    return(false);
+  });
+
+  // Marker must be '!' (0x21) and run 3+ times (skipChars semantics)
+  if((state.*.src_ptr.add(usize(start))).* != u8(0x21), {
+    return(false);
+  });
+  (mut(pos) : i32) = (start + i32(1));
+  while((pos < max) && ((state.*.src_ptr.add(usize(pos))).* == u8(0x21)), {
+    pos = (pos + i32(1));
+  });
+  if((pos - start) < i32(3), {
+    return(false);
+  });
+
+  // Trim the remainder like String.prototype.trim (spaces and tabs; the line
+  // holds no other whitespace here)
+  (mut(s) : i32) = pos;
+  while((s < max) && _admonition_is_trim_ws((state.*.src_ptr.add(usize(s))).*), {
+    s = (s + i32(1));
+  });
+  (mut(e) : i32) = max;
+  while((e > s) && _admonition_is_trim_ws((state.*.src_ptr.add(usize(e - i32(1)))).*), {
+    e = (e - i32(1));
+  });
+
+  // Type = up to the first space; title = after it (keeps inner spaces, so
+  // `!!! note  Title` renders " Title" with the extra one)
+  (mut(t) : i32) = s;
+  while((t < e) && ((state.*.src_ptr.add(usize(t))).* != u8(0x20)), {
+    t = (t + i32(1));
+  });
+  type_start_out.* = s;
+  type_end_out.* = t;
+  if(t < e, {
+    title_start_out.* = (t + i32(1));
+    title_end_out.* = e;
+  }, {
+    title_start_out.* = e;
+    title_end_out.* = e;
+  });
+  true
+});
+
+// Whitespace String.prototype.trim removes on a block line
+_admonition_is_trim_ws :: (fn(b : u8) -> bool)(
+  (b == u8(0x20)) || ((b == u8(0x09)) || ((b == u8(0x0B)) || (b == u8(0x0C))))
+);
+
+export(check_admonition_bang);

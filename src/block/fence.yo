@@ -242,9 +242,10 @@ block_fence :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent
     (mut(raw_info) : String) = String.from_bytes(info_list);
     r.*.code_block_role_open(&raw_info);
   }, {
-    r.*.set_source_line(start_line);
+    // markdown-it's <pre><code>; crossnote's fence renderer is a raw string
+    // rule, so no data-source-line here
+    r.*.marker_para_clear();
     r.*.lit("<pre");
-    r.*.source_attr();
     if(lang_start < lang_end, {
       r.*.lit("><code class=\"");
       r.*.push_string(&r.*.options.*.lang_prefix);

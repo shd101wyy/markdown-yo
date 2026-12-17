@@ -351,8 +351,10 @@ block_table :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent
   state.*.renderer.*.set_source_line(start_line);
   state.*.renderer.*.open_table();
 
-  // Header row
+  // Header row — thead_open and tr_open carry the header's line in markdown-it
+  state.*.renderer.*.set_source_line(start_line);
   state.*.renderer.*.open_thead();
+  state.*.renderer.*.set_source_line(start_line);
   state.*.renderer.*.open_tr();
 
   // Parse header cells from first line
@@ -389,9 +391,11 @@ block_table :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent
         table_done = true;
       }, {
         if(!has_body, {
+          state.*.renderer.*.set_source_line(row_line);
           state.*.renderer.*.open_tbody();
           has_body = true;
         });
+        state.*.renderer.*.set_source_line(row_line);
         state.*.renderer.*.open_tr();
         _emit_table_row_cells(state, row_line, addr_of(aligns), false, addr_of(cell_buf));
         state.*.renderer.*.close_tr();

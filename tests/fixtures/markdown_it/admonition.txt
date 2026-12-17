@@ -186,7 +186,7 @@ tldr default title
     Summary
 .
 <div class="admonition tldr">
-<p class="admonition-title">TL;DR</p>
+<p class="admonition-title">Tldr</p>
 <p>Summary</p>
 </div>
 .
@@ -197,7 +197,7 @@ faq default title
     Question
 .
 <div class="admonition faq">
-<p class="admonition-title">FAQ</p>
+<p class="admonition-title">Faq</p>
 <p>Question</p>
 </div>
 .
@@ -437,11 +437,13 @@ not collapsible - no space after ???
 <p>???note Not admonition</p>
 .
 
-not admonition - !!!+ is not valid
+!!!+ starts an admonition with an unknown type
 .
 !!!+ note Not admonition
 .
-<p>!!!+ note Not admonition</p>
+<div class="admonition note">
+<p class="admonition-title">note Not admonition</p>
+</div>
 .
 
 not admonition - mixed marker

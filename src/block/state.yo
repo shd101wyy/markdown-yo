@@ -85,7 +85,13 @@ BlockState :: struct(
   // marker, a footnote definition and a reference definition there (none is a
   // paragraph terminator), so the block rules that would steal the line are
   // skipped for it. -1 = none.
-  _marker_cont_line : i32
+  _marker_cont_line : i32,
+  // The first line of a callout's body when it continues the marker
+  // paragraph: that paragraph is inline-parsed from the marker line on and
+  // sliced after its first line break (the paragraph rule reads this).
+  // Unlike _marker_cont_line it stays until the paragraph rule consumes it.
+  // -1 = none.
+  _callout_para_line : i32
 );
 
 // Normalize source: replace \r\n → \n, lone \r → \n, \0 → U+FFFD (rare path)
@@ -290,7 +296,8 @@ _build_block_state_from_normalized :: (fn(src : ArrayList(u8), env : *Env, rende
     _math_html_w1 : ArrayList(u8).new(),
     _math_html_w2 : ArrayList(u8).new(),
     _math_html_w3 : ArrayList(u8).new(),
-    _marker_cont_line : (i32(0) - i32(1))
+    _marker_cont_line : (i32(0) - i32(1)),
+    _callout_para_line : (i32(0) - i32(1))
   )
 });
 
@@ -479,7 +486,8 @@ impl(
       _math_html_w1 : ArrayList(u8).new(),
       _math_html_w2 : ArrayList(u8).new(),
       _math_html_w3 : ArrayList(u8).new(),
-      _marker_cont_line : (i32(0) - i32(1))
+      _marker_cont_line : (i32(0) - i32(1)),
+      _callout_para_line : (i32(0) - i32(1))
     )
   }),
   // Unchecked line marker accessors — raw pointer offset, no bounds/NULL check

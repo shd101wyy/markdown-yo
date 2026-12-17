@@ -372,6 +372,7 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
                       co_survived = true;
                       co_content_start = co_first;
                       state.*._marker_cont_line = co_first;
+                      state.*._callout_para_line = co_first;
                     }, {
                       (mut(co_terminated) : bool) = _try_block_terminate(state, co_first, bq_end);
                       if(!co_terminated && state.*.options.*.enable_footnote, {
@@ -386,6 +387,7 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
                         co_survived = true;
                         co_content_start = co_first;
                         state.*._marker_cont_line = co_first;
+                        state.*._callout_para_line = co_first;
                       });
                     });
                   });
@@ -419,7 +421,9 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
               // register (the section lists them) even though the rendered
               // title drops them; replay the marker line's inline content for
               // its registrations and throw the output away
-              if(state.*.options.*.enable_footnote, {
+              // (when the marker paragraph continues on the next line, its
+              // inline parse starts at the marker line and does that itself)
+              if(state.*.options.*.enable_footnote && !co_survived, {
                 (reg_start : i32) = (state.bm(line) + state.ts(line));
                 (reg_end : i32) = state.em(line);
                 (save_len : usize) = state.*.renderer.*.buf.len();

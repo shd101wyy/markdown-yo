@@ -1081,7 +1081,18 @@ HtmlRenderer :: struct(
   // hidden close token; 0 = none.
   _callout_first : i32,
   // the callout's marker line (valid when _callout_first is 1)
-  _callout_marker_line : i32
+  _callout_marker_line : i32,
+  // The callout's marker paragraph is inline-parsed from the marker line on,
+  // and crossnote keeps only the inline tokens after its first line break
+  // (callout.ts slices the paragraph's children there). While _slice_active,
+  // close_paragraph removes the output written since _slice_from up to
+  // _slice_break, the buffer end after the first softbreak or hardbreak
+  // (equal to _slice_from until one is seen). _slice_p_start is where the
+  // paragraph's own tag begins.
+  _slice_active : bool,
+  _slice_from : usize,
+  _slice_break : usize,
+  _slice_p_start : usize
 );
 
 impl(
@@ -1114,7 +1125,11 @@ impl(
       _source_line : (i32(0) - i32(1)),
       _code_block_role_end : usize(0),
       _callout_first : i32(0),
-      _callout_marker_line : (i32(0) - i32(1))
+      _callout_marker_line : (i32(0) - i32(1)),
+      _slice_active : false,
+      _slice_from : usize(0),
+      _slice_break : usize(0),
+      _slice_p_start : usize(0)
     )
   }),
   // Point the renderer at the bytes the block state parses. BlockState calls
@@ -1187,6 +1202,20 @@ impl(
   // renderToken's hidden-neighbor newline (marker_para_kludge).
   set_callout_hidden_para : (fn(self : *Self) -> unit)({
     self.*._callout_first = i32(2);
+  }),
+  // The first line break of the paragraph being sliced ends here
+  slice_break_seen : (fn(self : *Self) -> unit)({
+    if(self.*._slice_active && (self.*._slice_break == self.*._slice_from), {
+      self.*._slice_break = self.*.buf.len();
+    });
+  }),
+  // The callout's first body paragraph begins here (its tag is written):
+  // what the inline parse writes up to the first line break is the marker
+  // line's, and close_paragraph cuts it away.
+  callout_slice_start : (fn(self : *Self) -> unit)({
+    self.*._slice_from = self.*.buf.len();
+    self.*._slice_break = self.*._slice_from;
+    self.*._slice_active = true;
   }),
   // Append HTML-escaped source bytes [start, end)
   escaped : (fn(self : *Self, start : i32, end : i32) -> unit)(
@@ -1457,6 +1486,7 @@ impl(
       // The callout's first block continues the marker paragraph: markdown-it
       // gives the paragraph the marker line as its start, so the source line
       // is the marker's, not the first body line's.
+      self.*._slice_p_start = self.*.buf.len();
       self.*.lit("<p");
       if(self.*.options.*.enable_source_map && (self.*._callout_marker_line >= i32(0)), {
         self.*.lit(" data-source-line=\"");
@@ -1472,9 +1502,38 @@ impl(
     });
     _ := self.*.buf.push(u8(0x3E)); // >
   }),
-  close_paragraph : (fn(self : *Self) -> unit)(
-    self.*.lit("</p>\n")
-  ),
+  close_paragraph : (fn(self : *Self) -> unit)({
+    if(self.*._slice_active, {
+      self.*._slice_active = false;
+      // what follows the first line break; without one, nothing does
+      (cut_to : usize) = cond(
+        (self.*._slice_break > self.*._slice_from) => self.*._slice_break,
+        true => self.*.buf.len()
+      );
+      (tail : usize) = (self.*.buf.len() - cut_to);
+      if(tail > usize(0), {
+        _ := unsafe(
+          memmove(
+            (*void)(self.*.buf.ptr().unwrap().add(self.*._slice_from)),
+            (*void)(self.*.buf.ptr().unwrap().add(cut_to)),
+            tail
+          )
+        );
+      });
+      self.*.buf.truncate(self.*._slice_from + tail);
+      if(tail == usize(0), {
+        // The paragraph holds nothing after the marker line: crossnote hides
+        // it. Its tag goes too, and the next visible block gets the newline
+        // renderToken puts after a hidden close token.
+        _ := self.*.buf.truncate(self.*._slice_p_start);
+        self.*._callout_first = i32(2);
+      }, {
+        self.*.lit("</p>\n");
+      });
+    }, {
+      self.*.lit("</p>\n");
+    });
+  }),
   open_heading : (fn(self : *Self, level : i32) -> unit)({
     self.*.marker_para_kludge();
     cond(
@@ -2421,7 +2480,7 @@ impl(
       true => self.*.lit("\">")
     );
   }),
-  softbreak : (fn(self : *Self) -> unit)(
+  softbreak : (fn(self : *Self) -> unit)({
     cond(
       (self.*.img_nest > i32(0)) => self.*.lit("\n"),
       self.*.options.*.breaks => cond(
@@ -2429,15 +2488,17 @@ impl(
         true => self.*.lit("<br>\n")
       ),
       true => self.*.lit("\n")
-    )
-  ),
-  hardbreak : (fn(self : *Self) -> unit)(
+    );
+    self.*.slice_break_seen();
+  }),
+  hardbreak : (fn(self : *Self) -> unit)({
     cond(
       (self.*.img_nest > i32(0)) => self.*.lit("\n"),
       self.*.options.*.xhtml_out => self.*.lit("<br />\n"),
       true => self.*.lit("<br>\n")
-    )
-  ),
+    );
+    self.*.slice_break_seen();
+  }),
   html_inline : (fn(self : *Self, start : i32, end : i32) -> unit)(
     if(self.*.img_nest > i32(0), {
       // Inside image alt text — render HTML tags as escaped text

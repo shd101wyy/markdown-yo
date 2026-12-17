@@ -72,12 +72,26 @@ block_paragraph :: (fn(state : *BlockState, start_line : i32, end_line : i32, si
     return(true);
   });
 
+  // A callout's first body paragraph continues the marker line, and
+  // crossnote inline-parses that paragraph whole, keeping only the tokens
+  // after its first line break (callout.ts slices the paragraph's
+  // children): the inline parse starts at the marker line and the renderer
+  // cuts the marker line's output away. An emphasis or code span that opens
+  // on the marker line and closes here pairs as crossnote's does.
+  (callout_slice : bool) = (state.*._callout_para_line == start_line);
+  if(callout_slice, {
+    state.*._callout_para_line = (i32(0) - i32(1));
+  });
+
   // Emit paragraph: open, inline content, close
   state.*.renderer.*.set_source_line(start_line);
   state.*.renderer.*.open_paragraph();
+  if(callout_slice, {
+    state.*.renderer.*.callout_slice_start();
+  });
 
   // Single-line paragraphs: zero-copy path using inline_parse_range directly
-  if(next_line == (start_line + i32(1)), {
+  if((next_line == (start_line + i32(1))) && !callout_slice, {
     (bm : i32) = state.bm(start_line);
     (ts : i32) = state.ts(start_line);
     (em : i32) = state.em(start_line);
@@ -90,7 +104,8 @@ block_paragraph :: (fn(state : *BlockState, start_line : i32, end_line : i32, si
     inline_parse_range(addr_of(state.*._inline_state), state.*.src_ptr, content_start, content_end);
   }, {
     // Multi-line: build joined string into reusable buffer, parse zero-copy
-    _build_inline_string_buf(state, start_line, next_line);
+    // (a callout's marker paragraph from the marker line, the line before)
+    _build_inline_string_buf(state, start_line - cond(callout_slice => i32(1), true => i32(0)), next_line);
     (buf_ptr : *u8) = state.*._line_buf.ptr().unwrap();
     (buf_len : i32) = i32(state.*._line_buf.len());
     inline_parse_range(addr_of(state.*._inline_state), buf_ptr, i32(0), buf_len);

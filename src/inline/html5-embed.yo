@@ -1,0 +1,361 @@
+// HTML5 media embeds — markdown-it-html5-embed 1.0.0 as crossnote
+// configures it (src/custom-markdown-it-features/html5-embed.ts): with
+// `enable_html5_embed` an image or link whose address carries an audio/*
+// or video/* mime type renders an <audio>/<video> element instead.
+//
+// The plugin replaces the renderer rules of `image` (image syntax,
+// `![alt](media.mp3)`) and `link_open` (link syntax, `[text](media.mp3)`).
+// Both rules go through parseToken:
+// - the url is the token's src/href attribute — the normalized address;
+// - the description is the image's raw label, or for a link the content of
+//   its first child token;
+// - mimoza's getMimeType on the address decides audio vs video;
+// - without isAllowedHttp an address starting with "http://" (only that
+//   spelling, case-sensitively) is not embedded;
+// - the media element is concatenated without HTML-escaping, quirks
+//   included: `'<video ' + attributes + '>'`, the `<source>` line, the
+//   fallback text with the address spliced in, and — when the description
+//   has non-whitespace — the "Here is a description of the content" line.
+//
+// A link embed also runs the plugin's clearTokens: the link's text tokens
+// are cleared, the link_close is hidden, and every text token after the
+// link in the same paragraph is cleared too. Any other token type after an
+// embedded link throws inside the plugin, so crossnote renders nothing for
+// such input; this port leaves those tokens visible instead.
+pragma(Pragma.AllowUnsafe);
+import("std/string");
+
+{ ArrayList } :: import("std/collections/array-list");
+{ InlineState, InlineToken } :: import("./state.yo");
+{ Options, EmphasisPair, InlineType } :: import("../types.yo");
+{ HtmlRenderer } :: import("../renderer.yo");
+{ normalize_link_buf } :: import("../common/normalize-link.yo");
+{ unescaped_slice_buf } :: import("../common/unescape.yo");
+{ append_lit, append_string, append_raw_buf } :: import("../common/utils.yo");
+{ lookup_media_mime } :: import("../data/html5-embed-mime-data.yo");
+
+// mimoza's getMimeType on the normalized address, classified the way the
+// plugin's /^(audio|video)\/.*/i does. Appends the mime type's bytes to
+// mime_buf and returns 1 for audio, 2 for video, 0 when the address does
+// not name embedded media.
+html5_embed_media_type :: (fn(url_buf : *ArrayList(u8), mime_buf : *ArrayList(u8)) -> i32)({
+  (len : i32) = i32(url_buf.*.len());
+  if(len <= i32(0), {
+    return(i32(0));
+  });
+  (ptr : *u8) = match(url_buf.*.ptr(), .Some(p) => p, .None => (*u8)(""));
+
+  // mimoza's normalize: the extension after the last '.', '/' or '\' —
+  // unless the last one of them is a slash (a path segment without a dot,
+  // like "video/audio"), which leaves no extension at all.
+  (mut(last_dot) : i32) = (i32(0) - i32(1));
+  (mut(last_slash) : i32) = (i32(0) - i32(1));
+  (mut(i) : i32) = i32(0);
+  while(i < len, {
+    (b : u8) = (ptr.add(usize(i))).*;
+    if(b == u8(0x2E), {
+      last_dot = i;
+    }, if((b == u8(0x2F)) || (b == u8(0x5C)), {
+      last_slash = i;
+    }));
+    i = (i + i32(1));
+  });
+  if(last_dot < i32(0), {
+    return(i32(0));
+  });
+  if(last_slash > last_dot, {
+    return(i32(0));
+  });
+
+  (ext_start : i32) = (last_dot + i32(1));
+  (ext_len : i32) = (len - ext_start);
+  if(ext_len <= i32(0), {
+    return(i32(0));
+  });
+  lookup_media_mime(ptr.add(usize(ext_start)), ext_len, mime_buf)
+});
+
+// The plugin's isAllowedSchema: without isAllowedHttp an address starting
+// with "http://" is not embedded. The match is case-sensitive — "HTTP://"
+// embeds.
+html5_embed_allowed_schema :: (fn(url_buf : *ArrayList(u8), allow_http : bool) -> bool)({
+  if(allow_http, {
+    return(true);
+  });
+  (len : i32) = i32(url_buf.*.len());
+  if(len < i32(7), {
+    return(true);
+  });
+  (ptr : *u8) = match(url_buf.*.ptr(), .Some(p) => p, .None => (*u8)(""));
+  !(
+    ((ptr.add(usize(0))).* == u8(0x68))
+    && ((ptr.add(usize(1))).* == u8(0x74))
+    && ((ptr.add(usize(2))).* == u8(0x74))
+    && ((ptr.add(usize(3))).* == u8(0x70))
+    && ((ptr.add(usize(4))).* == u8(0x3A))
+    && ((ptr.add(usize(5))).* == u8(0x2F))
+    && ((ptr.add(usize(6))).* == u8(0x2F))
+  )
+});
+
+// The number of bytes of JavaScript trim whitespace at `i` within [0, max),
+// or 0 (the set behind the plugin's description.trim().length check).
+// Same set as src/inline/wikilink.yo's.
+_desc_trim_len :: (fn(src : *u8, i : i32, max : i32) -> i32)({
+  (b : u8) = (src.add(usize(i))).*;
+  cond(
+    ((b >= u8(0x09)) && (b <= u8(0x0D))) => i32(1),
+    (b == u8(0x20)) => i32(1),
+    ((b == u8(0xC2)) && ((i + i32(1)) < max) && ((src.add(usize(i + i32(1)))).* == u8(0xA0))) => i32(2),
+    ((b == u8(0xE1)) && ((i + i32(2)) < max) && ((src.add(usize(i + i32(1)))).* == u8(0xA2)) && ((src.add(usize(i + i32(2)))).* == u8(0x80))) => i32(3),
+    (
+      (b == u8(0xE2)) && ((i + i32(2)) < max) && ((src.add(usize(i + i32(1)))).* == u8(0x80)) && (
+        (((src.add(usize(i + i32(2)))).* >= u8(0x80)) && ((src.add(usize(i + i32(2)))).* <= u8(0x8A)))
+        || ((src.add(usize(i + i32(2)))).* == u8(0xA8))
+        || ((src.add(usize(i + i32(2)))).* == u8(0xA9))
+        || ((src.add(usize(i + i32(2)))).* == u8(0xAF))
+      )
+    ) => i32(3),
+    ((b == u8(0xE2)) && ((i + i32(2)) < max) && ((src.add(usize(i + i32(1)))).* == u8(0x81)) && ((src.add(usize(i + i32(2)))).* == u8(0x9F))) => i32(3),
+    ((b == u8(0xE3)) && ((i + i32(2)) < max) && ((src.add(usize(i + i32(1)))).* == u8(0x80)) && ((src.add(usize(i + i32(2)))).* == u8(0x80))) => i32(3),
+    ((b == u8(0xEF)) && ((i + i32(2)) < max) && ((src.add(usize(i + i32(1)))).* == u8(0xBB)) && ((src.add(usize(i + i32(2)))).* == u8(0xBF))) => i32(3),
+    true => i32(0)
+  )
+});
+
+// Whether [start, end) holds a non-whitespace character
+_desc_has_content :: (fn(src : *u8, start : i32, end : i32) -> bool)({
+  (mut(i) : i32) = start;
+  while(i < end, {
+    (n : i32) = _desc_trim_len(src, i, end);
+    if(n > i32(0), {
+      i = (i + n);
+    }, {
+      return(true);
+    });
+  });
+  false
+});
+
+// renderMediaEmbed: the <audio>/<video> block. Nothing is escaped — the
+// plugin concatenates the address, mime type, attributes and description
+// into the HTML as they are. media_type is 1 for audio, 2 for video; the
+// address comes normalized in url_buf; the description is the raw source
+// range [desc_start, desc_end).
+html5_embed_render :: (
+  fn(
+    renderer : *HtmlRenderer,
+    media_type : i32,
+    url_buf : *ArrayList(u8),
+    mime_buf : *ArrayList(u8),
+    src : *u8,
+    desc_start : i32,
+    desc_end : i32
+  ) -> unit
+)({
+  (is_audio : bool) = (media_type == i32(1));
+  (url_ptr : *u8) = match(url_buf.*.ptr(), .Some(p) => p, .None => (*u8)(""));
+  (url_len : usize) = url_buf.*.len();
+
+  (buf : *ArrayList(u8)) = addr_of(renderer.*.buf);
+  // <video controls preload="metadata">
+  if(is_audio, {
+    append_lit(buf, "<audio ");
+    append_string(buf, &renderer.*.options.*.html5_embed_audio_attributes);
+  }, {
+    append_lit(buf, "<video ");
+    append_string(buf, &renderer.*.options.*.html5_embed_video_attributes);
+  });
+  append_lit(buf, ">\n");
+  // <source type="video/mp4" src="video.mp4"></source>
+  append_lit(buf, "<source type=\"");
+  mime_buf.*.clear();
+  _ := html5_embed_media_type(url_buf, mime_buf);
+  (mime_ptr : *u8) = match(mime_buf.*.ptr(), .Some(p) => p, .None => (*u8)(""));
+  buf.*.extend_from_ptr(mime_ptr, mime_buf.*.len());
+  append_lit(buf, "\" src=\"");
+  buf.*.extend_from_ptr(url_ptr, url_len);
+  append_lit(buf, "\"></source>\n");
+  // The fallback: the address again, and the description when it has one
+  if(is_audio, {
+    append_lit(buf, "Your browser does not support playing HTML5 audio. You can <a href=\"");
+  }, {
+    append_lit(buf, "Your browser does not support playing HTML5 video. You can <a href=\"");
+  });
+  buf.*.extend_from_ptr(url_ptr, url_len);
+  if(is_audio, {
+    append_lit(buf, "\" download>download a copy of the audio file</a> instead.");
+  }, {
+    append_lit(buf, "\" download>download a copy of the video file</a> instead.");
+  });
+  if((desc_end > desc_start) && _desc_has_content(src, desc_start, desc_end), {
+    append_lit(buf, "\nHere is a description of the content: ");
+    append_raw_buf(buf, src, desc_start, desc_end);
+  });
+  if(is_audio, {
+    append_lit(buf, "\n</audio>");
+  }, {
+    append_lit(buf, "\n</video>");
+  });
+});
+
+// The embed decision for one image/link open token: 0 none, 1 audio,
+// 2 video. Normalizes the address the way the renderer does (a reference's
+// stored bytes, an inline link through its unescaped range) and applies
+// the mime table and the http rule.
+_html5_embed_decision :: (
+  fn(state : *InlineState, tok : *InlineToken, use_syntax : bool, url_buf : *ArrayList(u8), scratch : *ArrayList(u8)) -> i32
+)({
+  if(!use_syntax, {
+    return(i32(0));
+  });
+  if(tok.*.href_idx >= i32(0), {
+    (hp : *u8) = state.*.stored_ptr(tok.*.href_idx);
+    (hl : i32) = state.*.stored_len(tok.*.href_idx);
+    normalize_link_buf(hp, hl, url_buf);
+  }, {
+    unescaped_slice_buf(state.*.src_ptr, tok.*.start, tok.*.end, scratch);
+    (ub : *u8) = match(scratch.*.ptr(), .Some(p) => p, .None => (*u8)(""));
+    normalize_link_buf(ub, i32(scratch.*.len()), url_buf);
+  });
+  (media : i32) = html5_embed_media_type(url_buf, scratch);
+  if(media == i32(0), {
+    return(i32(0));
+  });
+  if(!html5_embed_allowed_schema(url_buf, state.*.options.*.html5_embed_allow_http), {
+    return(i32(0));
+  });
+  media
+});
+
+// The index of the token that closes the span opened at `open_idx`
+// (nesting-counted), or -1
+_find_span_close :: (fn(state : *InlineState, open_idx : i32, open_type : InlineType, close_type : InlineType) -> i32)({
+  (tok_count : i32) = i32(state.*.tokens.len());
+  (mut(depth) : i32) = i32(1);
+  (mut(j) : i32) = (open_idx + i32(1));
+  while((j < tok_count) && (depth > i32(0)), {
+    (t : i32) = i32(state.*.tokens(usize(j)).type_name);
+    if(t == i32(open_type), {
+      depth = (depth + i32(1));
+    }, if(t == i32(close_type), {
+      depth = (depth - i32(1));
+    }));
+    j = (j + i32(1));
+  });
+  if(depth == i32(0), j - i32(1), i32(0) - i32(1))
+});
+
+// The plan pass: decide the embeds before the render loop, mark the tokens
+// the render must suppress, and record what the embed needs on the open
+// token — the media type in markup_len (0 for every other LinkOpen /
+// ImageOpen producer), the description's source range in info_start /
+// info_end. The suppressed tokens carry hidden.
+//
+// An embedded image renders nothing of its alt content (the description is
+// the raw label). An embedded link runs the plugin's clearTokens: the link
+// text and every text token after the link in the same paragraph are
+// cleared, and the link_close is hidden.
+html5_embed_plan :: (fn(state : *InlineState) -> unit)({
+  (options : *Options) = state.*.options;
+  if(!options.*.enable_html5_embed, {
+    return();
+  });
+  (use_image : bool) = options.*.html5_embed_use_image_syntax;
+  (use_link : bool) = options.*.html5_embed_use_link_syntax;
+  if(!use_image && !use_link, {
+    return();
+  });
+
+  (tok_count : i32) = i32(state.*.tokens.len());
+  (mut(i) : i32) = i32(0);
+  while(i < tok_count, {
+    (tok : InlineToken) = state.*.tokens(usize(i));
+    cond(
+      ((i32(tok.type_name) == i32(InlineType.ImageOpen)) && !tok.hidden) => {
+        (media : i32) = _html5_embed_decision(state, addr_of(state.*.tokens(usize(i))), use_image, addr_of(state.*._link_buf2), addr_of(state.*._link_buf1));
+        if(media != i32(0), {
+          addr_of(state.*.tokens(usize(i))).*.markup_len = u8(media);
+          (close_idx : i32) = _find_span_close(state, i, .ImageOpen, .ImageClose);
+          if(close_idx > i, {
+            (mut(j) : i32) = (i + i32(1));
+            while(j <= close_idx, {
+              addr_of(state.*.tokens(usize(j))).*.hidden = true;
+              j = (j + i32(1));
+            });
+          });
+        });
+      },
+      ((i32(tok.type_name) == i32(InlineType.LinkOpen)) && !tok.hidden) => {
+        (media : i32) = _html5_embed_decision(state, addr_of(state.*.tokens(usize(i))), use_link, addr_of(state.*._link_buf2), addr_of(state.*._link_buf1));
+        if(media != i32(0), {
+          addr_of(state.*.tokens(usize(i))).*.markup_len = u8(media);
+          // The description is the content of the link's first child —
+          // a plain text token's source range, empty otherwise
+          (mut(desc_start) : i32) = i32(0);
+          (mut(desc_end) : i32) = i32(0);
+          if((i + i32(1)) < tok_count, {
+            (child : InlineToken) = state.*.tokens(usize(i + i32(1)));
+            (ct : i32) = i32(child.type_name);
+            if(((ct == i32(InlineType.Text)) || (ct == i32(InlineType.TextSpecial))) && (child.content_idx < i32(0)), {
+              desc_start = child.start;
+              desc_end = child.end;
+            });
+          });
+          addr_of(state.*.tokens(usize(i))).*.info_start = desc_start;
+          addr_of(state.*.tokens(usize(i))).*.info_end = desc_end;
+          (close_idx : i32) = _find_span_close(state, i, .LinkOpen, .LinkClose);
+          if(close_idx > i, {
+            (mut(j) : i32) = (i + i32(1));
+            while(j <= close_idx, {
+              addr_of(state.*.tokens(usize(j))).*.hidden = true;
+              j = (j + i32(1));
+            });
+            // clearTokens runs to the end of the token list: the text
+            // tokens after the link are cleared too (any other type throws
+            // inside the plugin — crossnote renders nothing there)
+            (mut(k) : i32) = (close_idx + i32(1));
+            while(k < tok_count, {
+              (kt : i32) = i32(state.*.tokens(usize(k)).type_name);
+              if((kt == i32(InlineType.Text)) || (kt == i32(InlineType.TextSpecial)), {
+                addr_of(state.*.tokens(usize(k))).*.hidden = true;
+                k = (k + i32(1));
+              }, {
+                k = tok_count; // stop
+              });
+            });
+          });
+        });
+      },
+      true => ()
+    );
+    i = (i + i32(1));
+  });
+});
+
+// Drop the emphasis pairs whose opener or closer token is suppressed —
+// their tags must not be emitted around cleared text (emphasis inside an
+// embedded image's alt never renders in markdown-it either; inside an
+// embedded link it throws in the plugin)
+html5_embed_filter_pairs :: (fn(state : *InlineState, pairs : *ArrayList(EmphasisPair)) -> unit)({
+  (count : i32) = i32(pairs.*.len());
+  (mut(wi) : i32) = i32(0);
+  (mut(ri) : i32) = i32(0);
+  while(ri < count, {
+    (p : EmphasisPair) = pairs.*(usize(ri));
+    (opener_hidden : bool) = state.*.tokens(usize(p.opener_tok)).hidden;
+    (closer_hidden : bool) = state.*.tokens(usize(p.closer_tok)).hidden;
+    if(!opener_hidden && !closer_hidden, {
+      if(wi != ri, {
+        addr_of(pairs.*(usize(wi))).* = p;
+      });
+      wi = (wi + i32(1));
+    });
+    ri = (ri + i32(1));
+  });
+  if(wi < count, {
+    pairs.*.truncate(usize(wi));
+  });
+});
+
+export(html5_embed_media_type, html5_embed_allowed_schema, html5_embed_render, html5_embed_plan, html5_embed_filter_pairs);

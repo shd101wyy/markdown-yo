@@ -51,14 +51,14 @@ wikilink — with anchor
 .
 [[page#section]]
 .
-<p><a href="page#section" class="wikilink">page#section</a></p>
+<p><a href="page#section" class="wikilink">page &gt; section</a></p>
 .
 
 wikilink — with path and anchor
 .
 [[folder/page#section]]
 .
-<p><a href="folder/page#section" class="wikilink">folder/page#section</a></p>
+<p><a href="folder/page#section" class="wikilink">folder/page &gt; section</a></p>
 .
 
 wikilink — in emphasis
@@ -112,13 +112,14 @@ wikilink — not in code span
 <p><code>[[not parsed]]</code></p>
 .
 
-wikilink — multiline rejected
+wikilink — spans a newline like crossnote's rule
 .
 [[multi
 line]]
 .
-<p>[[multi
-line]]</p>
+<p><a href="multi
+line" class="wikilink">multi
+line</a></p>
 .
 
 wikilink — escaped opening bracket

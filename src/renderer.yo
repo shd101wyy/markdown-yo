@@ -2595,6 +2595,16 @@ impl(
     escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, display_start, display_end);
     self.*.lit("</a>");
   }),
+  // Wikilink whose display text the parser transformed (the | side picked
+  // and trimmed, or the " > " formatting of a target without an alias) —
+  // the bytes live in the inline state's string buffer
+  wikilink_stored : (fn(self : *Self, href_start : i32, href_end : i32, display_ptr : *u8, display_len : i32) -> unit)({
+    self.*.lit("<a href=\"");
+    escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, href_start, href_end);
+    self.*.lit("\" class=\"wikilink\">");
+    escape_html_buf(addr_of(self.*.buf), display_ptr, i32(0), display_len);
+    self.*.lit("</a>");
+  }),
   critic_markup : (fn(self : *Self, markup_char : u8, info_start : i32, info_end : i32, title_start : i32, title_end : i32) -> unit)({
     (m : i32) = i32(markup_char);
     // CriticMarkup content is emitted raw — never inline-parsed, never

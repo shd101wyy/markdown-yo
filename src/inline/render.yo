@@ -13,6 +13,7 @@ pragma(Pragma.AllowUnsafe);
 { normalize_link, normalize_link_buf } :: import("../common/normalize-link.yo");
 { unescaped_slice, unescaped_slice_buf } :: import("../common/unescape.yo");
 { is_white_space, is_punct_char, is_md_ascii_punct, escape_html_buf } :: import("../common/utils.yo");
+{ html5_embed_render, html5_embed_plan, html5_embed_filter_pairs } :: import("./html5-embed.yo");
 
 // A resolved delimiter pair
 // (Uses EmphasisPair from types.yo — identical fields)
@@ -515,6 +516,11 @@ _resolve_pairs :: (fn(state : *InlineState, pairs : *ArrayList(EmphasisPair)) ->
 
 // Emit a single inline token to the renderer (non-paired tokens)
 _emit_inline_token :: (fn(renderer : *HtmlRenderer, tok : *InlineToken, src : *u8, state : *InlineState) -> unit)({
+  // Tokens the html5 embed plan suppressed (an embedded image's alt, an
+  // embedded link's text, and the text tokens clearTokens clears)
+  if(tok.*.hidden, {
+    return();
+  });
   (t : i32) = i32(tok.*.type_name);
 
   cond(
@@ -568,7 +574,18 @@ _emit_inline_token :: (fn(renderer : *HtmlRenderer, tok : *InlineToken, src : *u
       });
     },
     (t == i32(InlineType.Emoji)) => renderer.*.emoji(tok.*.start, tok.*.end),
-    (t == i32(InlineType.Wikilink)) => renderer.*.wikilink(tok.*.info_start, tok.*.info_end, tok.*.title_start, tok.*.title_end),
+    (t == i32(InlineType.Wikilink)) => {
+      // The display is a source range when the transform (trim, the | split,
+      // the " > " formatting) left the content as written; otherwise the
+      // parser stored the display's bytes
+      if(tok.*.title_idx >= i32(0), {
+        (dp : *u8) = state.*.stored_ptr(tok.*.title_idx);
+        (dl : i32) = state.*.stored_len(tok.*.title_idx);
+        renderer.*.wikilink_stored(tok.*.info_start, tok.*.info_end, dp, dl);
+      }, {
+        renderer.*.wikilink(tok.*.info_start, tok.*.info_end, tok.*.title_start, tok.*.title_end);
+      });
+    },
     (t == i32(InlineType.CriticMarkup)) => renderer.*.critic_markup(tok.*.markup_char, tok.*.info_start, tok.*.info_end, tok.*.title_start, tok.*.title_end),
     (t == i32(InlineType.FootnoteRef)) => renderer.*.fn_ref(tok.*.info_start),
     (t == i32(InlineType.FootnoteInline)) => renderer.*.fn_inline_ref(tok.*.start, tok.*.end),
@@ -585,13 +602,20 @@ _emit_inline_token :: (fn(renderer : *HtmlRenderer, tok : *InlineToken, src : *u
         (ub_ptr : *u8) = match(state.*._link_buf1.ptr(), .Some(p) => p, .None => (*u8)(""));
         normalize_link_buf(ub_ptr, i32(state.*._link_buf1.len()), addr_of(state.*._link_buf2));
       });
-      if(tok.*.title_idx >= i32(0), {
-        (tp : *u8) = state.*.stored_ptr(tok.*.title_idx);
-        (tl : i32) = state.*.stored_len(tok.*.title_idx);
-        renderer.*.open_link_buf_raw(addr_of(state.*._link_buf2), tp, tl);
+      if(tok.*.markup_len != u8(0), {
+        // An html5 media embed instead of the link (the plan pass stores the
+        // media type in markup_len) — the description is the first child's
+        // content range it recorded
+        html5_embed_render(renderer, i32(tok.*.markup_len), addr_of(state.*._link_buf2), addr_of(state.*._link_buf1), src, tok.*.info_start, tok.*.info_end);
       }, {
-        unescaped_slice_buf(src, tok.*.title_start, tok.*.title_end, addr_of(state.*._link_buf1));
-        renderer.*.open_link_raw(addr_of(state.*._link_buf2), addr_of(state.*._link_buf1));
+        if(tok.*.title_idx >= i32(0), {
+          (tp : *u8) = state.*.stored_ptr(tok.*.title_idx);
+          (tl : i32) = state.*.stored_len(tok.*.title_idx);
+          renderer.*.open_link_buf_raw(addr_of(state.*._link_buf2), tp, tl);
+        }, {
+          unescaped_slice_buf(src, tok.*.title_start, tok.*.title_end, addr_of(state.*._link_buf1));
+          renderer.*.open_link_raw(addr_of(state.*._link_buf2), addr_of(state.*._link_buf1));
+        });
       });
     },
     (t == i32(InlineType.LinkClose)) => renderer.*.close_link(),
@@ -605,13 +629,20 @@ _emit_inline_token :: (fn(renderer : *HtmlRenderer, tok : *InlineToken, src : *u
         (ub_ptr2 : *u8) = match(state.*._link_buf1.ptr(), .Some(p) => p, .None => (*u8)(""));
         normalize_link_buf(ub_ptr2, i32(state.*._link_buf1.len()), addr_of(state.*._link_buf2));
       });
-      if(tok.*.title_idx >= i32(0), {
-        (tp2 : *u8) = state.*.stored_ptr(tok.*.title_idx);
-        (tl2 : i32) = state.*.stored_len(tok.*.title_idx);
-        renderer.*.open_image_buf_raw(addr_of(state.*._link_buf2), tp2, tl2);
+      if(tok.*.markup_len != u8(0), {
+        // An html5 media embed instead of the img tag (media type in
+        // markup_len) — the description is the raw label, parsed into
+        // info_start/info_end
+        html5_embed_render(renderer, i32(tok.*.markup_len), addr_of(state.*._link_buf2), addr_of(state.*._link_buf1), src, tok.*.info_start, tok.*.info_end);
       }, {
-        unescaped_slice_buf(src, tok.*.title_start, tok.*.title_end, addr_of(state.*._link_buf1));
-        renderer.*.open_image_raw(addr_of(state.*._link_buf2), addr_of(state.*._link_buf1));
+        if(tok.*.title_idx >= i32(0), {
+          (tp2 : *u8) = state.*.stored_ptr(tok.*.title_idx);
+          (tl2 : i32) = state.*.stored_len(tok.*.title_idx);
+          renderer.*.open_image_buf_raw(addr_of(state.*._link_buf2), tp2, tl2);
+        }, {
+          unescaped_slice_buf(src, tok.*.title_start, tok.*.title_end, addr_of(state.*._link_buf1));
+          renderer.*.open_image_raw(addr_of(state.*._link_buf2), addr_of(state.*._link_buf1));
+        });
       });
     },
     (t == i32(InlineType.ImageClose)) => {
@@ -735,6 +766,13 @@ inline_render :: (fn(state : *InlineState) -> unit)({
     si = (si + i32(1));
   });
 
+  // Phase 1a-2: html5 media embeds — decide them before anything renders,
+  // mark the tokens they suppress and drop the pairs inside those spans
+  if(renderer.*.options.*.enable_html5_embed, {
+    html5_embed_plan(state);
+    html5_embed_filter_pairs(state, pairs);
+  });
+
   // Phase 1b: Smartquotes post-processing (when typographer is enabled)
   (mut(has_sq) : bool) = false;
   // sq_replaces is only used when typographer is enabled — avoid allocation otherwise
@@ -791,7 +829,7 @@ inline_render :: (fn(state : *InlineState) -> unit)({
           });
         });
       }, {
-        if(has_sq && (i32(tok.type_name) == i32(InlineType.Text)), {
+        if(has_sq && (i32(tok.type_name) == i32(InlineType.Text)) && !tok.hidden, {
           if(tok.end > tok.start, {
             _emit_text_with_sq(renderer, tok.start, tok.end, addr_of(sq_replaces));
           });

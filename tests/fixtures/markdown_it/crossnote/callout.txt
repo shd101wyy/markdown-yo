@@ -1,4 +1,4 @@
-{"opts":{"breaks":false,"linkify":false},"yo":["--html","--admonition","--callout","--footnote","--deflist","--abbr","--subscript","--superscript","--mark"],"note":"crossnote's callout: > [!type] with optional +/- and title; 27 types with default titles; all always-on features enabled as in crossnote"}
+{"opts":{"breaks":false,"linkify":false},"yo":["--html","--admonition","--callout","--footnote","--deflist","--abbr","--subscript","--superscript","--mark","--code-block-role"],"note":"crossnote's callout: > [!type] with optional +/- and title; 27 types with default titles; all always-on features enabled as in crossnote"}
 
 basic
 .
@@ -363,6 +363,18 @@ list inside callout
 </ul>
 </div>
 .
+code inside callout
+.
+> [!note]
+> ```js
+> x
+> ```
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">Note</div>
+<pre data-role="codeBlock" data-info="js" data-parsed-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" >x
+</pre></div>
+.
 empty content paragraphs are dropped
 .
 > [!note]
@@ -545,4 +557,126 @@ indented continuation joins the marker paragraph
 <p>four
 text</p>
 </div>
+.
+emphasis opened on the marker line
+.
+> [!note] **bold
+> text** body
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">**bold</div>
+<p>text</strong> body</p>
+</div>
+.
+emphasis opened on the marker line, one star
+.
+> [!note] *a
+> b* c
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">*a</div>
+<p>b</em> c</p>
+</div>
+.
+code span across the marker line hides the paragraph
+.
+> [!note] `code
+> span` x
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">`code</div>
+</div>
+.
+code span across the marker line before a list
+.
+> [!note] `code
+> span`
+> - item
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">`code</div>
+
+<ul>
+<li>item</li>
+</ul>
+</div>
+.
+footnote reference on the marker line registers
+.
+> [!note] [^1]
+> x [^1]
+
+[^1]: note
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">[^1]</div>
+<p>x <sup class="footnote-ref"><a href="#fn1" id="fnref1:1">[1:1]</a></sup></p>
+</div>
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p>note <a href="#fnref1" class="footnote-backref">↩︎</a> <a href="#fnref1:1" class="footnote-backref">↩︎</a></p>
+</li>
+</ol>
+</section>
+.
+link title across the marker line
+.
+> [!note] a
+> b [link](http://x "t
+> y")
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">a</div>
+<p>b <a href="http://x" title="t
+y">link</a></p>
+</div>
+.
+backslash hard break on the marker line
+.
+> [!note] a\
+> b
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">a\</div>
+<p>b</p>
+</div>
+.
+link on the marker line
+.
+> [!note] [x](http://a)
+> b [y](http://b)
+.
+<div class="callout" data-callout="note">
+<div class="callout-title"><a href="http://a">x</a></div>
+<p>b <a href="http://b">y</a></p>
+</div>
+.
+empty blockquote
+.
+>
+.
+<blockquote>
+</blockquote>
+.
+nested empty blockquotes
+.
+> > >
+.
+<blockquote>
+<blockquote>
+<blockquote>
+</blockquote>
+</blockquote>
+</blockquote>
+.
+empty blockquote with a paragraph after it
+.
+>
+
+text
+.
+<blockquote>
+</blockquote>
+<p>text</p>
 .

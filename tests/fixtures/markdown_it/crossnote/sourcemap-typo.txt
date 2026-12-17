@@ -1,4 +1,4 @@
-{"opts":{"breaks":false,"linkify":false,"typographer":true,"sourceMap":true},"yo":["--html","--typographer","--source-map","--admonition","--callout","--footnote","--deflist","--abbr","--subscript","--superscript","--mark"],"note":"data-source-line with the typographer on: attributes survive smart quotes and dashes"}
+{"opts":{"breaks":false,"linkify":false,"typographer":true,"sourceMap":true},"yo":["--html","--typographer","--source-map","--admonition","--callout","--footnote","--deflist","--abbr","--subscript","--superscript","--mark","--code-block-role"],"note":"data-source-line with the typographer on: attributes survive smart quotes and dashes"}
 
 paragraph
 .

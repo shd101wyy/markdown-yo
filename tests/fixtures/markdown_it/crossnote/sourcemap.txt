@@ -1,4 +1,4 @@
-{"opts":{"breaks":false,"linkify":false,"typographer":false,"sourceMap":true},"yo":["--html","--source-map","--admonition","--callout","--footnote","--deflist","--abbr","--subscript","--superscript","--mark"],"note":"data-source-line on every *_open token that has a map and goes through renderToken; all always-on features enabled as in crossnote"}
+{"opts":{"breaks":false,"linkify":false,"typographer":false,"sourceMap":true},"yo":["--html","--source-map","--admonition","--callout","--footnote","--deflist","--abbr","--subscript","--superscript","--mark","--code-block-role"],"note":"data-source-line on every *_open token that has a map and goes through renderToken; all always-on features enabled as in crossnote"}
 
 paragraph
 .
@@ -88,6 +88,16 @@ loose list
 <p data-source-line="3">b</p>
 </li>
 </ul>
+.
+fenced code
+.
+```js
+x
+```
+.
+<pre data-role="codeBlock" data-info="js" data-parsed-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" >x
+</pre>
+\ No newline at end of output
 .
 indented code
 .

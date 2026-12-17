@@ -1,4 +1,4 @@
-{"opts":{"breaks":false,"linkify":false},"yo":["--html","--admonition","--callout","--footnote","--deflist","--abbr","--subscript","--superscript","--mark"],"note":"crossnote's admonition: only the ! marker, 27 types, title inline-parsed; all always-on features enabled as in crossnote"}
+{"opts":{"breaks":false,"linkify":false},"yo":["--html","--admonition","--callout","--footnote","--deflist","--abbr","--subscript","--superscript","--mark","--code-block-role"],"note":"crossnote's admonition: only the ! marker, 27 types, title inline-parsed; all always-on features enabled as in crossnote"}
 
 basic
 .
@@ -304,6 +304,33 @@ second
 </div>
 <p>second</p>
 .
+body with multiple blocks
+.
+!!! note "Title"
+    Paragraph one.
+
+    - list
+    - items
+
+    > quote
+
+    ```js
+    code
+    ```
+.
+<div class="admonition note">
+<p class="admonition-title">&quot;Title&quot;</p>
+<p>Paragraph one.</p>
+<ul>
+<li>list</li>
+<li>items</li>
+</ul>
+<blockquote>
+<p>quote</p>
+</blockquote>
+<pre data-role="codeBlock" data-info="js" data-parsed-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" >code
+</pre></div>
+.
 empty body
 .
 !!! note
@@ -551,6 +578,18 @@ blank first line in body
 <p>a</p>
 <p>b</p>
 </div>
+.
+fence in body
+.
+!!! note
+    ```js
+    x
+    ```
+.
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<pre data-role="codeBlock" data-info="js" data-parsed-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" >x
+</pre></div>
 .
 admonition marker never interrupts a paragraph
 .

@@ -1,0 +1,8 @@
+{"cfg":{"enableEmojiSyntax":false},"opts":{"breaks":false,"linkify":false},"yo":["--html"],"note":"enableEmojiSyntax off: shortcodes stay as written"}
+
+emoji off
+.
+:smile: :heart: :fa-github:
+.
+<p>:smile: :heart: :fa-github:</p>
+.

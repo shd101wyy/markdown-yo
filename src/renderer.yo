@@ -7,12 +7,14 @@ pragma(Pragma.AllowUnsafe);
 { ArrayList } :: import("std/collections/array-list");
 { memmove } :: import("std/libc/string");
 { Options, TableAlign, AbbrEntry, FootnoteDef } :: import("./types.yo");
-{ escape_html_buf, escape_html_string, escape_html_escaper_buf, escape_html_escaper_string, append_raw_buf, append_lit, append_string } :: import("./common/utils.yo");
+{ escape_html_buf, escape_html_string, escape_html_escaper_buf, escape_html_escaper_string, append_raw_buf, append_lit, append_string, is_white_space, is_punct_char } :: import("./common/utils.yo");
 { decode_named_entity } :: import("./common/entities.yo");
 { lookup_emoji } :: import("./data/emoji-data.yo");
 { append_mathjax_exps_text } :: import("./common/math.yo");
 { BlockInfo, parse_block_info, normalize_block_info, block_info_json, split_ws_classes } :: import("./common/block-info.yo");
 { AttrValue, attrs_find, attr_value_to_string, js_trimmed } :: import("./common/block-attributes.yo");
+{ is_fontawesome, is_fontawesome_brand } :: import("./data/fontawesome-data.yo");
+{ lookup_emoji_shortcut, EMOJI_SHORTCUT_MAX_LEN } :: import("./data/emoji-shortcuts.yo");
 
 // In-place move: copy `count` bytes from s+src_off to s+dst_off (skip when equal)
 _memmove_inline :: (fn(s : *u8, dst_off : usize, src_off : usize, count : usize) -> unit)(
@@ -144,6 +146,140 @@ _bytes_at :: (fn(s : *u8, pos : usize, name : &str) -> bool)({
     i = (i + usize(1));
   });
   ok
+});
+
+// UTF-8 code-point length from a lead byte; 1 for stray continuation bytes
+_cp_len_from_lead :: (fn(b : u8) -> i32)(
+  cond(
+    (b < u8(0x80)) => i32(1),
+    (b < u8(0xC0)) => i32(1),
+    (b < u8(0xE0)) => i32(2),
+    (b < u8(0xF0)) => i32(3),
+    (b < u8(0xF8)) => i32(4),
+    true => i32(1)
+  )
+);
+
+// Decode the code point starting at pos (pos < limit assumed)
+_decode_cp_forward :: (fn(s : *u8, pos : usize, limit : usize) -> i32)({
+  (b : u8) = (s.add(pos)).*;
+  (n : i32) = _cp_len_from_lead(b);
+  (mut(cp) : i32) = i32(
+    cond(
+      (b < u8(0xC0)) => (b & u8(0x7F)),
+      (b < u8(0xE0)) => (b & u8(0x1F)),
+      (b < u8(0xF0)) => (b & u8(0x0F)),
+      true => (b & u8(0x07))
+    )
+  );
+  (mut(i) : i32) = i32(1);
+  while(i < n, {
+    (at : usize) = (pos + usize(i));
+    if(at >= limit, {
+      i = n;
+    }, {
+      (cb : u8) = (s.add(at)).*;
+      if((cb & u8(0xC0)) != u8(0x80), {
+        i = n;
+      }, {
+        cp = ((cp * i32(64)) + i32(cb & u8(0x3F)));
+        i = (i + i32(1));
+      });
+    });
+  });
+  cp
+});
+
+// Decode the code point ending just before pos
+_decode_cp_backward :: (fn(s : *u8, pos : usize) -> i32)({
+  (mut(p) : usize) = (pos - usize(1));
+  while((p > usize(0)) && (((s.add(p)).* & u8(0xC0)) == u8(0x80)), {
+    p = (p - usize(1));
+  });
+  _decode_cp_forward(s, p, pos)
+});
+
+// markdown-it-emoji's ZPCc class (unicode Separator, Punctuation, control):
+// a shortcut must lean on one of these on both sides. is_punct_char is a
+// little wider than unicode P (it also reads math and symbol blocks as
+// punctuation), which only shows on text next to arrows or symbols.
+_is_emoji_boundary :: (fn(cp : i32) -> bool)(
+  is_white_space(cp) || (is_punct_char(cp) || ((cp < i32(0x20)) || (cp == i32(0x7F))))
+);
+
+// Can a byte begin an emoticon alias? The alias first characters of
+// markdown-it-emoji's shortcuts table.
+_could_start_shortcut :: (fn(ch : u8) -> bool)(
+  (ch == u8(0x27)) || ((ch == u8(0x2c)) || ((ch == u8(0x30)) || ((ch == u8(0x38)) || ((ch == u8(0x3a)) || ((ch == u8(0x3b)) || ((ch == u8(0x3c)) || ((ch == u8(0x3e)) || ((ch == u8(0x42)) || ((ch == u8(0x4f)) || ((ch == u8(0x58)) || ((ch == u8(0x5d)) || ((ch == u8(0x6f)) || (ch == u8(0x78))))))))))))))
+);
+
+// Render [start, end) replacing emoticon shortcuts with their emoji
+// characters — the text-token rewrite of markdown-it-emoji's core rule.
+// At each position the longest alias wins, like the plugin's
+// sorted-and-reversed regexp alternation; an alias must lean on a
+// separator/punctuation/control byte on both sides.
+_emit_text_with_shortcuts :: (fn(self : *HtmlRenderer, start : i32, end : i32) -> unit)({
+  if(end <= start, {
+    self.*.text_plain(start, end);
+    return();
+  });
+  (src : *u8) = self.*.src_ptr;
+  (mut(cur) : i32) = start;
+  (mut(seg_start) : i32) = start;
+  while(cur < end, {
+    (ch : u8) = (src.add(usize(cur))).*;
+    (mut(matched_len) : i32) = i32(0);
+    if(_could_start_shortcut(ch), {
+      (mut(l) : i32) = EMOJI_SHORTCUT_MAX_LEN;
+      while((l >= i32(2)) && (matched_len == i32(0)), {
+        if((cur + l) <= end, {
+          self.*.entity_buf.clear();
+          if(lookup_emoji_shortcut(src.add(usize(cur)), l, addr_of(self.*.entity_buf)), {
+            (before_ok : bool) = cond(
+              (cur == start) => true,
+              true => _is_emoji_boundary(_decode_cp_backward(src, usize(cur)))
+            );
+            (after_ok : bool) = cond(
+              ((cur + l) == end) => true,
+              true => _is_emoji_boundary(_decode_cp_forward(src, usize(cur + l), usize(end)))
+            );
+            if(before_ok && after_ok, {
+              matched_len = l;
+            });
+          });
+        });
+        if(matched_len == i32(0), {
+          l = (l - i32(1));
+        });
+      });
+    });
+    if(matched_len > i32(0), {
+      if(cur > seg_start, {
+        self.*.text_plain(seg_start, cur);
+      });
+      match(
+        self.*.entity_buf.ptr(),
+        .Some(p) => self.*.buf.extend_from_ptr(p, usize(self.*.entity_buf.len())),
+        .None => ()
+      );
+      cur = (cur + matched_len);
+      seg_start = cur;
+    }, {
+      // Skip a whole code point when it is not a match candidate
+      (skip : i32) = _cp_len_from_lead(ch);
+      if(skip > i32(1), {
+        cur = (cur + skip);
+        if(cur > end, {
+          cur = end;
+        });
+      }, {
+        cur = (cur + i32(1));
+      });
+    });
+  });
+  if(cur > seg_start, {
+    self.*.text_plain(seg_start, cur);
+  });
 });
 
 // Check if byte is a word character (alphanumeric or underscore)
@@ -2326,7 +2462,19 @@ impl(
   // -------------------------------------------------------------------
   // Inline events
   // -------------------------------------------------------------------
+  // Render a text range. With emoji enabled, emoticon shortcuts (`:)`, `<3`,
+  // …) in the text are replaced first — crossnote's markdown-it-emoji core
+  // rule rewrites every text token after inline parsing. Image alt text is
+  // exempt: the emoji rule never descends into an image's children.
   text : (fn(self : *Self, start : i32, end : i32) -> unit)(
+    if(self.*.options.*.enable_emoji && (self.*.img_nest == i32(0)), {
+      _emit_text_with_shortcuts(self, start, end);
+    }, {
+      self.*.text_plain(start, end);
+    })
+  ),
+  // Render a text range without the shortcut scan
+  text_plain : (fn(self : *Self, start : i32, end : i32) -> unit)(
     if(self.*.abbrs.len() > usize(0), {
       self.*.escaped_abbr(start, end);
     }, {
@@ -2740,9 +2888,28 @@ impl(
   // Emoji — :shortname: → Unicode emoji character
   // Decode at render time (same approach as entity)
   emoji : (fn(self : *Self, start : i32, end : i32) -> unit)({
+    // Inside image alt text the shortcode stays as written: the emoji rule
+    // never descends into an image's children
+    if(self.*.img_nest > i32(0), {
+      self.*.raw(start, end);
+      return();
+    });
     // Name is between the colons: start+1 to end-1
     (name_ptr : *u8) = self.*.src_ptr.add(usize(start + i32(1)));
     (name_len : i32) = (end - start - i32(2));
+    // A Font Awesome name becomes an <i> icon (crossnote's emoji.ts renderer)
+    if(is_fontawesome(name_ptr, name_len), {
+      self.*.lit("<i class=\"");
+      if(is_fontawesome_brand(name_ptr, name_len), {
+        self.*.lit("fa-brands");
+      }, {
+        self.*.lit("fa-solid");
+      });
+      self.*.lit(" ");
+      self.*.raw(start + i32(1), end - i32(1));
+      self.*.lit("\" aria-hidden=\"true\"></i>");
+      return();
+    });
     self.*.entity_buf.clear();
     if(lookup_emoji(name_ptr, name_len, addr_of(self.*.entity_buf)), {
       // Output emoji bytes directly (no HTML escaping needed for Unicode chars)

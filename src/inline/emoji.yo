@@ -6,6 +6,7 @@ pragma(Pragma.AllowUnsafe);
 { ArrayList } :: import("std/collections/array-list");
 { InlineState, InlineToken } :: import("./state.yo");
 { lookup_emoji } :: import("../data/emoji-data.yo");
+{ is_fontawesome } :: import("../data/fontawesome-data.yo");
 
 // Check if ch is a valid emoji shortname character [a-z0-9_+-]
 _is_emoji_char :: (fn(ch : i32) -> bool)(
@@ -49,9 +50,13 @@ inline_emoji :: (fn(state : *InlineState) -> bool)({
   (name_ptr : *u8) = state.*.src_ptr.add(usize(pos + i32(1)));
   (name_len : i32) = (p - pos - i32(1));
 
+  // An emoji name, or a Font Awesome name (the renderer tells them apart
+  // by the same lookups)
   state.*.entity_buf.clear();
   if(!lookup_emoji(name_ptr, name_len, addr_of(state.*.entity_buf)), {
-    return(false);
+    if(!is_fontawesome(name_ptr, name_len), {
+      return(false);
+    });
   });
 
   // Matched — create Emoji token

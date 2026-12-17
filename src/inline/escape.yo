@@ -109,7 +109,24 @@ inline_escape :: (fn(state : *InlineState) -> bool)({
     return(true);
   });
 
-  false
+  // Not escapable: markdown-it 15 keeps the backslash and emits
+  // \X as one text_special token (a whole code point for multibyte X).
+  // The emoji replacement only rewrites text tokens, so an escaped
+  // character never joins an emoticon alias.
+  (mut(cp_len) : i32) = i32(1);
+  if(ch >= i32(0xC0), {
+    cp_len = cond(
+      (ch < i32(0xE0)) => i32(2),
+      (ch < i32(0xF0)) => i32(3),
+      true => i32(4)
+    );
+  });
+  state.*.push_pending();
+  _ := state.*.tokens.push(InlineToken.text_special(pos, pos + i32(1) + cp_len, state.*.level));
+  state.*.pos = (pos + i32(1) + cp_len);
+  state.*.pending_start = state.*.pos;
+  state.*.pending_end = state.*.pos;
+  return(true);
 });
 
 export(inline_escape);

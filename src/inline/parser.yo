@@ -314,8 +314,8 @@ inline_parse_range :: (fn(inline_state : *InlineState, src_ptr : *u8, start : i3
       inline_state.*.reset_for_ptr(src_ptr.add(usize(start)), len);
       _inline_dispatch(inline_state);
     }, {
-      if(has_html_char || (inline_state.*.renderer.*.abbrs.len() > usize(0)), {
-        // Has HTML chars or abbreviations — escape/replace via text()
+      if(has_html_char || (inline_state.*.renderer.*.abbrs.len() > usize(0)) || inline_state.*.options.*.enable_emoji, {
+        // Has HTML chars, abbreviations, or emoji shortcuts — escape/replace via text()
         inline_state.*.renderer.*.text(start, end);
       }, {
         // Pure text, no HTML chars, no abbreviations — direct copy to output buffer

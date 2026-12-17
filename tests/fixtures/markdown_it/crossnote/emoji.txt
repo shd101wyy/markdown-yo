@@ -1,0 +1,111 @@
+{"cfg":{"enableEmojiSyntax":true},"opts":{"breaks":false,"linkify":false},"yo":["--html","--emoji"],"note":"markdown-it-emoji (full set) merged with crossnote's fontawesome names; fa- names become <i class=fa-solid|fa-brands>"}
+
+basic emoji
+.
+:smile: :heart: :thumbsup: :+1:
+.
+<p>😄 ❤️ 👍 👍</p>
+.
+multiple and adjacent
+.
+a :smile::heart: b :tada: :rocket:
+.
+<p>a 😄❤️ b 🎉 🚀</p>
+.
+skin tone and modifiers
+.
+:hand: :hand_dark_skin_tone: :family_man_woman_boy: 
+.
+<p>✋ :hand_dark_skin_tone: 👨‍👩‍👦</p>
+.
+flags and regional
+.
+:us: :jp: :fr:
+.
+<p>🇺🇸 🇯🇵 🇫🇷</p>
+.
+not an emoji
+.
+:notanemoji: : :smile :smile: : 
+.
+<p>:notanemoji: : :smile 😄 :</p>
+.
+in heading
+.
+# Heading :tada:
+.
+<h1>Heading 🎉</h1>
+.
+in table
+.
+| a | b |
+|---|---|
+| :smile: | :heart: |
+.
+<table>
+<thead>
+<tr>
+<th>a</th>
+<th>b</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>😄</td>
+<td>❤️</td>
+</tr>
+</tbody>
+</table>
+.
+in code (not replaced)
+.
+`:smile:` and `:heart:`
+
+    :smile:
+.
+<p><code>:smile:</code> and <code>:heart:</code></p>
+<pre><code>:smile:
+</code></pre>
+.
+fontawesome solid
+.
+:fa-smile: :fa-heart: :fa-check:
+.
+<p><i class="fa-solid fa-smile" aria-hidden="true"></i> <i class="fa-solid fa-heart" aria-hidden="true"></i> <i class="fa-solid fa-check" aria-hidden="true"></i></p>
+.
+fontawesome brands
+.
+:fa-github: :fa-twitter: :fa-google:
+.
+<p><i class="fa-brands fa-github" aria-hidden="true"></i> <i class="fa-brands fa-twitter" aria-hidden="true"></i> <i class="fa-brands fa-google" aria-hidden="true"></i></p>
+.
+fontawesome in text
+.
+Download :fa-download: and :fa-cloud:
+.
+<p>Download <i class="fa-solid fa-download" aria-hidden="true"></i> and <i class="fa-solid fa-cloud" aria-hidden="true"></i></p>
+.
+fontawesome legacy prefixes
+.
+:fas fa-smile: :fab fa-github: :fa-regular fa-smile:
+.
+<p>:fas fa-smile: :fab fa-github: :fa-regular fa-smile:</p>
+.
+emoji with underscores and digits
+.
+:100: :1234: :non-potable_water: :cupid:
+.
+<p>💯 🔢 🚱 💘</p>
+.
+unicode vs emoji in link text
+.
+[:smile:](http://a.b) [text :heart:](http://a.b)
+.
+<p><a href="http://a.b">😄</a> <a href="http://a.b">text ❤️</a></p>
+.
+emoji next to punctuation
+.
+Wow :tada:! Yes :heart:, no :broken_heart:.
+.
+<p>Wow 🎉! Yes ❤️, no 💔.</p>
+.

@@ -1,0 +1,8 @@
+{"cfg":{"enableCriticMarkupSyntax":false},"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--mark"],"note":"enableCriticMarkupSyntax off"}
+
+critic disabled
+.
+{--del--} {++ins++} {~~a~>b~~} {==mark==} {>>comment<<}
+.
+<p>{--del--} {++ins++} {~~a<sub>&gt;b</sub>~} {<mark>mark</mark>} {&gt;&gt;comment&lt;&lt;}</p>
+.

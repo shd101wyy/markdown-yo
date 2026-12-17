@@ -1851,37 +1851,44 @@ impl(
   }),
   critic_markup : (fn(self : *Self, markup_char : u8, info_start : i32, info_end : i32, title_start : i32, title_end : i32) -> unit)({
     (m : i32) = i32(markup_char);
+    // CriticMarkup content is emitted raw — never inline-parsed, never
+    // HTML-escaped (crossnote's critic-markup.ts renderer).
     cond(
       // {++text++} → <ins>text</ins>
       (m == i32(0x2B)) => {
         self.*.lit("<ins>");
-        escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, info_start, info_end);
+        self.*.raw(info_start, info_end);
         self.*.lit("</ins>");
       },
       // {--text--} → <del>text</del>
       (m == i32(0x2D)) => {
         self.*.lit("<del>");
-        escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, info_start, info_end);
+        self.*.raw(info_start, info_end);
         self.*.lit("</del>");
       },
-      // {~~old~>new~~} → <del>old</del><ins>new</ins>
+      // {~~old~>new~~} → <del>old</del><ins>new</ins>;
+      // title_start = -1: the content did not split into exactly two parts
       (m == i32(0x7E)) => {
-        self.*.lit("<del>");
-        escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, info_start, info_end);
-        self.*.lit("</del><ins>");
-        escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, title_start, title_end);
-        self.*.lit("</ins>");
+        if(title_start < i32(0), {
+          self.*.lit("<code>Error: ~> not found.</code>");
+        }, {
+          self.*.lit("<del>");
+          self.*.raw(info_start, info_end);
+          self.*.lit("</del><ins>");
+          self.*.raw(title_start, title_end);
+          self.*.lit("</ins>");
+        });
       },
       // {==text==} → <mark>text</mark>
       (m == i32(0x3D)) => {
         self.*.lit("<mark>");
-        escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, info_start, info_end);
+        self.*.raw(info_start, info_end);
         self.*.lit("</mark>");
       },
       // {>>text<<} → <span style="display:none">text</span>
       (m == i32(0x3E)) => {
         self.*.lit("<span style=\"display:none\">");
-        escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, info_start, info_end);
+        self.*.raw(info_start, info_end);
         self.*.lit("</span>");
       },
       true => ()

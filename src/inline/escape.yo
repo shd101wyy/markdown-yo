@@ -112,7 +112,8 @@ inline_escape :: (fn(state : *InlineState) -> bool)({
   // Not escapable: markdown-it 15 keeps the backslash and emits
   // \X as one text_special token (a whole code point for multibyte X).
   // The emoji replacement only rewrites text tokens, so an escaped
-  // character never joins an emoticon alias.
+  // character never joins an emoticon alias; and the pair never joins the
+  // pending text, which is why `\https://…` is no link under linkify.
   (mut(cp_len) : i32) = i32(1);
   if(ch >= i32(0xC0), {
     cp_len = cond(

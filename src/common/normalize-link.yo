@@ -625,9 +625,11 @@ normalize_link_text :: (fn(url : &(str, static)) -> String)({
         if((dp == domain_start) || (i32((dec_src.add(usize(dp - i32(1)))).*) == i32(0x2E)), {
           if(((dp + i32(4)) <= domain_end)
           && (
-            ((i32((dec_src.add(usize(dp))).*) == i32(0x78)) || (i32((dec_src.add(usize(dp))).*) == i32(0x58)))
+            // punycode.js's /^xn--/ is lowercase-only: an uppercase `XN--`
+            // label is left alone.
+            (i32((dec_src.add(usize(dp))).*) == i32(0x78))
             && (
-              ((i32((dec_src.add(usize(dp + i32(1)))).*) == i32(0x6E)) || (i32((dec_src.add(usize(dp + i32(1)))).*) == i32(0x4E)))
+              (i32((dec_src.add(usize(dp + i32(1)))).*) == i32(0x6E))
               && (
                 (i32((dec_src.add(usize(dp + i32(2)))).*) == i32(0x2D))
                 && (i32((dec_src.add(usize(dp + i32(3)))).*) == i32(0x2D))

@@ -28,6 +28,7 @@ pragma(Pragma.AllowUnsafe);
 { inline_tag } :: import("./tag.yo");
 { apply_curly_attributes } :: import("./attributes.yo");
 { inline_render } :: import("./render.yo");
+{ inline_linkify, core_linkify } :: import("./linkify.yo");
 
 // Check if a byte is a special inline character that could trigger a rule
 _is_inline_special :: (fn(ch : u8) -> bool)(
@@ -140,9 +141,12 @@ _inline_dispatch :: (fn(state : *InlineState) -> unit)({
       },
       // $ — math is tried above from the math bits
       (ch == i32(0x24)) => (),
-      // : — emoji shortcode
+      // : — linkify (the `://` rule) or emoji shortcode
       (ch == i32(0x3A)) => {
-        if(state.*.options.*.enable_emoji, {
+        if(state.*.options.*.linkify, {
+          matched = inline_linkify(state);
+        });
+        if(!matched && state.*.options.*.enable_emoji, {
           matched = inline_emoji(state);
         });
       },
@@ -235,7 +239,9 @@ _inline_dispatch :: (fn(state : *InlineState) -> unit)({
   // Flush any remaining pending text
   state.*.push_pending();
 
-  // Post-process: resolve delimiter pairs and render tokens
+  // The core linkify pass (markdown-it runs it on the finished token list,
+  // before the replacements and smartquotes) and the render pass.
+  core_linkify(state);
   inline_render(state);
 });
 
@@ -300,7 +306,10 @@ inline_parse_range :: (fn(inline_state : *InlineState, src_ptr : *u8, start : i3
     p = (p + i32(1));
   });
 
-  if(has_special, {
+  // The linkify pass must see plain text too: with the option on, every
+  // inline range goes through the dispatch (its gate rejects a text without
+  // a link mark quickly).
+  if(has_special || inline_state.*.options.*.linkify, {
     (len : i32) = (end - start);
     inline_state.*.reset_for_ptr(src_ptr.add(usize(start)), len);
     _inline_dispatch(inline_state);

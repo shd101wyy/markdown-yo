@@ -110,7 +110,9 @@ inline_subscript :: (fn(state : *InlineState) -> bool)({
       )
     );
   }, {
-    _ := state.*.tokens.push(InlineToken.text_special(content_start, p, state.*.level));
+    // The content is an ordinary text token (the sub plugin tokenizes it), so
+    // the smartquotes and linkify passes see it.
+    _ := state.*.tokens.push(InlineToken.text(content_start, p, state.*.level));
   });
 
   state.*.level = (state.*.level - i32(1));

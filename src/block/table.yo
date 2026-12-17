@@ -112,7 +112,8 @@ _emit_table_row_cells :: (fn(state : *BlockState, line : i32, aligns : *ArrayLis
       (cell_ptr : *u8) = cb_ptr.add(cb_start);
       (cell_len_i32 : i32) = i32(cell_len);
 
-      if(has_special, {
+      // Linkify must see plain cell text too (its gate rejects quickly).
+      if(has_special || state.*.options.*.linkify, {
         inline_parse_range(addr_of(state.*._inline_state), cell_ptr, i32(0), cell_len_i32);
       }, if(has_html_char, {
         escape_html_buf(addr_of(state.*.renderer.*.buf), cell_ptr, i32(0), cell_len_i32);

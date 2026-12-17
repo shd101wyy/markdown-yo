@@ -6,14 +6,21 @@ pragma(Pragma.AllowUnsafe);
 { BlockState } :: import("./state.yo");
 { is_space } :: import("../common/utils.yo");
 
-// Check if a line starts with [:~] followed by at least one space and content.
-// Returns the position right after the marker character (before spaces), or -1
-// if not a valid definition marker line. The caller must skip spaces separately.
+// Search `[:~][\n ]`, as markdown-it-deflist's skipMarker does. Returns the
+// position right after the marker character, or -1 on fail. A space is
+// required after the marker only when the line has inline content — a bare
+// `:` line is an empty definition. An indented-code line (4+ columns past
+// blkIndent) is not a marker line either.
 skip_deflist_marker :: (fn(state : *BlockState, line : i32) -> i32)({
   (mut(start) : i32) = (state.bm(line) + state.ts(line));
   (max : i32) = state.em(line);
 
   if(start >= max, {
+    return(i32(0) - i32(1));
+  });
+
+  // An indented code block cannot start a definition
+  if((state.sc(line) - state.*.blk_indent) >= i32(4), {
     return(i32(0) - i32(1));
   });
 
@@ -25,14 +32,9 @@ skip_deflist_marker :: (fn(state : *BlockState, line : i32) -> i32)({
 
   start = (start + i32(1));
 
-  // require space after marker
+  // require space after marker if there is inline content
   (pos : i32) = state.skip_spaces(start);
-  if(pos == start, {
-    return(i32(0) - i32(1));
-  });
-
-  // no empty definitions, e.g. "  : "
-  if(pos >= max, {
+  if((start < max) && (start == pos), {
     return(i32(0) - i32(1));
   });
 

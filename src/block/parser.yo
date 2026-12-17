@@ -591,15 +591,19 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
         // Start detection: current line is a potential term, next line has `:` marker
         (mut(dl_next_line) : i32) = (line + i32(1));
         if(dl_next_line < end_line, {
+          // A blank line between the term and its definition makes the
+          // definition loose (markdown-it-deflist's termIsTight)
+          (mut(dl_skipped_empty) : bool) = false;
           if(state.*.is_empty(dl_next_line), {
             dl_next_line = (dl_next_line + i32(1));
+            dl_skipped_empty = true;
           });
           if(dl_next_line < end_line, {
             if(state.sc(dl_next_line) >= state.*.blk_indent, {
               (mut(dl_content_start) : i32) = skip_deflist_marker(state, dl_next_line);
               if(dl_content_start >= i32(0), {
                 // ── Begin inline deflist handling ──
-                (mut(dl_tight) : bool) = true;
+                (mut(dl_term_tight) : bool) = !dl_skipped_empty;
                 (mut(dl_dt_line) : i32) = line;
                 (mut(dl_dd_line) : i32) = dl_next_line;
 
@@ -607,15 +611,12 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
                 state.*.renderer.*.set_source_line(line);
                 state.*.renderer.*.dl_open();
                 state.*.level = (state.*.level + i32(1));
-                (dl_buf_start : usize) = state.*.renderer.*.buf_pos();
 
                 (dl_old_parent : ParentType) = state.*.parent_type;
                 state.*.parent_type = .DefList;
 
                 (mut(dl_done) : bool) = false;
                 while(!dl_done, {
-                  (mut(dl_prev_empty_end) : bool) = false;
-
                   // Emit <dt> with inline content of the term line
                   state.*.renderer.*.set_source_line(dl_dt_line);
                   state.*.renderer.*.dt_open();
@@ -637,6 +638,7 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
                   (mut(dd_done) : bool) = false;
                   while(!dd_done, {
                     state.*.renderer.*.set_source_line(dl_dd_line);
+                    (dd_buf_start : usize) = state.*.renderer.*.buf_pos();
                     state.*.renderer.*.dd_open();
                     state.*.level = (state.*.level + i32(1));
 
@@ -681,12 +683,6 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
                     // Recursive block_tokenize for definition content
                     recur(state, dl_dd_line, end_line);
 
-                    // Detect tight/loose
-                    if(!state.*.tight || dl_prev_empty_end, {
-                      dl_tight = false;
-                    });
-                    dl_prev_empty_end = (((state.*.line - dl_dd_line) > i32(1)) && state.*.is_empty(state.*.line - i32(1)));
-
                     // Restore state
                     state.set_ts(dl_dd_line, dd_old_tshift);
                     state.set_sc(dl_dd_line, dd_old_scount);
@@ -697,6 +693,16 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
 
                     state.*.renderer.*.dd_close();
                     state.*.level = (state.*.level - i32(1));
+
+                    // A tight definition whose content is a single paragraph
+                    // hides its <p> tags (markdown-it-deflist's
+                    // markTightParagraph); anything else renders loose.
+                    if(dl_term_tight, {
+                      (dd_buf_end : usize) = state.*.renderer.*.buf_pos();
+                      if(state.*.renderer.*.dd_single_paragraph(dd_buf_start, dd_buf_end), {
+                        state.*.renderer.*.mark_tight_paragraphs_range(dd_buf_start, dd_buf_end);
+                      });
+                    });
 
                     dl_next_line = state.*.line;
 
@@ -747,8 +753,10 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
                     });
                   });
                   if(!dl_done, {
+                    dl_term_tight = true;
                     if(state.*.is_empty(dl_dd_line), {
                       dl_dd_line = (dl_dd_line + i32(1));
+                      dl_term_tight = false;
                     });
                     if(dl_dd_line >= end_line, {
                       dl_done = true;
@@ -772,11 +780,6 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
                 state.*.level = (state.*.level - i32(1));
                 state.*.line = dl_next_line;
                 state.*.parent_type = dl_old_parent;
-
-                // If tight, remove <p> tags from definition content
-                if(dl_tight, {
-                  state.*.renderer.*.mark_tight_paragraphs(dl_buf_start);
-                });
 
                 matched = true;
                 // ── End inline deflist handling ──

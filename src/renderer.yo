@@ -44,6 +44,108 @@ _scan_tag_end :: (fn(s : *u8, pos : usize, limit : usize) -> usize)({
   usize(0)
 });
 
+// Classify an opening tag name for dd_single_paragraph, byte-compared from
+// `pos` (just after '<'). Long names first so <p> never shadows <pre>.
+// Writes kind (0 none, 1 paragraph, 2 depth-tracked container, 3 other block
+// candidate) and the tag-name length.
+_dd_open_kind :: (fn(s : *u8, pos : usize, limit : usize, kind_out : *i32, name_out : *usize) -> unit)({
+  (avail : usize) = (limit - pos);
+  (mut(name) : usize) = usize(0);
+  (mut(k) : i32) = i32(0);
+  cond(
+    ((avail >= usize(10)) && _bytes_at(s, pos, "blockquote")) => {
+      name = usize(10);
+      k = i32(2);
+    },
+    ((avail >= usize(5)) && _bytes_at(s, pos, "table")) => {
+      name = usize(5);
+      k = i32(2);
+    },
+    ((avail >= usize(3)) && _bytes_at(s, pos, "pre")) => {
+      name = usize(3);
+      k = i32(2);
+    },
+    ((avail >= usize(3)) && _bytes_at(s, pos, "div")) => {
+      name = usize(3);
+      k = i32(2);
+    },
+    ((avail >= usize(2)) && _bytes_at(s, pos, "ol")) => {
+      name = usize(2);
+      k = i32(2);
+    },
+    ((avail >= usize(2)) && _bytes_at(s, pos, "ul")) => {
+      name = usize(2);
+      k = i32(2);
+    },
+    ((avail >= usize(2)) && _bytes_at(s, pos, "dl")) => {
+      name = usize(2);
+      k = i32(2);
+    },
+    ((avail >= usize(1)) && _bytes_at(s, pos, "p")) => {
+      name = usize(1);
+      k = i32(1);
+    },
+    ((avail >= usize(2)) && ((s.add(pos)).* == u8(0x68)) && ((s.add(pos + usize(1))).* >= u8(0x31)) && ((s.add(pos + usize(1))).* <= u8(0x36))) => {
+      name = usize(2);
+      k = i32(3);
+    },
+    ((avail >= usize(2)) && _bytes_at(s, pos, "hr")) => {
+      name = usize(2);
+      k = i32(3);
+    },
+    true => ()
+  );
+  kind_out.* = k;
+  name_out.* = name;
+});
+
+// Length of the exact closing tag "</name>" at `pos` (which is just after
+// '</'), or 0 when the name does not match one of the depth-tracked
+// containers. Closing tags carry no attributes; the length covers name + '>'.
+_dd_close_len :: (fn(s : *u8, pos : usize, limit : usize, len_out : *usize) -> unit)({
+  (avail : usize) = (limit - pos);
+  (mut(name) : usize) = usize(0);
+  cond(
+    ((avail >= usize(11)) && _bytes_at(s, pos, "blockquote") && ((s.add(pos + usize(10))).* == u8(0x3E))) => {
+      name = usize(11);
+    },
+    ((avail >= usize(6)) && _bytes_at(s, pos, "table") && ((s.add(pos + usize(5))).* == u8(0x3E))) => {
+      name = usize(6);
+    },
+    ((avail >= usize(4)) && _bytes_at(s, pos, "pre") && ((s.add(pos + usize(3))).* == u8(0x3E))) => {
+      name = usize(4);
+    },
+    ((avail >= usize(4)) && _bytes_at(s, pos, "div") && ((s.add(pos + usize(3))).* == u8(0x3E))) => {
+      name = usize(4);
+    },
+    ((avail >= usize(3)) && _bytes_at(s, pos, "ol") && ((s.add(pos + usize(2))).* == u8(0x3E))) => {
+      name = usize(3);
+    },
+    ((avail >= usize(3)) && _bytes_at(s, pos, "ul") && ((s.add(pos + usize(2))).* == u8(0x3E))) => {
+      name = usize(3);
+    },
+    ((avail >= usize(3)) && _bytes_at(s, pos, "dl") && ((s.add(pos + usize(2))).* == u8(0x3E))) => {
+      name = usize(3);
+    },
+    true => ()
+  );
+  len_out.* = name;
+});
+
+// Byte-string compare against a literal ASCII name; false when shorter.
+_bytes_at :: (fn(s : *u8, pos : usize, name : &str) -> bool)({
+  (mut(i) : usize) = usize(0);
+  (mut(ok) : bool) = true;
+  (n : usize) = name.len();
+  while((i < n) && ok, {
+    if((s.add(pos + i)).* != name.as_bytes()(i), {
+      ok = false;
+    });
+    i = (i + usize(1));
+  });
+  ok
+});
+
 // Check if byte is a word character (alphanumeric or underscore)
 _is_word_char :: (fn(ch : u8) -> bool)(
   (
@@ -446,6 +548,500 @@ _is_known_admonition_type :: (fn(src : *u8, start : i32, end : i32) -> bool)(
     )
   )
 );
+
+// Remove <p> and </p>\n from the buffer range [from_pos, to_pos) in place.
+// Only removes direct-child paragraphs of list/definition items (at the
+// correct nesting level): tracks nesting depth so paragraphs inside
+// blockquotes/sublists are preserved. Bytes after to_pos are preserved
+// (moved down when the range compacted).
+_compact_tight_range :: (fn(self : *HtmlRenderer, from_pos : usize, to_pos : usize) -> unit)({
+  (src_buf : *ArrayList(u8)) = addr_of(self.*.buf);
+  (total : usize) = src_buf.*.len();
+  (mut(limit) : usize) = cond((to_pos > total) => total, true => to_pos);
+  if(total <= from_pos, {
+    return();
+  });
+
+  (maybe_ptr : Option(*u8)) = src_buf.*.ptr();
+  if(maybe_ptr.is_none(), {
+    return();
+  });
+  (s : *u8) = maybe_ptr.unwrap();
+
+  // In-place compaction: read from `ri`, write to `wi`, both start at from_pos
+  (mut(ri) : usize) = from_pos;
+  (mut(wi) : usize) = from_pos;
+  (mut(depth) : i32) = i32(0);
+
+  while(ri < limit, {
+    (ch : u8) = (s.add(ri)).*;
+    (remaining : usize) = (limit - ri);
+
+    // --- Depth tracking tags (copy in-place) ---
+    if(
+      ch == u8(0x3C),
+      // </blockquote>\n = 14 bytes: 0x3C 2F 62 6C 6F 63 6B 71 75 6F 74 65 3E 0A
+      if((remaining >= usize(14)) &&
+        (
+          ((s.add(ri + usize(1))).* == u8(0x2F)) &&
+            (
+              ((s.add(ri + usize(2))).* == u8(0x62)) &&
+                (
+                  ((s.add(ri + usize(3))).* == u8(0x6C)) &&
+                    (
+                      ((s.add(ri + usize(4))).* == u8(0x6F)) &&
+                        (
+                          ((s.add(ri + usize(5))).* == u8(0x63)) &&
+                            (
+                              ((s.add(ri + usize(6))).* == u8(0x6B)) &&
+                                (
+                                  ((s.add(ri + usize(7))).* == u8(0x71)) &&
+                                    (
+                                      ((s.add(ri + usize(8))).* == u8(0x75)) &&
+                                        (
+                                          ((s.add(ri + usize(9))).* == u8(0x6F)) &&
+                                            (
+                                              ((s.add(ri + usize(10))).* == u8(0x74)) &&
+                                                (
+                                                  ((s.add(ri + usize(11))).* == u8(0x65)) &&
+                                                    ((s.add(ri + usize(12))).* == u8(0x3E))
+                                                )
+                                            )
+                                        )
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+        ), {
+        depth = (depth - i32(1));
+        _memmove_inline(s, wi, ri, usize(14));
+        ri = (ri + usize(14));
+        wi = (wi + usize(14));
+      }, if((remaining >= usize(12)) &&
+        (
+          ((s.add(ri + usize(1))).* == u8(0x62)) &&
+            (
+              ((s.add(ri + usize(2))).* == u8(0x6C)) &&
+                (
+                  ((s.add(ri + usize(3))).* == u8(0x6F)) &&
+                    (
+                      ((s.add(ri + usize(4))).* == u8(0x63)) &&
+                        (
+                          ((s.add(ri + usize(5))).* == u8(0x6B)) &&
+                            (
+                              ((s.add(ri + usize(6))).* == u8(0x71)) &&
+                                (
+                                  ((s.add(ri + usize(7))).* == u8(0x75)) &&
+                                    (
+                                      ((s.add(ri + usize(8))).* == u8(0x6F)) &&
+                                        (
+                                          ((s.add(ri + usize(9))).* == u8(0x74)) &&
+                                            ((s.add(ri + usize(10))).* == u8(0x65))
+                                        )
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+        ), {
+        // <blockquote...>\n — flexible match with optional attributes
+        (bq_tag_extra : usize) = _scan_tag_end(s, ri + usize(11), total);
+        if(bq_tag_extra > usize(0), {
+          (bq_tag_len : usize) = (usize(11) + bq_tag_extra);
+          // Check for \n after >
+          (bq_total : usize) = cond(
+            (((ri + bq_tag_len) < total) && ((s.add(ri + bq_tag_len)).* == u8(0x0A))) => (bq_tag_len + usize(1)),
+            true => bq_tag_len
+          );
+          depth = (depth + i32(1));
+          _memmove_inline(s, wi, ri, bq_total);
+          ri = (ri + bq_total);
+          wi = (wi + bq_total);
+        }, {
+          (s.add(wi)).* = ch;
+          ri = (ri + usize(1));
+          wi = (wi + usize(1));
+        });
+      }, if((remaining >= usize(5)) &&
+        (
+          ((s.add(ri + usize(1))).* == u8(0x2F)) &&
+            (
+              ((s.add(ri + usize(2))).* == u8(0x6F)) &&
+                (
+                  ((s.add(ri + usize(3))).* == u8(0x6C)) &&
+                    ((s.add(ri + usize(4))).* == u8(0x3E))
+                )
+            )
+        ), {
+        // </ol>
+        depth = (depth - i32(1));
+        _memmove_inline(s, wi, ri, usize(5));
+        ri = (ri + usize(5));
+        wi = (wi + usize(5));
+      }, if((remaining >= usize(5)) &&
+        (
+          ((s.add(ri + usize(1))).* == u8(0x2F)) &&
+            (
+              ((s.add(ri + usize(2))).* == u8(0x75)) &&
+                (
+                  ((s.add(ri + usize(3))).* == u8(0x6C)) &&
+                    ((s.add(ri + usize(4))).* == u8(0x3E))
+                )
+            )
+        ), {
+        // </ul>
+        depth = (depth - i32(1));
+        _memmove_inline(s, wi, ri, usize(5));
+        ri = (ri + usize(5));
+        wi = (wi + usize(5));
+      }, if((remaining >= usize(4)) &&
+        (
+          ((s.add(ri + usize(1))).* == u8(0x6F)) &&
+            ((s.add(ri + usize(2))).* == u8(0x6C))
+        ), {
+        // <ol...> — flexible match with optional attributes
+        (ol_tag_extra : usize) = _scan_tag_end(s, ri + usize(3), total);
+        if(ol_tag_extra > usize(0), {
+          (ol_tag_len : usize) = (usize(3) + ol_tag_extra);
+          // Check for \n after >
+          (ol_total : usize) = cond(
+            (((ri + ol_tag_len) < total) && ((s.add(ri + ol_tag_len)).* == u8(0x0A))) => (ol_tag_len + usize(1)),
+            true => ol_tag_len
+          );
+          depth = (depth + i32(1));
+          _memmove_inline(s, wi, ri, ol_total);
+          ri = (ri + ol_total);
+          wi = (wi + ol_total);
+        }, {
+          (s.add(wi)).* = ch;
+          ri = (ri + usize(1));
+          wi = (wi + usize(1));
+        });
+      }, if((remaining >= usize(4)) &&
+        (
+          ((s.add(ri + usize(1))).* == u8(0x75)) &&
+            ((s.add(ri + usize(2))).* == u8(0x6C))
+        ), {
+        // <ul...> — flexible match with optional attributes
+        (ul_tag_extra : usize) = _scan_tag_end(s, ri + usize(3), total);
+        if(ul_tag_extra > usize(0), {
+          (ul_tag_len : usize) = (usize(3) + ul_tag_extra);
+          (ul_total : usize) = cond(
+            (((ri + ul_tag_len) < total) && ((s.add(ri + ul_tag_len)).* == u8(0x0A))) => (ul_tag_len + usize(1)),
+            true => ul_tag_len
+          );
+          depth = (depth + i32(1));
+          _memmove_inline(s, wi, ri, ul_total);
+          ri = (ri + ul_total);
+          wi = (wi + ul_total);
+        }, {
+          (s.add(wi)).* = ch;
+          ri = (ri + usize(1));
+          wi = (wi + usize(1));
+        });
+      }, if((remaining >= usize(5)) &&
+        (
+          ((s.add(ri + usize(1))).* == u8(0x2F)) &&
+            (
+              ((s.add(ri + usize(2))).* == u8(0x64)) &&
+                (
+                  ((s.add(ri + usize(3))).* == u8(0x6C)) &&
+                    ((s.add(ri + usize(4))).* == u8(0x3E))
+                )
+            )
+        ), {
+        // </dl>
+        depth = (depth - i32(1));
+        _memmove_inline(s, wi, ri, usize(5));
+        ri = (ri + usize(5));
+        wi = (wi + usize(5));
+      }, if((remaining >= usize(4)) &&
+        (
+          ((s.add(ri + usize(1))).* == u8(0x64)) &&
+            ((s.add(ri + usize(2))).* == u8(0x6C))
+        ), {
+        // <dl...> — flexible match with optional attributes
+        (dl_tag_extra : usize) = _scan_tag_end(s, ri + usize(3), total);
+        if(dl_tag_extra > usize(0), {
+          (dl_tag_len : usize) = (usize(3) + dl_tag_extra);
+          (dl_total : usize) = cond(
+            (((ri + dl_tag_len) < total) && ((s.add(ri + dl_tag_len)).* == u8(0x0A))) => (dl_tag_len + usize(1)),
+            true => dl_tag_len
+          );
+          depth = (depth + i32(1));
+          _memmove_inline(s, wi, ri, dl_total);
+          ri = (ri + dl_total);
+          wi = (wi + dl_total);
+        }, {
+          (s.add(wi)).* = ch;
+          ri = (ri + usize(1));
+          wi = (wi + usize(1));
+        });
+      }, if((remaining >= usize(6)) &&
+        (
+          ((s.add(ri + usize(1))).* == u8(0x2F)) &&
+            (
+              ((s.add(ri + usize(2))).* == u8(0x70)) &&
+                (
+                  ((s.add(ri + usize(3))).* == u8(0x72)) &&
+                    (
+                      ((s.add(ri + usize(4))).* == u8(0x65)) &&
+                        ((s.add(ri + usize(5))).* == u8(0x3E))
+                    )
+                )
+            )
+        ), {
+        // </pre>
+        depth = (depth - i32(1));
+        _memmove_inline(s, wi, ri, usize(6));
+        ri = (ri + usize(6));
+        wi = (wi + usize(6));
+      }, if((remaining >= usize(5)) &&
+        (
+          ((s.add(ri + usize(1))).* == u8(0x70)) &&
+            (
+              ((s.add(ri + usize(2))).* == u8(0x72)) &&
+                ((s.add(ri + usize(3))).* == u8(0x65))
+            )
+        ), {
+        // <pre...> — flexible match with optional attributes
+        (pre_tag_extra : usize) = _scan_tag_end(s, ri + usize(4), total);
+        if(pre_tag_extra > usize(0), {
+          (pre_tag_len : usize) = (usize(4) + pre_tag_extra);
+          depth = (depth + i32(1));
+          _memmove_inline(s, wi, ri, pre_tag_len);
+          ri = (ri + pre_tag_len);
+          wi = (wi + pre_tag_len);
+        }, {
+          (s.add(wi)).* = ch;
+          ri = (ri + usize(1));
+          wi = (wi + usize(1));
+        });
+      }, {
+        // --- Paragraph removal at depth 0 ---
+        // Check for </p>\n</li> (10 bytes) — replace with just </li> (5 bytes)
+        if((depth == i32(0)) && (remaining >= usize(10)) &&
+          (
+            ((s.add(ri + usize(1))).* == u8(0x2F)) &&
+              (
+                ((s.add(ri + usize(2))).* == u8(0x70)) &&
+                  (
+                    ((s.add(ri + usize(3))).* == u8(0x3E)) &&
+                      (
+                        ((s.add(ri + usize(4))).* == u8(0x0A)) &&
+                          (
+                            ((s.add(ri + usize(5))).* == u8(0x3C)) &&
+                              (
+                                ((s.add(ri + usize(6))).* == u8(0x2F)) &&
+                                  (
+                                    ((s.add(ri + usize(7))).* == u8(0x6C)) &&
+                                      (
+                                        ((s.add(ri + usize(8))).* == u8(0x69)) &&
+                                          ((s.add(ri + usize(9))).* == u8(0x3E))
+                                      )
+                                  )
+                              )
+                          )
+                      )
+                  )
+              )
+          ), {
+          // Copy </li> (from ri+5, 5 bytes)
+          _memmove_inline(s, wi, ri + usize(5), usize(5));
+          ri = (ri + usize(10));
+          wi = (wi + usize(5));
+        }, if((depth == i32(0)) && (remaining >= usize(10)) &&
+          (
+            ((s.add(ri + usize(1))).* == u8(0x2F)) &&
+              (
+                ((s.add(ri + usize(2))).* == u8(0x70)) &&
+                  (
+                    ((s.add(ri + usize(3))).* == u8(0x3E)) &&
+                      (
+                        ((s.add(ri + usize(4))).* == u8(0x0A)) &&
+                          (
+                            ((s.add(ri + usize(5))).* == u8(0x3C)) &&
+                              (
+                                ((s.add(ri + usize(6))).* == u8(0x2F)) &&
+                                  (
+                                    ((s.add(ri + usize(7))).* == u8(0x64)) &&
+                                      (
+                                        ((s.add(ri + usize(8))).* == u8(0x64)) &&
+                                          ((s.add(ri + usize(9))).* == u8(0x3E))
+                                      )
+                                  )
+                              )
+                          )
+                      )
+                  )
+              )
+          ), {
+          // </p>\n</dd> → copy </dd> (from ri+5, 5 bytes)
+          _memmove_inline(s, wi, ri + usize(5), usize(5));
+          ri = (ri + usize(10));
+          wi = (wi + usize(5));
+        }, if((depth == i32(0)) && (remaining >= usize(5)) &&
+          (
+            ((s.add(ri + usize(1))).* == u8(0x2F)) &&
+              (
+                ((s.add(ri + usize(2))).* == u8(0x70)) &&
+                  (
+                    ((s.add(ri + usize(3))).* == u8(0x3E)) &&
+                      ((s.add(ri + usize(4))).* == u8(0x0A))
+                  )
+              )
+          ), {
+          // </p>\n → just \n
+          (s.add(wi)).* = u8(0x0A);
+          ri = (ri + usize(5));
+          wi = (wi + usize(1));
+        }, {
+          // Not a special tag — copy byte
+          (s.add(wi)).* = ch;
+          ri = (ri + usize(1));
+          wi = (wi + usize(1));
+        })));
+      })))))))))),
+      if(ch == u8(0x0A), {
+        // Check for \n<p...> at depth 0
+        if((depth == i32(0)) && (remaining >= usize(4)) &&
+          (
+            ((s.add(ri + usize(1))).* == u8(0x3C)) &&
+              ((s.add(ri + usize(2))).* == u8(0x70))
+          ), {
+          // Matched \n<p — check if next is > or space (attributes)
+          (p_tag_extra : usize) = _scan_tag_end(s, ri + usize(3), total);
+          if(p_tag_extra > usize(0), {
+            // \n<p...> at depth 0 — total bytes to skip: 1 (\n) + 2 (<p) + p_tag_extra
+            (p_skip : usize) = (usize(3) + p_tag_extra);
+            // Only skip the \n when previous output ends with <li> or <dd>
+            if((wi >= usize(4)) &&
+              (
+                ((s.add(wi - usize(4))).* == u8(0x3C)) &&
+                  (
+                    ((s.add(wi - usize(3))).* == u8(0x6C)) &&
+                      (
+                        ((s.add(wi - usize(2))).* == u8(0x69)) &&
+                          ((s.add(wi - usize(1))).* == u8(0x3E))
+                      )
+                  )
+              ), {
+              // After <li>: skip \n<p...> entirely
+              ri = (ri + p_skip);
+            }, if((wi >= usize(4)) &&
+              (
+                ((s.add(wi - usize(4))).* == u8(0x3C)) &&
+                  (
+                    ((s.add(wi - usize(3))).* == u8(0x64)) &&
+                      (
+                        ((s.add(wi - usize(2))).* == u8(0x64)) &&
+                          ((s.add(wi - usize(1))).* == u8(0x3E))
+                      )
+                  )
+              ), {
+              // After <dd>: skip \n<p...> entirely
+              ri = (ri + p_skip);
+            }, {
+              // After other content: keep \n, skip <p...>
+              (s.add(wi)).* = u8(0x0A);
+              ri = (ri + p_skip);
+              wi = (wi + usize(1));
+            }));
+          }, {
+            // <p not followed by > or space — not a tag, copy bytes
+            (s.add(wi)).* = ch;
+            ri = (ri + usize(1));
+            wi = (wi + usize(1));
+          });
+        }, {
+          // Check for empty tight item: output ends with <li> and next is \n</li>
+          if((depth == i32(0)) && (wi >= usize(4)) &&
+            (remaining >= usize(6))
+            &&
+              (
+                ((s.add(wi - usize(4))).* == u8(0x3C)) &&
+                  (
+                    ((s.add(wi - usize(3))).* == u8(0x6C)) &&
+                      (
+                        ((s.add(wi - usize(2))).* == u8(0x69)) &&
+                          (
+                            ((s.add(wi - usize(1))).* == u8(0x3E)) &&
+                              (
+                                ((s.add(ri + usize(1))).* == u8(0x3C)) &&
+                                  (
+                                    ((s.add(ri + usize(2))).* == u8(0x2F)) &&
+                                      (
+                                        ((s.add(ri + usize(3))).* == u8(0x6C)) &&
+                                          (
+                                            ((s.add(ri + usize(4))).* == u8(0x69)) &&
+                                              ((s.add(ri + usize(5))).* == u8(0x3E))
+                                          )
+                                      )
+                                  )
+                              )
+                          )
+                      )
+                  )
+              ), {
+            // Skip \n for empty tight item
+            ri = (ri + usize(1));
+          }, if((depth == i32(0)) && (wi >= usize(4)) &&
+            (remaining >= usize(6))
+            &&
+              (
+                ((s.add(wi - usize(4))).* == u8(0x3C)) &&
+                  (
+                    ((s.add(wi - usize(3))).* == u8(0x64)) &&
+                      (
+                        ((s.add(wi - usize(2))).* == u8(0x64)) &&
+                          (
+                            ((s.add(wi - usize(1))).* == u8(0x3E)) &&
+                              (
+                                ((s.add(ri + usize(1))).* == u8(0x3C)) &&
+                                  (
+                                    ((s.add(ri + usize(2))).* == u8(0x2F)) &&
+                                      (
+                                        ((s.add(ri + usize(3))).* == u8(0x64)) &&
+                                          (
+                                            ((s.add(ri + usize(4))).* == u8(0x64)) &&
+                                              ((s.add(ri + usize(5))).* == u8(0x3E))
+                                          )
+                                      )
+                                  )
+                              )
+                          )
+                      )
+                  )
+              ), {
+            // Skip \n for empty tight dd item
+            ri = (ri + usize(1));
+          }, {
+            (s.add(wi)).* = ch;
+            ri = (ri + usize(1));
+            wi = (wi + usize(1));
+          }));
+        });
+      }, {
+        // Default: copy byte
+        (s.add(wi)).* = ch;
+        ri = (ri + usize(1));
+        wi = (wi + usize(1));
+      })
+    );
+  });
+
+  // Move the bytes after the compacted range down, then truncate
+  (tail_len : usize) = (total - limit);
+  if(tail_len > usize(0), {
+    _memmove_inline(s, wi, limit, tail_len);
+  });
+  src_buf.*.truncate(wi + tail_len);
+});
 
 HtmlRenderer :: struct(
   // output buffer
@@ -1909,488 +2505,88 @@ impl(
   // Only removes direct-child paragraphs of list items (at the correct nesting level).
   // Tracks nesting depth so paragraphs inside blockquotes/sublists are preserved.
   // Uses in-place compaction: two-pointer scan over [from_pos, end) only.
-  mark_tight_paragraphs : (fn(self : *Self, from_pos : usize) -> unit)({
+  mark_tight_paragraphs : (fn(self : *Self, from_pos : usize) -> unit)(
+    _compact_tight_range(self, from_pos, self.*.buf.len())
+  ),
+  // Like mark_tight_paragraphs, but bounded to [from_pos, to_pos): the bytes
+  // after to_pos are preserved (moved down if the range compacted). Used to
+  // tighten a single <dd> while leaving the rest of the document alone.
+  mark_tight_paragraphs_range : (fn(self : *Self, from_pos : usize, to_pos : usize) -> unit)(
+    _compact_tight_range(self, from_pos, to_pos)
+  ),
+  // Decide whether a <dd>'s rendered bytes [from_pos, to_pos) hold exactly one
+  // top-level block and that block is a paragraph (markdown-it-deflist's
+  // markTightParagraph hides the paragraph only then). Block candidates are
+  // counted at nesting depth 0. Inline HTML made of non-block tags (<b>,
+  // <span>) stays inside the paragraph and does not count; a block-level tag
+  // used inline (<div>x</div> in text) does count — bytes alone cannot tell
+  // the two apart, and the block reading is the one containers need.
+  dd_single_paragraph : (fn(self : *Self, from_pos : usize, to_pos : usize) -> bool)({
     (src_buf : *ArrayList(u8)) = addr_of(self.*.buf);
     (total : usize) = src_buf.*.len();
-    if(total <= from_pos, {
-      return();
+    if((to_pos > total) || (from_pos >= to_pos), {
+      return(false);
     });
-
     (maybe_ptr : Option(*u8)) = src_buf.*.ptr();
     if(maybe_ptr.is_none(), {
-      return();
+      return(false);
     });
     (s : *u8) = maybe_ptr.unwrap();
-
-    // In-place compaction: read from `ri`, write to `wi`, both start at from_pos
-    (mut(ri) : usize) = from_pos;
-    (mut(wi) : usize) = from_pos;
     (mut(depth) : i32) = i32(0);
-
-    while(ri < total, {
+    (mut(count_p) : i32) = i32(0);
+    (mut(count_other) : i32) = i32(0);
+    (mut(ri) : usize) = from_pos;
+    while(ri < to_pos, {
       (ch : u8) = (s.add(ri)).*;
-      (remaining : usize) = (total - ri);
-
-      // --- Depth tracking tags (copy in-place) ---
-      if(
-        ch == u8(0x3C),
-        // </blockquote>\n = 14 bytes: 0x3C 2F 62 6C 6F 63 6B 71 75 6F 74 65 3E 0A
-        if((remaining >= usize(14)) &&
-          (
-            ((s.add(ri + usize(1))).* == u8(0x2F)) &&
-              (
-                ((s.add(ri + usize(2))).* == u8(0x62)) &&
-                  (
-                    ((s.add(ri + usize(3))).* == u8(0x6C)) &&
-                      (
-                        ((s.add(ri + usize(4))).* == u8(0x6F)) &&
-                          (
-                            ((s.add(ri + usize(5))).* == u8(0x63)) &&
-                              (
-                                ((s.add(ri + usize(6))).* == u8(0x6B)) &&
-                                  (
-                                    ((s.add(ri + usize(7))).* == u8(0x71)) &&
-                                      (
-                                        ((s.add(ri + usize(8))).* == u8(0x75)) &&
-                                          (
-                                            ((s.add(ri + usize(9))).* == u8(0x6F)) &&
-                                              (
-                                                ((s.add(ri + usize(10))).* == u8(0x74)) &&
-                                                  (
-                                                    ((s.add(ri + usize(11))).* == u8(0x65)) &&
-                                                      ((s.add(ri + usize(12))).* == u8(0x3E))
-                                                  )
-                                              )
-                                          )
-                                      )
-                                  )
-                              )
-                          )
-                      )
-                  )
-              )
-          ), {
-          depth = (depth - i32(1));
-          _memmove_inline(s, wi, ri, usize(14));
-          ri = (ri + usize(14));
-          wi = (wi + usize(14));
-        }, if((remaining >= usize(12)) &&
-          (
-            ((s.add(ri + usize(1))).* == u8(0x62)) &&
-              (
-                ((s.add(ri + usize(2))).* == u8(0x6C)) &&
-                  (
-                    ((s.add(ri + usize(3))).* == u8(0x6F)) &&
-                      (
-                        ((s.add(ri + usize(4))).* == u8(0x63)) &&
-                          (
-                            ((s.add(ri + usize(5))).* == u8(0x6B)) &&
-                              (
-                                ((s.add(ri + usize(6))).* == u8(0x71)) &&
-                                  (
-                                    ((s.add(ri + usize(7))).* == u8(0x75)) &&
-                                      (
-                                        ((s.add(ri + usize(8))).* == u8(0x6F)) &&
-                                          (
-                                            ((s.add(ri + usize(9))).* == u8(0x74)) &&
-                                              ((s.add(ri + usize(10))).* == u8(0x65))
-                                          )
-                                      )
-                                  )
-                              )
-                          )
-                      )
-                  )
-              )
-          ), {
-          // <blockquote...>\n — flexible match with optional attributes
-          (bq_tag_extra : usize) = _scan_tag_end(s, ri + usize(11), total);
-          if(bq_tag_extra > usize(0), {
-            (bq_tag_len : usize) = (usize(11) + bq_tag_extra);
-            // Check for \n after >
-            (bq_total : usize) = cond(
-              (((ri + bq_tag_len) < total) && ((s.add(ri + bq_tag_len)).* == u8(0x0A))) => (bq_tag_len + usize(1)),
-              true => bq_tag_len
-            );
-            depth = (depth + i32(1));
-            _memmove_inline(s, wi, ri, bq_total);
-            ri = (ri + bq_total);
-            wi = (wi + bq_total);
-          }, {
-            (s.add(wi)).* = ch;
-            ri = (ri + usize(1));
-            wi = (wi + usize(1));
-          });
-        }, if((remaining >= usize(5)) &&
-          (
-            ((s.add(ri + usize(1))).* == u8(0x2F)) &&
-              (
-                ((s.add(ri + usize(2))).* == u8(0x6F)) &&
-                  (
-                    ((s.add(ri + usize(3))).* == u8(0x6C)) &&
-                      ((s.add(ri + usize(4))).* == u8(0x3E))
-                  )
-              )
-          ), {
-          // </ol>
-          depth = (depth - i32(1));
-          _memmove_inline(s, wi, ri, usize(5));
-          ri = (ri + usize(5));
-          wi = (wi + usize(5));
-        }, if((remaining >= usize(5)) &&
-          (
-            ((s.add(ri + usize(1))).* == u8(0x2F)) &&
-              (
-                ((s.add(ri + usize(2))).* == u8(0x75)) &&
-                  (
-                    ((s.add(ri + usize(3))).* == u8(0x6C)) &&
-                      ((s.add(ri + usize(4))).* == u8(0x3E))
-                  )
-              )
-          ), {
-          // </ul>
-          depth = (depth - i32(1));
-          _memmove_inline(s, wi, ri, usize(5));
-          ri = (ri + usize(5));
-          wi = (wi + usize(5));
-        }, if((remaining >= usize(4)) &&
-          (
-            ((s.add(ri + usize(1))).* == u8(0x6F)) &&
-              ((s.add(ri + usize(2))).* == u8(0x6C))
-          ), {
-          // <ol...> — flexible match with optional attributes
-          (ol_tag_extra : usize) = _scan_tag_end(s, ri + usize(3), total);
-          if(ol_tag_extra > usize(0), {
-            (ol_tag_len : usize) = (usize(3) + ol_tag_extra);
-            // Check for \n after >
-            (ol_total : usize) = cond(
-              (((ri + ol_tag_len) < total) && ((s.add(ri + ol_tag_len)).* == u8(0x0A))) => (ol_tag_len + usize(1)),
-              true => ol_tag_len
-            );
-            depth = (depth + i32(1));
-            _memmove_inline(s, wi, ri, ol_total);
-            ri = (ri + ol_total);
-            wi = (wi + ol_total);
-          }, {
-            (s.add(wi)).* = ch;
-            ri = (ri + usize(1));
-            wi = (wi + usize(1));
-          });
-        }, if((remaining >= usize(4)) &&
-          (
-            ((s.add(ri + usize(1))).* == u8(0x75)) &&
-              ((s.add(ri + usize(2))).* == u8(0x6C))
-          ), {
-          // <ul...> — flexible match with optional attributes
-          (ul_tag_extra : usize) = _scan_tag_end(s, ri + usize(3), total);
-          if(ul_tag_extra > usize(0), {
-            (ul_tag_len : usize) = (usize(3) + ul_tag_extra);
-            (ul_total : usize) = cond(
-              (((ri + ul_tag_len) < total) && ((s.add(ri + ul_tag_len)).* == u8(0x0A))) => (ul_tag_len + usize(1)),
-              true => ul_tag_len
-            );
-            depth = (depth + i32(1));
-            _memmove_inline(s, wi, ri, ul_total);
-            ri = (ri + ul_total);
-            wi = (wi + ul_total);
-          }, {
-            (s.add(wi)).* = ch;
-            ri = (ri + usize(1));
-            wi = (wi + usize(1));
-          });
-        }, if((remaining >= usize(5)) &&
-          (
-            ((s.add(ri + usize(1))).* == u8(0x2F)) &&
-              (
-                ((s.add(ri + usize(2))).* == u8(0x64)) &&
-                  (
-                    ((s.add(ri + usize(3))).* == u8(0x6C)) &&
-                      ((s.add(ri + usize(4))).* == u8(0x3E))
-                  )
-              )
-          ), {
-          // </dl>
-          depth = (depth - i32(1));
-          _memmove_inline(s, wi, ri, usize(5));
-          ri = (ri + usize(5));
-          wi = (wi + usize(5));
-        }, if((remaining >= usize(4)) &&
-          (
-            ((s.add(ri + usize(1))).* == u8(0x64)) &&
-              ((s.add(ri + usize(2))).* == u8(0x6C))
-          ), {
-          // <dl...> — flexible match with optional attributes
-          (dl_tag_extra : usize) = _scan_tag_end(s, ri + usize(3), total);
-          if(dl_tag_extra > usize(0), {
-            (dl_tag_len : usize) = (usize(3) + dl_tag_extra);
-            (dl_total : usize) = cond(
-              (((ri + dl_tag_len) < total) && ((s.add(ri + dl_tag_len)).* == u8(0x0A))) => (dl_tag_len + usize(1)),
-              true => dl_tag_len
-            );
-            depth = (depth + i32(1));
-            _memmove_inline(s, wi, ri, dl_total);
-            ri = (ri + dl_total);
-            wi = (wi + dl_total);
-          }, {
-            (s.add(wi)).* = ch;
-            ri = (ri + usize(1));
-            wi = (wi + usize(1));
-          });
-        }, if((remaining >= usize(6)) &&
-          (
-            ((s.add(ri + usize(1))).* == u8(0x2F)) &&
-              (
-                ((s.add(ri + usize(2))).* == u8(0x70)) &&
-                  (
-                    ((s.add(ri + usize(3))).* == u8(0x72)) &&
-                      (
-                        ((s.add(ri + usize(4))).* == u8(0x65)) &&
-                          ((s.add(ri + usize(5))).* == u8(0x3E))
-                      )
-                  )
-              )
-          ), {
-          // </pre>
-          depth = (depth - i32(1));
-          _memmove_inline(s, wi, ri, usize(6));
-          ri = (ri + usize(6));
-          wi = (wi + usize(6));
-        }, if((remaining >= usize(5)) &&
-          (
-            ((s.add(ri + usize(1))).* == u8(0x70)) &&
-              (
-                ((s.add(ri + usize(2))).* == u8(0x72)) &&
-                  ((s.add(ri + usize(3))).* == u8(0x65))
-              )
-          ), {
-          // <pre...> — flexible match with optional attributes
-          (pre_tag_extra : usize) = _scan_tag_end(s, ri + usize(4), total);
-          if(pre_tag_extra > usize(0), {
-            (pre_tag_len : usize) = (usize(4) + pre_tag_extra);
-            depth = (depth + i32(1));
-            _memmove_inline(s, wi, ri, pre_tag_len);
-            ri = (ri + pre_tag_len);
-            wi = (wi + pre_tag_len);
-          }, {
-            (s.add(wi)).* = ch;
-            ri = (ri + usize(1));
-            wi = (wi + usize(1));
-          });
+      if(ch != u8(0x3C), {
+        ri = (ri + usize(1));
+      }, {
+        (after_lt : usize) = (ri + usize(1));
+        if(after_lt >= to_pos, {
+          ri = (ri + usize(1));
         }, {
-          // --- Paragraph removal at depth 0 ---
-          // Check for </p>\n</li> (10 bytes) — replace with just </li> (5 bytes)
-          if((depth == i32(0)) && (remaining >= usize(10)) &&
-            (
-              ((s.add(ri + usize(1))).* == u8(0x2F)) &&
-                (
-                  ((s.add(ri + usize(2))).* == u8(0x70)) &&
-                    (
-                      ((s.add(ri + usize(3))).* == u8(0x3E)) &&
-                        (
-                          ((s.add(ri + usize(4))).* == u8(0x0A)) &&
-                            (
-                              ((s.add(ri + usize(5))).* == u8(0x3C)) &&
-                                (
-                                  ((s.add(ri + usize(6))).* == u8(0x2F)) &&
-                                    (
-                                      ((s.add(ri + usize(7))).* == u8(0x6C)) &&
-                                        (
-                                          ((s.add(ri + usize(8))).* == u8(0x69)) &&
-                                            ((s.add(ri + usize(9))).* == u8(0x3E))
-                                        )
-                                    )
-                                )
-                            )
-                        )
-                    )
-                )
-            ), {
-            // Copy </li> (from ri+5, 5 bytes)
-            _memmove_inline(s, wi, ri + usize(5), usize(5));
-            ri = (ri + usize(10));
-            wi = (wi + usize(5));
-          }, if((depth == i32(0)) && (remaining >= usize(10)) &&
-            (
-              ((s.add(ri + usize(1))).* == u8(0x2F)) &&
-                (
-                  ((s.add(ri + usize(2))).* == u8(0x70)) &&
-                    (
-                      ((s.add(ri + usize(3))).* == u8(0x3E)) &&
-                        (
-                          ((s.add(ri + usize(4))).* == u8(0x0A)) &&
-                            (
-                              ((s.add(ri + usize(5))).* == u8(0x3C)) &&
-                                (
-                                  ((s.add(ri + usize(6))).* == u8(0x2F)) &&
-                                    (
-                                      ((s.add(ri + usize(7))).* == u8(0x64)) &&
-                                        (
-                                          ((s.add(ri + usize(8))).* == u8(0x64)) &&
-                                            ((s.add(ri + usize(9))).* == u8(0x3E))
-                                        )
-                                    )
-                                )
-                            )
-                        )
-                    )
-                )
-            ), {
-            // </p>\n</dd> → copy </dd> (from ri+5, 5 bytes)
-            _memmove_inline(s, wi, ri + usize(5), usize(5));
-            ri = (ri + usize(10));
-            wi = (wi + usize(5));
-          }, if((depth == i32(0)) && (remaining >= usize(5)) &&
-            (
-              ((s.add(ri + usize(1))).* == u8(0x2F)) &&
-                (
-                  ((s.add(ri + usize(2))).* == u8(0x70)) &&
-                    (
-                      ((s.add(ri + usize(3))).* == u8(0x3E)) &&
-                        ((s.add(ri + usize(4))).* == u8(0x0A))
-                    )
-                )
-            ), {
-            // </p>\n → just \n
-            (s.add(wi)).* = u8(0x0A);
-            ri = (ri + usize(5));
-            wi = (wi + usize(1));
-          }, {
-            // Not a special tag — copy byte
-            (s.add(wi)).* = ch;
-            ri = (ri + usize(1));
-            wi = (wi + usize(1));
-          })));
-        })))))))))),
-        if(ch == u8(0x0A), {
-          // Check for \n<p...> at depth 0
-          if((depth == i32(0)) && (remaining >= usize(4)) &&
-            (
-              ((s.add(ri + usize(1))).* == u8(0x3C)) &&
-                ((s.add(ri + usize(2))).* == u8(0x70))
-            ), {
-            // Matched \n<p — check if next is > or space (attributes)
-            (p_tag_extra : usize) = _scan_tag_end(s, ri + usize(3), total);
-            if(p_tag_extra > usize(0), {
-              // \n<p...> at depth 0 — total bytes to skip: 1 (\n) + 2 (<p) + p_tag_extra
-              (p_skip : usize) = (usize(3) + p_tag_extra);
-              // Only skip the \n when previous output ends with <li> or <dd>
-              if((wi >= usize(4)) &&
-                (
-                  ((s.add(wi - usize(4))).* == u8(0x3C)) &&
-                    (
-                      ((s.add(wi - usize(3))).* == u8(0x6C)) &&
-                        (
-                          ((s.add(wi - usize(2))).* == u8(0x69)) &&
-                            ((s.add(wi - usize(1))).* == u8(0x3E))
-                        )
-                    )
-                ), {
-                // After <li>: skip \n<p...> entirely
-                ri = (ri + p_skip);
-              }, if((wi >= usize(4)) &&
-                (
-                  ((s.add(wi - usize(4))).* == u8(0x3C)) &&
-                    (
-                      ((s.add(wi - usize(3))).* == u8(0x64)) &&
-                        (
-                          ((s.add(wi - usize(2))).* == u8(0x64)) &&
-                            ((s.add(wi - usize(1))).* == u8(0x3E))
-                        )
-                    )
-                ), {
-                // After <dd>: skip \n<p...> entirely
-                ri = (ri + p_skip);
-              }, {
-                // After other content: keep \n, skip <p...>
-                (s.add(wi)).* = u8(0x0A);
-                ri = (ri + p_skip);
-                wi = (wi + usize(1));
-              }));
+          (c1 : u8) = (s.add(after_lt)).*;
+          if(c1 == u8(0x2F), {
+            // Closing tag — only the depth-tracked containers matter
+            (mut(close_len) : usize) = usize(0);
+            _dd_close_len(s, after_lt, to_pos, addr_of(close_len));
+            if(close_len > usize(0), {
+              depth = (depth - i32(1));
+              ri = (after_lt + close_len);
             }, {
-              // <p not followed by > or space — not a tag, copy bytes
-              (s.add(wi)).* = ch;
               ri = (ri + usize(1));
-              wi = (wi + usize(1));
             });
           }, {
-            // Check for empty tight item: output ends with <li> and next is \n</li>
-            if((depth == i32(0)) && (wi >= usize(4)) &&
-              (remaining >= usize(6))
-              &&
-                (
-                  ((s.add(wi - usize(4))).* == u8(0x3C)) &&
-                    (
-                      ((s.add(wi - usize(3))).* == u8(0x6C)) &&
-                        (
-                          ((s.add(wi - usize(2))).* == u8(0x69)) &&
-                            (
-                              ((s.add(wi - usize(1))).* == u8(0x3E)) &&
-                                (
-                                  ((s.add(ri + usize(1))).* == u8(0x3C)) &&
-                                    (
-                                      ((s.add(ri + usize(2))).* == u8(0x2F)) &&
-                                        (
-                                          ((s.add(ri + usize(3))).* == u8(0x6C)) &&
-                                            (
-                                              ((s.add(ri + usize(4))).* == u8(0x69)) &&
-                                                ((s.add(ri + usize(5))).* == u8(0x3E))
-                                            )
-                                        )
-                                    )
-                                )
-                            )
-                        )
-                    )
-                ), {
-              // Skip \n for empty tight item
-              ri = (ri + usize(1));
-            }, if((depth == i32(0)) && (wi >= usize(4)) &&
-              (remaining >= usize(6))
-              &&
-                (
-                  ((s.add(wi - usize(4))).* == u8(0x3C)) &&
-                    (
-                      ((s.add(wi - usize(3))).* == u8(0x64)) &&
-                        (
-                          ((s.add(wi - usize(2))).* == u8(0x64)) &&
-                            (
-                              ((s.add(wi - usize(1))).* == u8(0x3E)) &&
-                                (
-                                  ((s.add(ri + usize(1))).* == u8(0x3C)) &&
-                                    (
-                                      ((s.add(ri + usize(2))).* == u8(0x2F)) &&
-                                        (
-                                          ((s.add(ri + usize(3))).* == u8(0x64)) &&
-                                            (
-                                              ((s.add(ri + usize(4))).* == u8(0x64)) &&
-                                                ((s.add(ri + usize(5))).* == u8(0x3E))
-                                            )
-                                        )
-                                    )
-                                )
-                            )
-                        )
-                    )
-                ), {
-              // Skip \n for empty tight dd item
+            // Opening tag — classify by name
+            (mut(kind) : i32) = i32(0);
+            (mut(name_len) : usize) = usize(0);
+            _dd_open_kind(s, after_lt, to_pos, addr_of(kind), addr_of(name_len));
+            if(kind == i32(0), {
               ri = (ri + usize(1));
             }, {
-              (s.add(wi)).* = ch;
-              ri = (ri + usize(1));
-              wi = (wi + usize(1));
-            }));
+              (tag_end : usize) = _scan_tag_end(s, after_lt + name_len, to_pos);
+              if(tag_end == usize(0), {
+                // Not a real tag (<p... without > or space)
+                ri = (ri + usize(1));
+              }, {
+                ri = (after_lt + name_len + tag_end);
+                if(depth == i32(0), {
+                  if(kind == i32(1), {
+                    count_p = (count_p + i32(1));
+                  }, {
+                    count_other = (count_other + i32(1));
+                  });
+                });
+                if(kind == i32(2), {
+                  depth = (depth + i32(1));
+                });
+              });
+            });
           });
-        }, {
-          // Default: copy byte
-          (s.add(wi)).* = ch;
-          ri = (ri + usize(1));
-          wi = (wi + usize(1));
-        })
-      );
+        });
+      });
     });
-
-    // Truncate buffer to compacted size
-    src_buf.*.truncate(wi);
+    (count_p == i32(1)) && (count_other == i32(0))
   })
 );
 

@@ -5,11 +5,11 @@ $1+1 = 2$
 <p><span class="mathjax-exps">$1+1 = 2$</span></p>
 .
 
-Block math (inline context)
+Block math (a $$ block of its own, consumed before the setext rule)
 .
 $$1+1 = 2$$
 .
-<p><div class="mathjax-exps">$$1+1 = 2$$</div></p>
+<div class="mathjax-exps">$$1+1 = 2$$</div>
 .
 
 Block math (multiline)
@@ -18,9 +18,7 @@ $$
 1+1 = 2
 $$
 .
-<p><div class="mathjax-exps">$$
-1+1 = 2
-$$</div></p>
+<div class="mathjax-exps">$$1+1 = 2$$</div>
 .
 
 Inline math with LaTeX commands
@@ -30,18 +28,18 @@ $\alpha + \beta$
 <p><span class="mathjax-exps">$\alpha + \beta$</span></p>
 .
 
-Not math: space after opening $
+Spaces on both sides are padding, not prose
 .
 $ not math $
 .
-<p>$ not math $</p>
+<p><span class="mathjax-exps">$not math$</span></p>
 .
 
-Not math: space before closing $
+Not math: space before closing $ only
 .
 $not math $
 .
-<p><span class="mathjax-exps">$not math $</span></p>
+<p>$not math $</p>
 .
 
 Not math: no content

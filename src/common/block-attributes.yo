@@ -17,7 +17,18 @@ pragma(Pragma.AllowUnsafe);
 { snprintf } :: import("std/libc/stdio");
 { strtod } :: import("std/libc/stdlib");
 { utf8_byte_len } :: import("./utils.yo");
-{ nfd_survivor, compose_pair, nfc_letter } :: import("../data/case-data.yo");
+{
+  nfd_survivor,
+  compose_pair,
+  nfc_letter,
+  letter_decomposition,
+  letter_base,
+  letter_mark,
+  mark_decomposition,
+  mark_first,
+  mark_second,
+  combining_rank
+} :: import("../data/case-data.yo");
 
 // ---------------------------------------------------------------------------
 // Values
@@ -997,10 +1008,9 @@ stringify_block_attributes :: (fn(attrs : &BlockAttributes, add_curly_brackets :
 //   `normalize("NFD")`
 // - the parts that remain are joined with `_`, then lowercased
 //
-// NFC is applied while the key is read: a letter case-anything reads followed
-// by a combining mark it composes with is one character. The marks of one
-// letter are taken in the order they are written, not sorted by combining
-// class as NFC sorts them.
+// NFC is applied while the key is read (`_snake_char`): a letter and the
+// marks after it become the character NFC makes of them. NFD is applied by
+// `_append_kept` through the table of what each character leaves.
 
 // The letters of magicSplit's ranges: `a-zà-öø-ÿ` and `A-ZÀ-ÖØ-ß`
 _is_snake_lower :: (fn(cp : i32) -> bool)(
@@ -1010,74 +1020,164 @@ _is_snake_upper :: (fn(cp : i32) -> bool)(
   ((cp >= i32(0x41)) && (cp <= i32(0x5A))) || ((cp >= i32(0xC0)) && (cp <= i32(0xD6))) || ((cp >= i32(0xD8)) && (cp <= i32(0xDF)))
 );
 
-// The character magicSplit reads at byte `i` of `text`, and in `end` the byte
-// after it: the code point there after NFC, a letter composed with the mark
-// after it as far as the two compose
-_snake_char :: (fn(text : &String, i : usize, end : &mut usize) -> i32)({
+// The character magicSplit reads at byte `i` of `text`: in `end` the byte
+// after the sequence NFC makes of it, and in `closed` whether marks remain
+// after it in that sequence (they are characters magicSplit does not read,
+// so a part ends with this character). The character is the code point
+// there, a letter composed with the marks after it, or the code point itself
+// when it is not a letter magicSplit reads. Past the end it is -1.
+_snake_char :: (fn(text : &String, i : usize, end : &mut usize, closed : &mut bool) -> i32)({
+  closed.* = false;
   if(i >= text.len(), {
     end.* = i;
     return(i32(-1));
   });
-  (mut(cur) : i32) = nfc_letter(_cp_at(text, i));
+  (x : i32) = nfc_letter(_cp_at(text, i));
   end.* = (i + _cp_width(text.byte_at(i)));
-  while((_is_snake_lower(cur) || _is_snake_upper(cur)) && (end.* < text.len()), {
-    (composed : i32) = compose_pair(cur, _cp_at(text, end.*));
-    if(composed < i32(0), {
+  if(!(_is_snake_lower(x) || _is_snake_upper(x)), {
+    return(x);
+  });
+  // the marks of the letter's own decomposition, then those that follow it
+  mut(marks) := ArrayList(i32).new();
+  (mut(cur) : i32) = x;
+  (d : i32) = letter_decomposition(x);
+  if(d >= i32(0), {
+    cur = letter_base(usize(d));
+    _ := marks.push(letter_mark(usize(d)));
+  });
+  while(end.* < text.len(), {
+    (m : i32) = _cp_at(text, end.*);
+    if(combining_rank(m) < i32(0), {
       break;
     });
-    cur = composed;
+    _ := marks.push(m);
     end.* = (end.* + _cp_width(text.byte_at(end.*)));
   });
+  cond(
+    (marks.len() == usize(0)) => cur,
+    true => {
+      (composed : i32) = _nfc_compose(cur, &mut marks, closed);
+      composed
+    }
+  )
+});
+
+// What NFC makes of `starter` and the marks after it, and in `closed` whether
+// marks remain after it: the marks NFD takes apart are replaced by their
+// parts, all are ordered by combining class (one class keeps its order), and
+// each is composed with the starter unless the mark before it did not
+// compose and is not of a lower class.
+_nfc_compose :: (fn(starter : i32, marks : &mut ArrayList(i32), closed : &mut bool) -> i32)({
+  mut(atoms) := ArrayList(i32).new();
+  mut(ranks) := ArrayList(i32).new();
+  (mut(i) : usize) = usize(0);
+  while(i < marks.len(), {
+    (m : i32) = marks(i);
+    (d : i32) = mark_decomposition(m);
+    cond(
+      (d >= i32(0)) => {
+        _ := _push_mark(&mut atoms, &mut ranks, mark_first(usize(d)));
+        _ := _push_mark(&mut atoms, &mut ranks, mark_second(usize(d)));
+      },
+      true => {
+        _ := _push_mark(&mut atoms, &mut ranks, m);
+      }
+    );
+    i = (i + usize(1));
+  });
+  (mut(a) : usize) = usize(1);
+  while(a < atoms.len(), {
+    (mut(b) : usize) = a;
+    while((b > usize(0)) && (ranks(b) < ranks(b - usize(1))), {
+      atoms.swap(b, b - usize(1));
+      ranks.swap(b, b - usize(1));
+      b = (b - usize(1));
+    });
+    a = (a + usize(1));
+  });
+  (mut(cur) : i32) = starter;
+  // the class of the last mark that did not compose; a starter has none
+  (mut(last) : i32) = i32(-1);
+  (mut(left) : usize) = atoms.len();
+  (mut(j) : usize) = usize(0);
+  while(j < atoms.len(), {
+    (composed : i32) = cond((last < ranks(j)) => compose_pair(cur, atoms(j)), true => i32(-1));
+    if(composed >= i32(0), {
+      cur = composed;
+      left = (left - usize(1));
+    }, {
+      last = ranks(j);
+    });
+    j = (j + usize(1));
+  });
+  closed.* = (left > usize(0));
   cur
 });
 
+// Add the mark `m` with the place of its combining class; -1 is no mark
+_push_mark :: (fn(atoms : &mut ArrayList(i32), ranks : &mut ArrayList(i32), m : i32) -> unit)({
+  if(m >= i32(0), {
+    _ := atoms.push(m);
+    _ := ranks.push(combining_rank(m));
+  });
+});
+
+// Whether the character magicSplit reads at `at` is a lowercase letter
 _snake_lower_at :: (fn(text : &String, at : usize) -> bool)({
   (mut(end) : usize) = at;
-  _is_snake_lower(_snake_char(text, at, &mut end))
+  (mut(closed) : bool) = false;
+  _is_snake_lower(_snake_char(text, at, &mut end, &mut closed))
 });
 
 _snake_upper_at :: (fn(text : &String, at : usize) -> bool)({
   (mut(end) : usize) = at;
-  _is_snake_upper(_snake_char(text, at, &mut end))
+  (mut(closed) : bool) = false;
+  _is_snake_upper(_snake_char(text, at, &mut end, &mut closed))
 });
 
-_snake_char_end :: (fn(text : &String, at : usize) -> usize)({
+// The byte after the character magicSplit reads at `at`, and in `closed`
+// whether marks remain after it
+_snake_char_end :: (fn(text : &String, at : usize, closed : &mut bool) -> usize)({
   (mut(end) : usize) = at;
-  _ := _snake_char(text, at, &mut end);
+  _ := _snake_char(text, at, &mut end, closed);
   end
 });
 
-// The byte after the run of letters of one case that starts at `from`
-_run_end :: (fn(text : &String, from : usize, lower : bool) -> usize)({
+// The byte after the run of letters of one case that starts at `from`, when
+// `stop` is not set; it is set when marks remain after the letter before
+// `from`. A letter of the run after which marks remain ends the run.
+_run_end :: (fn(text : &String, from : usize, lower : bool, stop : bool) -> usize)({
   (mut(i) : usize) = from;
   (mut(end) : usize) = from;
-  while(i < text.len(), {
-    (c : i32) = _snake_char(text, i, &mut end);
-    if(cond(lower => _is_snake_lower(c), true => _is_snake_upper(c)), {
-      i = end;
-    }, {
+  (mut(closed) : bool) = false;
+  (mut(done) : bool) = stop;
+  while(!done && (i < text.len()), {
+    (c : i32) = _snake_char(text, i, &mut end, &mut closed);
+    if(!cond(lower => _is_snake_lower(c), true => _is_snake_upper(c)), {
       break;
     });
+    i = end;
+    done = closed;
   });
   i
 });
 
 // The byte after the part that starts with the uppercase letter ending at
-// `from`: an uppercase letter and the lowercase run after it; or a run of
-// uppercase letters, of which one that ends in a lowercase letter leaves its
-// last letter to it
-_upper_run_end :: (fn(text : &String, start : usize, from : usize) -> usize)({
+// `from` (`stop` as in `_run_end`): an uppercase letter and the lowercase run
+// after it; or a run of uppercase letters, of which one that ends in a
+// lowercase letter leaves its last letter to it
+_upper_run_end :: (fn(text : &String, start : usize, from : usize, stop : bool) -> usize)({
   cond(
-    // an uppercase letter and the lowercase run after it
-    _snake_lower_at(text, from) => _run_end(text, from, true),
+    (!stop && _snake_lower_at(text, from)) => _run_end(text, from, true, false),
     true => {
       (mut(i) : usize) = from;
       (mut(last_start) : usize) = start;
-      while(_snake_upper_at(text, i), {
+      (mut(closed) : bool) = false;
+      while(!stop && !closed && _snake_upper_at(text, i), {
         last_start = i;
-        i = _snake_char_end(text, i);
+        i = _snake_char_end(text, i, &mut closed);
       });
-      cond(((last_start != start) && _snake_lower_at(text, i)) => last_start, true => i)
+      cond((!closed && (last_start != start) && _snake_lower_at(text, i)) => last_start, true => i)
     }
   )
 });
@@ -1154,15 +1254,16 @@ snake_case :: (fn(key : &String) -> String)({
       while(i < normal.len(), {
         (start : usize) = i;
         (mut(end) : usize) = i;
-        (c : i32) = _snake_char(&normal, i, &mut end);
+        (mut(closed) : bool) = false;
+        (c : i32) = _snake_char(&normal, i, &mut end, &mut closed);
         (mut(matched) : bool) = false;
         cond(
           _is_snake_lower(c) => {
-            i = _run_end(&normal, end, true);
+            i = _run_end(&normal, end, true, closed);
             matched = true;
           },
           _is_snake_upper(c) => {
-            i = _upper_run_end(&normal, start, end);
+            i = _upper_run_end(&normal, start, end, closed);
             matched = true;
           },
           _is_ascii_digit(normal.byte_at(i)) => {

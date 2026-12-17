@@ -7,10 +7,12 @@ pragma(Pragma.AllowUnsafe);
 { ArrayList } :: import("std/collections/array-list");
 { memmove } :: import("std/libc/string");
 { Options, TableAlign, AbbrEntry, FootnoteDef } :: import("./types.yo");
-{ escape_html_buf, escape_html_string, append_raw_buf, append_lit, append_string } :: import("./common/utils.yo");
+{ escape_html_buf, escape_html_string, escape_html_escaper_buf, escape_html_escaper_string, append_raw_buf, append_lit, append_string } :: import("./common/utils.yo");
 { decode_named_entity } :: import("./common/entities.yo");
 { lookup_emoji } :: import("./data/emoji-data.yo");
 { append_mathjax_exps_text } :: import("./common/math.yo");
+{ BlockInfo, parse_block_info, normalize_block_info, block_info_json, split_ws_classes } :: import("./common/block-info.yo");
+{ AttrValue, attrs_find, attr_value_to_string, js_trimmed } :: import("./common/block-attributes.yo");
 
 // In-place move: copy `count` bytes from s+src_off to s+dst_off (skip when equal)
 _memmove_inline :: (fn(s : *u8, dst_off : usize, src_off : usize, count : usize) -> unit)(
@@ -54,6 +56,18 @@ _is_word_char :: (fn(ch : u8) -> bool)(
       )
     )
   ) // _
+);
+
+// JavaScript's truthiness of an attribute value: `''`, `false`, `0`, `-0` and
+// `NaN` are falsy, everything else (an array included) is truthy
+_attr_is_truthy :: (fn(v : &AttrValue) -> bool)(
+  match(
+    v,
+    .Bool(b) => b.*,
+    .Num(n) => ((n.* != f64(0.0)) && (n.* == n.*)),
+    .Str(s) => (s.len() > usize(0)),
+    .Arr(_) => true
+  )
 );
 
 // Helper: write i32 as decimal ASCII digits to buffer
@@ -475,7 +489,13 @@ HtmlRenderer :: struct(
   fn_in_section : bool,
   // backref HTML for current footnote
   _fn_current_backref : String,
-  _source_line : i32 // source line for next block open (-1 = none)
+  // source line for next block open (-1 = none)
+  _source_line : i32,
+  // output buffer length right after the `</pre>` of a code-block role fence;
+  // close_list_item adds the fence's list-item break when nothing has been
+  // written since (markdown-it renders the break when the next token closes
+  // a list item)
+  _code_block_role_end : usize
 );
 
 impl(
@@ -505,7 +525,8 @@ impl(
       fn_inline_ends : ArrayList(i32).new(),
       fn_in_section : false,
       _fn_current_backref : ``,
-      _source_line : (i32(0) - i32(1))
+      _source_line : (i32(0) - i32(1)),
+      _code_block_role_end : usize(0)
     )
   }),
   // Point the renderer at the bytes the block state parses. BlockState calls
@@ -913,6 +934,13 @@ impl(
       // Truncate the trailing \n after <li>
       self.*.buf.truncate(bl - usize(1));
     });
+    // crossnote's code-block role renderer adds a newline after `</pre>` when
+    // the next token closes a list item — when nothing was rendered between
+    // the fence and this close
+    if((self.*._code_block_role_end != usize(0)) && (i32(self.*.buf.len()) == i32(self.*._code_block_role_end)), {
+      _ := self.*.buf.push(u8(0x0A));
+    });
+    self.*._code_block_role_end = usize(0);
     self.*.lit("</li>\n");
   }),
   // Definition list methods
@@ -1269,6 +1297,128 @@ impl(
     self.*.escaped(content_start, content_end);
     self.*.lit("</code></pre>\n");
   }),
+  // Append source bytes [start, end) escaped as html-escaper's `escape` does
+  // (it escapes the apostrophe too, which markdown-it's escapeHtml does not)
+  escaped_escaper : (fn(self : *Self, start : i32, end : i32) -> unit)(
+    escape_html_escaper_buf(addr_of(self.*.buf), self.*.src_ptr, start, end)
+  ),
+  // -------------------------------------------------------------------
+  // crossnote's code-block role and colon-fence renderers
+  // -------------------------------------------------------------------
+  // renderCodeBlockToken (src/custom-markdown-it-features/code-fences.ts):
+  // <pre data-role="codeBlock" data-info="…" data-parsed-info="…"
+  // data-normalized-info="…">, everything escaped with html-escaper's
+  // `escape`, no <code> element. `data-source-line` is emitted only when the
+  // parsed attributes carry it (the caller typed {data-source-line="N"} into
+  // the info string); the source map keeps out of this renderer.
+  code_block_role_open : (fn(self : *Self, raw_info : &String) -> unit)({
+    (info : String) = js_trimmed(raw_info);
+    (parsed : BlockInfo) = parse_block_info(raw_info);
+    (normalized : BlockInfo) = normalize_block_info(&parsed);
+    (mut(parsed_json) : String) = block_info_json(&parsed);
+    (mut(normalized_json) : String) = block_info_json(&normalized);
+    self.*.lit("<pre data-role=\"codeBlock\" data-info=\"");
+    escape_html_escaper_string(addr_of(self.*.buf), &info);
+    self.*.lit("\" data-parsed-info=\"");
+    escape_html_escaper_string(addr_of(self.*.buf), &parsed_json);
+    self.*.lit("\" data-normalized-info=\"");
+    escape_html_escaper_string(addr_of(self.*.buf), &normalized_json);
+    // the template puts a space before the optional attribute and `>`
+    self.*.lit("\" ");
+    (dsl_idx : i32) = attrs_find(&parsed.attributes, "data-source-line");
+    if(dsl_idx >= i32(0), {
+      self.*.lit("data-source-line=\"");
+      (value : String) = attr_value_to_string(&parsed.attributes.values(usize(dsl_idx)));
+      append_string(addr_of(self.*.buf), &value);
+      self.*.lit("\"");
+    });
+    _ := self.*.buf.push(u8(0x3E)); // >
+  }),
+  // The role fence's `</pre>`: recorded so close_list_item knows whether the
+  // fence was the last thing rendered in its list item
+  code_block_role_close : (fn(self : *Self) -> unit)({
+    self.*.lit("</pre>");
+    self.*._code_block_role_end = self.*.buf.len();
+  }),
+  // crossnote's colon_div_open renderer: <div class="…" id="…"
+  // data-source-line="…" …> over the info string parsed as block info
+  colon_div_open : (fn(self : *Self, info : &String, source_line : &String, has_source_line : bool) -> unit)({
+    self.*.lit("<div");
+    (parsed : BlockInfo) = parse_block_info(info);
+    // classes: (attributes.class ?? language).toString().split(/\s+/), the
+    // empties dropped; parseBlockInfo always leaves a class key
+    mut(classes) := ArrayList(String).new();
+    (class_idx : i32) = attrs_find(&parsed.attributes, "class");
+    if(class_idx >= i32(0), {
+      match(
+        &parsed.attributes.values(usize(class_idx)),
+        .Str(s) => {
+          if(s.len() > usize(0), {
+            split_ws_classes(s, &mut classes);
+          });
+        },
+        _ => () // a non-string class crashes crossnote's `.split`
+      );
+    });
+    if(classes.len() > usize(0), {
+      mut(joined) := String.new();
+      (mut(i) : usize) = usize(0);
+      while(i < classes.len(), {
+        if(i > usize(0), {
+          joined.push_str(" ");
+        });
+        joined.push_str(classes(i).as_str());
+        i = (i + usize(1));
+      });
+      self.*.lit(" class=\"");
+      escape_html_string(addr_of(self.*.buf), &joined);
+      self.*.lit("\"");
+    });
+    (id_idx : i32) = attrs_find(&parsed.attributes, "id");
+    if(id_idx >= i32(0), {
+      match(
+        &parsed.attributes.values(usize(id_idx)),
+        .Str(s) => {
+          if(s.len() > usize(0), {
+            self.*.lit(" id=\"");
+            escape_html_string(addr_of(self.*.buf), s);
+            self.*.lit("\"");
+          });
+        },
+        other => {
+          // JS truthiness decides whether the id renders at all
+          if(_attr_is_truthy(other), {
+            (value : String) = attr_value_to_string(other);
+            self.*.lit(" id=\"");
+            escape_html_string(addr_of(self.*.buf), &value);
+            self.*.lit("\"");
+          });
+        }
+      );
+    });
+    if(has_source_line, {
+      self.*.lit(" data-source-line=\"");
+      append_string(addr_of(self.*.buf), source_line);
+      self.*.lit("\"");
+    });
+    // every other attribute in the object's key order
+    (mut(i) : usize) = usize(0);
+    while(i < parsed.attributes.keys.len(), {
+      if((parsed.attributes.keys(i).as_str() != "class") && (parsed.attributes.keys(i).as_str() != "id"), {
+        self.*.lit(" ");
+        escape_html_string(addr_of(self.*.buf), &parsed.attributes.keys(i));
+        self.*.lit("=\"");
+        (value : String) = attr_value_to_string(&parsed.attributes.values(i));
+        escape_html_string(addr_of(self.*.buf), &value);
+        self.*.lit("\"");
+      });
+      i = (i + usize(1));
+    });
+    self.*.lit(">\n");
+  }),
+  colon_div_close : (fn(self : *Self) -> unit)(
+    self.*.lit("</div>\n")
+  ),
   // Raw HTML block
   html_block : (fn(self : *Self, start : i32, end : i32) -> unit)({
     self.*.raw(start, end);

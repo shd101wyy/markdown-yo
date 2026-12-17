@@ -12,12 +12,14 @@ import("std/string");
 { HtmlRenderer, _write_i32 } :: import("../renderer.yo");
 { BlockState } :: import("./state.yo");
 { is_space, append_lit } :: import("../common/utils.yo");
+{ String } :: import("std/string");
 
 // Forward declarations of block rules
 { block_heading } :: import("./heading.yo");
 { block_lheading } :: import("./lheading.yo");
 { block_code } :: import("./code.yo");
 { block_fence } :: import("./fence.yo");
+{ find_colon_fence, is_colon_fence_code, colon_div_source_line, render_colon_fence_code } :: import("./colon-fence.yo");
 { block_hr } :: import("./hr.yo");
 { block_blockquote, blockquote_find_end } :: import("./blockquote.yo");
 { check_callout_marker, is_known_callout_type } :: import("./callout.yo");
@@ -92,6 +94,56 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
         matched = block_code(state, line, end_line, false);
       });
 
+      // 2b. Colon fence — :::name … ::: (crossnote's colon-fenced-code-blocks)
+      if(!matched && state.*.options.*.enable_colon_fence, {
+        (cf_marker_len : i32) = i32(0);
+        (cf_info_start : i32) = i32(0);
+        (cf_info_end : i32) = i32(0);
+        (cf_next_line : i32) = i32(0);
+        (mut(cf_have_end) : bool) = false;
+        if(find_colon_fence(
+          state,
+          line,
+          end_line,
+          addr_of(cf_marker_len),
+          addr_of(cf_info_start),
+          addr_of(cf_info_end),
+          addr_of(cf_next_line),
+          addr_of(cf_have_end)
+        ), {
+          (mut(cf_info_list) : ArrayList(u8)) = ArrayList(u8).with_capacity(usize(cf_info_end - cf_info_start));
+          cf_info_list.extend_from_ptr(state.*.src_ptr.add(usize(cf_info_start)), usize(cf_info_end - cf_info_start));
+          (mut(cf_info) : String) = String.from_bytes(cf_info_list);
+          if(is_colon_fence_code(&cf_info), {
+            // Code/diagram fence path — a single token whose content is the
+            // inner text (no further markdown parsing)
+            render_colon_fence_code(state, line, &cf_info, cf_info_start, line + i32(1), cf_next_line);
+          }, {
+            // Fenced-div path — open, the inner lines parsed as block
+            // markdown, close. Save and restore the parse state the same way
+            // the blockquote rule does so unclosed fences end cleanly.
+            (cf_source_line : String) = colon_div_source_line(&cf_info);
+            state.*.renderer.*.set_source_line(line);
+            state.*.renderer.*.colon_div_open(&cf_info, &cf_source_line, cf_source_line.len() > usize(0));
+            state.*.level = (state.*.level + i32(1));
+            (cf_old_parent : ParentType) = state.*.parent_type;
+            (cf_old_line_max : i32) = state.*.line_max;
+            state.*.parent_type = .ColonDiv;
+            state.*.line_max = cf_next_line;
+            recur(state, line + i32(1), cf_next_line);
+            state.*.parent_type = cf_old_parent;
+            state.*.line_max = cf_old_line_max;
+            state.*.renderer.*.colon_div_close();
+            state.*.level = (state.*.level - i32(1));
+          });
+          state.*.line = cond(
+            cf_have_end => (cf_next_line + i32(1)),
+            true => cf_next_line
+          );
+          matched = true;
+        });
+      });
+
       // 3. Fence (``` / ~~~)
       if(!matched, {
         matched = block_fence(state, line, end_line, false);
@@ -142,12 +194,14 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
             // Emit open tag with type and title
             state.*.renderer.*.set_source_line(line);
             state.*.renderer.*.admonition_open(adm_type_start, adm_type_end, adm_title_start, adm_title_end, adm_collapsible);
+            state.*.level = (state.*.level + i32(1));
 
             // Recursive parse of admonition body
             recur(state, line + i32(1), adm_next);
 
             // Emit close tag
             state.*.renderer.*.admonition_close(adm_collapsible);
+            state.*.level = (state.*.level - i32(1));
 
             state.*.parent_type = adm_old_parent;
             state.*.line_max = adm_old_line_max;
@@ -225,6 +279,9 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
             state.*.renderer.*.set_source_line(line);
             state.*.renderer.*.open_blockquote();
           });
+          // markdown-it's state.level counts the open nesting tokens; the
+          // colon fence rule reads it to stay a top-level construct
+          state.*.level = (state.*.level + i32(1));
           state.*.parent_type = .Blockquote;
           state.*.line_max = bq_end;
           state.*.blk_indent = i32(0);
@@ -243,6 +300,7 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
           }, {
             state.*.renderer.*.close_blockquote();
           });
+          state.*.level = (state.*.level - i32(1));
           state.*.line_max = old_line_max;
           state.*.parent_type = old_parent_type;
           state.*.line = inner_end;
@@ -317,6 +375,7 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
           }, {
             state.*.renderer.*.open_unordered_list();
           });
+          state.*.level = (state.*.level + i32(1));
 
           // Record buffer position AFTER the list open tag
           // so mark_tight_paragraphs scans only list item contents (depth 0 = direct children)
@@ -367,6 +426,7 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
 
             // Open list item
             state.*.renderer.*.open_list_item();
+            state.*.level = (state.*.level + i32(1));
 
             // Save state
             (item_old_tight : bool) = state.*.tight;
@@ -411,6 +471,7 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
 
             // Close list item
             state.*.renderer.*.close_list_item();
+            state.*.level = (state.*.level - i32(1));
 
             list_next = state.*.line;
 
@@ -466,6 +527,7 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
           }, {
             state.*.renderer.*.close_unordered_list();
           });
+          state.*.level = (state.*.level - i32(1));
 
           state.*.line = list_next;
           state.*.parent_type = list_old_parent;
@@ -544,6 +606,7 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
                 // Open <dl>
                 state.*.renderer.*.set_source_line(line);
                 state.*.renderer.*.dl_open();
+                state.*.level = (state.*.level + i32(1));
                 (dl_buf_start : usize) = state.*.renderer.*.buf_pos();
 
                 (dl_old_parent : ParentType) = state.*.parent_type;
@@ -556,6 +619,7 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
                   // Emit <dt> with inline content of the term line
                   state.*.renderer.*.set_source_line(dl_dt_line);
                   state.*.renderer.*.dt_open();
+                  state.*.level = (state.*.level + i32(1));
                   (dt_bm : i32) = state.bm(dl_dt_line);
                   (dt_ts : i32) = state.ts(dl_dt_line);
                   (dt_em : i32) = state.em(dl_dt_line);
@@ -567,12 +631,14 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
                   });
                   inline_parse_range(addr_of(state.*._inline_state), state.*.src_ptr, dt_content_start, dt_content_end);
                   state.*.renderer.*.dt_close();
+                  state.*.level = (state.*.level - i32(1));
 
                   // Inner loop: consume all <dd> definitions for this term
                   (mut(dd_done) : bool) = false;
                   while(!dd_done, {
                     state.*.renderer.*.set_source_line(dl_dd_line);
                     state.*.renderer.*.dd_open();
+                    state.*.level = (state.*.level + i32(1));
 
                     // Calculate content offset — skip spaces after marker pos
                     (mut(dd_pos) : i32) = dl_content_start;
@@ -630,6 +696,7 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
                     state.*.dd_indent = dd_old_dd_indent;
 
                     state.*.renderer.*.dd_close();
+                    state.*.level = (state.*.level - i32(1));
 
                     dl_next_line = state.*.line;
 
@@ -702,6 +769,7 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
 
                 // Close </dl>
                 state.*.renderer.*.dl_close();
+                state.*.level = (state.*.level - i32(1));
                 state.*.line = dl_next_line;
                 state.*.parent_type = dl_old_parent;
 
@@ -993,8 +1061,11 @@ _render_footnote_section :: (fn(state : *BlockState) -> unit)({
       state.*.parent_type = .Root;
       state.*.line_max = fn_line_end;
 
-      // Parse footnote content
+      // Parse footnote content — inside markdown-it's footnote_reference_open
+      // token, so the nesting level is one deeper than the footnote section's
+      state.*.level = (state.*.level + i32(1));
       block_tokenize(state, fn_line_start, fn_line_end);
+      state.*.level = (state.*.level - i32(1));
 
       // Restore state
       (state.*._bm.add(usize(fn_line_start))).* = old_bm;

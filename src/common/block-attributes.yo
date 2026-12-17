@@ -160,12 +160,12 @@ attrs_delete :: (fn(attrs : &mut BlockAttributes, idx : usize) -> unit)({
 // Reading text as JavaScript does
 // ---------------------------------------------------------------------------
 // The code points JavaScript's `\s` and `trim()` treat as whitespace
-_is_js_space_cp :: (fn(cp : i32) -> bool)(
+js_space_cp :: (fn(cp : i32) -> bool)(
   (cp == i32(0xA0)) || (cp == i32(0x1680)) || (cp == i32(0x2028)) || (cp == i32(0x2029)) || (cp == i32(0x202F)) || (cp == i32(0x205F)) || (cp == i32(0x3000)) || (cp == i32(0xFEFF)) || ((cp >= i32(0x2000)) && (cp <= i32(0x200A)))
 );
 
 // The byte length of the code point whose lead byte is `lead`
-_cp_width :: (fn(lead : u8) -> usize)(usize(utf8_byte_len(lead)));
+cp_width :: (fn(lead : u8) -> usize)(usize(utf8_byte_len(lead)));
 
 // The code point at byte `i` of `text`, read as `read_utf8_codepoint` reads it
 _cp_at :: (fn(text : &String, i : usize) -> i32)({
@@ -193,11 +193,11 @@ _cp_at :: (fn(text : &String, i : usize) -> i32)({
 });
 
 // Whether the code point at byte `i` of `text` is JavaScript whitespace
-_is_js_space :: (fn(text : &String, i : usize) -> bool)({
+js_space_at :: (fn(text : &String, i : usize) -> bool)({
   (c : u8) = text.byte_at(i);
   cond(
     (c < u8(0x80)) => ((c == u8(0x20)) || ((c >= u8(0x09)) && (c <= u8(0x0D)))),
-    true => _is_js_space_cp(_cp_at(text, i))
+    true => js_space_cp(_cp_at(text, i))
   )
 });
 
@@ -211,15 +211,15 @@ _last_cp_start :: (fn(text : &String, end : usize) -> usize)({
 });
 
 // `text` without the whitespace at either end
-_js_trimmed :: (fn(text : &String) -> String)({
+js_trimmed :: (fn(text : &String) -> String)({
   (mut(start) : usize) = usize(0);
   (mut(end) : usize) = text.len();
-  while((start < end) && _is_js_space(text, start), {
-    start = (start + _cp_width(text.byte_at(start)));
+  while((start < end) && js_space_at(text, start), {
+    start = (start + cp_width(text.byte_at(start)));
   });
   while(end > start, {
     (last : usize) = _last_cp_start(text, end);
-    if(!_is_js_space(text, last), {
+    if(!js_space_at(text, last), {
       break;
     });
     end = last;
@@ -499,7 +499,7 @@ _extract_word :: (fn(text : &String, start : usize, out : &mut String) -> usize)
   (mut(depth) : i32) = i32(0);
   while(i < len, {
     (c : u8) = text.byte_at(i);
-    if((c == u8(0x2C)) || (c == u8(0x3B)) || (c == u8(0x3D)) || _is_js_space(text, i), {
+    if((c == u8(0x2C)) || (c == u8(0x3B)) || (c == u8(0x3D)) || js_space_at(text, i), {
       break;
     });
     if(c == u8(0x5B), {
@@ -566,7 +566,7 @@ _extract_array :: (fn(text : &String, start : usize, items : &mut ArrayList(Attr
     });
     (node : ScannedNode) = _scan_node(text, i);
     if(node.kind == _NODE_NONE, {
-      i = (i + _cp_width(text.byte_at(i)));
+      i = (i + cp_width(text.byte_at(i)));
     }, {
       (node_end : usize) = node.end;
       _ := items.push(_node_value(node));
@@ -658,7 +658,7 @@ _parse_step :: (fn(attrs : &mut BlockAttributes, pending : &mut String, has_pend
   (node : ScannedNode) = _scan_node(src, i);
   if(node.kind == _NODE_NONE, {
     // skipping one character if it is not known, for soft error handling
-    return(i + _cp_width(src.byte_at(i)));
+    return(i + cp_width(src.byte_at(i)));
   });
   (node_end : usize) = node.end;
   (value : AttrValue) = cond(has_pending.* => _node_value(node), true => _raw_value(node));
@@ -688,7 +688,7 @@ _parse_step :: (fn(attrs : &mut BlockAttributes, pending : &mut String, has_pend
 parse_block_attributes :: (fn(text : &String) -> BlockAttributes)({
   mut(attrs) := new_block_attributes();
   // remove surrounding { } if they exist
-  mut(src) := _js_trimmed(text);
+  mut(src) := js_trimmed(text);
   if((src.len() >= usize(2)) && (src.byte_at(usize(0)) == u8(0x7B)) && (src.byte_at(src.len() - usize(1)) == u8(0x7D)), {
     src = src.substring(usize(1), src.len() - usize(1));
   });
@@ -1033,7 +1033,7 @@ _snake_char :: (fn(text : &String, i : usize, end : &mut usize, closed : &mut bo
     return(i32(-1));
   });
   (x : i32) = nfc_letter(_cp_at(text, i));
-  end.* = (i + _cp_width(text.byte_at(i)));
+  end.* = (i + cp_width(text.byte_at(i)));
   if(!(_is_snake_lower(x) || _is_snake_upper(x)), {
     return(x);
   });
@@ -1051,7 +1051,7 @@ _snake_char :: (fn(text : &String, i : usize, end : &mut usize, closed : &mut bo
       break;
     });
     _ := marks.push(m);
-    end.* = (end.* + _cp_width(text.byte_at(end.*)));
+    end.* = (end.* + cp_width(text.byte_at(end.*)));
   });
   cond(
     (marks.len() == usize(0)) => cur,
@@ -1212,7 +1212,7 @@ _append_kept :: (fn(out : &mut String, text : &String, start : usize, end : usiz
         out.push_byte(u8(0x80) | u8(kept & i32(0x3F)));
       });
     });
-    i = (i + _cp_width(text.byte_at(i)));
+    i = (i + cp_width(text.byte_at(i)));
   });
 });
 
@@ -1230,7 +1230,7 @@ _push_part :: (fn(out : &mut String, text : &String, start : usize, end : usize,
 });
 
 snake_case :: (fn(key : &String) -> String)({
-  (normal : String) = _js_trimmed(key);
+  (normal : String) = js_trimmed(key);
   mut(out) := String.new();
   (mut(i) : usize) = usize(0);
   (mut(is_first) : bool) = true;
@@ -1238,12 +1238,12 @@ snake_case :: (fn(key : &String) -> String)({
     // a key with a space in it splits at its whitespace
     normal.contains(" ") => {
       while(i < normal.len(), {
-        if(_is_js_space(&normal, i), {
-          i = (i + _cp_width(normal.byte_at(i)));
+        if(js_space_at(&normal, i), {
+          i = (i + cp_width(normal.byte_at(i)));
         }, {
           (start : usize) = i;
-          while((i < normal.len()) && !_is_js_space(&normal, i), {
-            i = (i + _cp_width(normal.byte_at(i)));
+          while((i < normal.len()) && !js_space_at(&normal, i), {
+            i = (i + cp_width(normal.byte_at(i)));
           });
           _push_part(&mut out, &normal, start, i, is_first);
           is_first = false;
@@ -1301,5 +1301,9 @@ export(
   js_number_to_string,
   json_string,
   json_value,
-  snake_case
+  snake_case,
+  js_space_cp,
+  js_space_at,
+  cp_width,
+  js_trimmed
 );

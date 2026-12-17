@@ -204,6 +204,7 @@ ParentType :: enum(
   List,
   DefList,
   Admonition,
+  ColonDiv,
   Paragraph
 );
 derive(ParentType, Copy, Clone);

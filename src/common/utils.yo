@@ -333,6 +333,129 @@ escape_html_string :: (fn(out : *ArrayList(u8), s : &String) -> unit)({
   });
 });
 
+// ============================================================================
+// html-escaper's escape — the escape crossnote's code-block role renderer
+// ============================================================================
+// The `html-escaper` package escapes the apostrophe too (&#39;), which
+// markdown-it's escapeHtml (the tables above) does not. Same scan, one extra
+// entry: 1 = &amp; 2 = &lt; 3 = &gt; 4 = &#39; 5 = &quot;
+(mut(_html_escaper_table_ptr) : Option(*u8)) = .None;
+
+_init_html_escaper_table :: (fn() -> *u8)({
+  (ptr : *u8) = match(
+    unsafe(calloc(usize(256), usize(1))),
+    .Some(p) => (*u8)(p),
+    .None => {
+      assert(false, "calloc failed");
+      (*u8)("")
+    }
+  );
+  (ptr.add(usize(0x26))).* = u8(1); // &
+  (ptr.add(usize(0x3C))).* = u8(2); // <
+  (ptr.add(usize(0x3E))).* = u8(3); // >
+  (ptr.add(usize(0x27))).* = u8(4); // '
+  (ptr.add(usize(0x22))).* = u8(5); // "
+  ptr
+});
+
+_get_html_escaper_table :: (fn() -> *u8)(
+  match(
+    _html_escaper_table_ptr,
+    .Some(p) => p,
+    .None => {
+      (p : *u8) = _init_html_escaper_table();
+      _html_escaper_table_ptr = .Some(p);
+      p
+    }
+  )
+);
+
+_escape_escaper_buf :: (fn(out : *ArrayList(u8), src_ptr : *u8, start : i32, end : i32) -> unit)({
+  (input_len : i32) = (end - start);
+  if(input_len <= i32(0), {
+    return();
+  });
+  (needed : usize) = usize(input_len + (input_len / i32(8)) + i32(64));
+  (cur_len : usize) = out.*.len();
+  out.*.ensure_total_capacity(needed + cur_len);
+  (esc_table : *u8) = _get_html_escaper_table();
+  (mut(i) : i32) = start;
+  (mut(run_start) : i32) = start;
+
+  while(i < end, {
+    while((i + i32(7)) < end, {
+      (w : u64) = (*u64)(src_ptr.add(usize(i))).*;
+      (e0 : u8) = (esc_table.add(usize(u8(w)))).*;
+      (e1 : u8) = (esc_table.add(usize(u8(w >> u64(8))))).*;
+      (e2 : u8) = (esc_table.add(usize(u8(w >> u64(16))))).*;
+      (e3 : u8) = (esc_table.add(usize(u8(w >> u64(24))))).*;
+      (e4 : u8) = (esc_table.add(usize(u8(w >> u64(32))))).*;
+      (e5 : u8) = (esc_table.add(usize(u8(w >> u64(40))))).*;
+      (e6 : u8) = (esc_table.add(usize(u8(w >> u64(48))))).*;
+      (e7 : u8) = (esc_table.add(usize(u8(w >> u64(56))))).*;
+      (any : u8) = (e0 | e1 | e2 | e3 | e4 | e5 | e6 | e7);
+      if(any != u8(0), {
+        break;
+      });
+      i = (i + i32(8));
+    });
+    if(i >= end, {
+      break;
+    });
+    (ch : u8) = (src_ptr.add(usize(i))).*;
+    (esc_idx : u8) = (esc_table.add(usize(ch))).*;
+    if(esc_idx != u8(0), {
+      if(i > run_start, {
+        out.*.extend_from_ptr(src_ptr.add(usize(run_start)), usize(i - run_start));
+      });
+      cond(
+        (esc_idx == u8(1)) => out.*.extend_from_ptr((*u8)("&amp;"), usize(5)),
+        (esc_idx == u8(2)) => out.*.extend_from_ptr((*u8)("&lt;"), usize(4)),
+        (esc_idx == u8(3)) => out.*.extend_from_ptr((*u8)("&gt;"), usize(4)),
+        (esc_idx == u8(4)) => out.*.extend_from_ptr((*u8)("&#39;"), usize(5)),
+        true => out.*.extend_from_ptr((*u8)("&quot;"), usize(6))
+      );
+      run_start = (i + i32(1));
+    });
+    i = (i + i32(1));
+  });
+  if(end > run_start, {
+    out.*.extend_from_ptr(src_ptr.add(usize(run_start)), usize(end - run_start));
+  });
+});
+
+// Append source bytes [start, end) escaped as html-escaper's `escape` does
+escape_html_escaper_buf :: (fn(out : *ArrayList(u8), src_ptr : *u8, start : i32, end : i32) -> unit)(
+  _escape_escaper_buf(out, src_ptr, start, end)
+);
+
+// Append a String escaped as html-escaper's `escape` does, reading it in place
+escape_html_escaper_string :: (fn(out : *ArrayList(u8), s : &String) -> unit)({
+  (n : usize) = s.len();
+  if(n == usize(0), {
+    return();
+  });
+  (needed : usize) = (n + (n / usize(8)) + usize(64));
+  out.*.ensure_total_capacity(needed + out.*.len());
+  (esc_table : *u8) = _get_html_escaper_table();
+  (mut(i) : usize) = usize(0);
+  while(i < n, {
+    (ch : u8) = s.byte_at(i);
+    (esc_idx : u8) = (esc_table.add(usize(ch))).*;
+    cond(
+      (esc_idx == u8(0)) => {
+        _ := out.*.push(ch);
+      },
+      (esc_idx == u8(1)) => out.*.extend_from_ptr((*u8)("&amp;"), usize(5)),
+      (esc_idx == u8(2)) => out.*.extend_from_ptr((*u8)("&lt;"), usize(4)),
+      (esc_idx == u8(3)) => out.*.extend_from_ptr((*u8)("&gt;"), usize(4)),
+      (esc_idx == u8(4)) => out.*.extend_from_ptr((*u8)("&#39;"), usize(5)),
+      true => out.*.extend_from_ptr((*u8)("&quot;"), usize(6))
+    );
+    i = (i + usize(1));
+  });
+});
+
 export(
   is_space,
   is_white_space,
@@ -346,5 +469,7 @@ export(
   append_lit,
   string_bytes,
   append_string,
-  escape_html_string
+  escape_html_string,
+  escape_html_escaper_buf,
+  escape_html_escaper_string
 );

@@ -7,6 +7,7 @@ pragma(Pragma.AllowUnsafe);
 { BlockState } :: import("./state.yo");
 { block_heading } :: import("./heading.yo");
 { block_fence } :: import("./fence.yo");
+{ check_colon_fence } :: import("./colon-fence.yo");
 { block_hr } :: import("./hr.yo");
 { block_blockquote } :: import("./blockquote.yo");
 { block_list } :: import("./list.yo");
@@ -93,6 +94,11 @@ _try_block_terminate :: (fn(state : *BlockState, line : i32, end_line : i32) -> 
     return(false);
   });
 
+  // Colon fence (:::)
+  if(state.*.options.*.enable_colon_fence && check_colon_fence(state, line), {
+    return(true);
+  });
+
   // Fence
   if(block_fence(state, line, end_line, true), {
     return(true);
@@ -148,6 +154,11 @@ _try_list_terminate :: (fn(state : *BlockState, line : i32, end_line : i32) -> b
     return(false);
   });
 
+  // Colon fence (:::) — the rule's alt chain includes 'list', though inside a
+  // list the level check keeps it from ever matching
+  if(state.*.options.*.enable_colon_fence && check_colon_fence(state, line), {
+    return(true);
+  });
   if(block_fence(state, line, end_line, true), {
     return(true);
   });

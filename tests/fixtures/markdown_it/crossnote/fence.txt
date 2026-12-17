@@ -1,0 +1,194 @@
+{"opts":{"breaks":false,"linkify":false},"yo":["--html","--code-block-role"],"note":"crossnote's fence renderer: <pre data-role=codeBlock ...> with the info string parsed as block info"}
+
+plain fence
+.
+```
+plain
+```
+.
+<pre data-role="codeBlock" data-info="" data-parsed-info="{&quot;language&quot;:&quot;&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;&quot;}}" >plain
+</pre>
+\ No newline at end of output
+.
+language fence
+.
+```js
+x
+```
+.
+<pre data-role="codeBlock" data-info="js" data-parsed-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" >x
+</pre>
+\ No newline at end of output
+.
+language with extra words
+.
+```javascript something else here
+x
+```
+.
+<pre data-role="codeBlock" data-info="javascript something else here" data-parsed-info="{&quot;language&quot;:&quot;javascript&quot;,&quot;attributes&quot;:{&quot;something&quot;:true,&quot;else&quot;:true,&quot;here&quot;:true,&quot;class&quot;:&quot;javascript&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;javascript&quot;,&quot;attributes&quot;:{&quot;something&quot;:true,&quot;else&quot;:true,&quot;here&quot;:true,&quot;class&quot;:&quot;javascript&quot;}}" >x
+</pre>
+\ No newline at end of output
+.
+fence with brace attributes
+.
+```js {.red}
+x
+```
+.
+<pre data-role="codeBlock" data-info="js {.red}" data-parsed-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js red&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js red&quot;}}" >x
+</pre>
+\ No newline at end of output
+.
+fence with transformer-injected source line
+.
+```js {data-source-line="3"}
+x
+```
+.
+<pre data-role="codeBlock" data-info="js {data-source-line=&quot;3&quot;}" data-parsed-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;data-source-line&quot;:&quot;3&quot;,&quot;class&quot;:&quot;js&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;data-source-line&quot;:&quot;3&quot;,&quot;class&quot;:&quot;js&quot;}}" data-source-line="3">x
+</pre>
+\ No newline at end of output
+.
+fence with attrs and source line
+.
+```python {.cls #id line_numbers=true data-source-line="7"}
+x
+```
+.
+<pre data-role="codeBlock" data-info="python {.cls #id line_numbers=true data-source-line=&quot;7&quot;}" data-parsed-info="{&quot;language&quot;:&quot;python&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;python cls&quot;,&quot;id&quot;:&quot;id&quot;,&quot;line_numbers&quot;:true,&quot;data-source-line&quot;:&quot;7&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;python&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;python cls&quot;,&quot;id&quot;:&quot;id&quot;,&quot;line_numbers&quot;:true,&quot;data-source-line&quot;:&quot;7&quot;}}" data-source-line="7">x
+</pre>
+\ No newline at end of output
+.
+fence with options object
+.
+```js {cmd: node, output: html}
+console.log(1)
+```
+.
+<pre data-role="codeBlock" data-info="js {cmd: node, output: html}" data-parsed-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;cmd:&quot;:true,&quot;node&quot;:true,&quot;output:&quot;:true,&quot;html&quot;:true,&quot;class&quot;:&quot;js&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;node&quot;:true,&quot;html&quot;:true,&quot;class&quot;:&quot;js&quot;,&quot;cmd&quot;:true,&quot;output&quot;:true}}" >console.log(1)
+</pre>
+\ No newline at end of output
+.
+fence with quoted string
+.
+```js {title="a b c"}
+x
+```
+.
+<pre data-role="codeBlock" data-info="js {title=&quot;a b c&quot;}" data-parsed-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;title&quot;:&quot;a b c&quot;,&quot;class&quot;:&quot;js&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;title&quot;:&quot;a b c&quot;,&quot;class&quot;:&quot;js&quot;}}" >x
+</pre>
+\ No newline at end of output
+.
+math fence
+.
+```math
+x^2
+```
+.
+<pre data-role="codeBlock" data-info="math" data-parsed-info="{&quot;language&quot;:&quot;math&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;math&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;math&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;math&quot;}}" >x^2
+</pre>
+\ No newline at end of output
+.
+mermaid fence
+.
+```mermaid
+graph TD
+A --> B
+```
+.
+<pre data-role="codeBlock" data-info="mermaid" data-parsed-info="{&quot;language&quot;:&quot;mermaid&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;mermaid&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;mermaid&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;mermaid&quot;}}" >graph TD
+A --&gt; B
+</pre>
+\ No newline at end of output
+.
+empty info
+.
+```
+x
+```
+.
+<pre data-role="codeBlock" data-info="" data-parsed-info="{&quot;language&quot;:&quot;&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;&quot;}}" >x
+</pre>
+\ No newline at end of output
+.
+tilde fence
+.
+~~~ruby
+puts 1
+~~~
+.
+<pre data-role="codeBlock" data-info="ruby" data-parsed-info="{&quot;language&quot;:&quot;ruby&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;ruby&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;ruby&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;ruby&quot;}}" >puts 1
+</pre>
+\ No newline at end of output
+.
+fence with html-looking content
+.
+```html
+<div onclick="x()"><script>a</script></div>
+```
+.
+<pre data-role="codeBlock" data-info="html" data-parsed-info="{&quot;language&quot;:&quot;html&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;html&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;html&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;html&quot;}}" >&lt;div onclick=&quot;x()&quot;&gt;&lt;script&gt;a&lt;/script&gt;&lt;/div&gt;
+</pre>
+\ No newline at end of output
+.
+fence in list
+.
+- item
+
+  ```js
+  a
+  ```
+
+- next
+.
+<ul>
+<li>
+<p>item</p>
+<pre data-role="codeBlock" data-info="js" data-parsed-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" >a
+</pre>
+</li>
+<li>
+<p>next</p>
+</li>
+</ul>
+.
+unclosed fence
+.
+```js
+x
+.
+<pre data-role="codeBlock" data-info="js" data-parsed-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" >x
+</pre>
+\ No newline at end of output
+.
+fence with special chars in info
+.
+```c++ {a="&quot;" b='<x>'}
+x
+```
+.
+<pre data-role="codeBlock" data-info="c++ {a=&quot;&amp;quot;&quot; b=&#39;&lt;x&gt;&#39;}" data-parsed-info="{&quot;language&quot;:&quot;c++&quot;,&quot;attributes&quot;:{&quot;a&quot;:&quot;&amp;quot;&quot;,&quot;b&quot;:&quot;&lt;x&gt;&quot;,&quot;class&quot;:&quot;c++&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;c++&quot;,&quot;attributes&quot;:{&quot;a&quot;:&quot;&amp;quot;&quot;,&quot;b&quot;:&quot;&lt;x&gt;&quot;,&quot;class&quot;:&quot;c++&quot;}}" >x
+</pre>
+\ No newline at end of output
+.
+fence with class only
+.
+```{.class1}
+x
+```
+.
+<pre data-role="codeBlock" data-info="{.class1}" data-parsed-info="{&quot;language&quot;:&quot;class1&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;class1&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;class1&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;class1&quot;}}" >x
+</pre>
+\ No newline at end of output
+.
+fence line with leading spaces
+.
+  ```js
+  x
+  ```
+.
+<pre data-role="codeBlock" data-info="js" data-parsed-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" >x
+</pre>
+\ No newline at end of output
+.

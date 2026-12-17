@@ -14,6 +14,7 @@ pragma(Pragma.AllowUnsafe);
 { unescaped_slice, unescaped_slice_buf } :: import("../common/unescape.yo");
 { is_white_space, is_punct_char, is_md_ascii_punct, escape_html_buf, append_string } :: import("../common/utils.yo");
 { AttrPair } :: import("./state.yo");
+{ BlockAttributes } :: import("../common/block-attributes.yo");
 { apply_curly_attributes } :: import("./attributes.yo");
 { try_render_embedding } :: import("./embedding.yo");
 { html5_embed_render, html5_embed_plan, html5_embed_filter_pairs } :: import("./html5-embed.yo");
@@ -519,7 +520,8 @@ _set_token_attrs :: (fn(renderer : *HtmlRenderer, state : *InlineState, tok_idx 
   if((state.*.attr_cursor < n) && (state.*.attr_pairs(usize(state.*.attr_cursor)).token_idx == tok_idx), {
     (pair : AttrPair) = state.*.attr_pairs(usize(state.*.attr_cursor));
     state.*.attr_cursor = (state.*.attr_cursor + i32(1));
-    renderer.*.set_pending_attrs(state.*.stored_ptr(pair.str_idx), state.*.stored_len(pair.str_idx));
+    (attrs : BlockAttributes) = state.*.attr_values(usize(pair.values_idx)).clone();
+    renderer.*.set_pending_attrs(&attrs);
   });
 });
 
@@ -682,7 +684,9 @@ _emit_inline_token :: (fn(renderer : *HtmlRenderer, tok : *InlineToken, tok_idx 
         // An html5 media embed instead of the link (the plan pass stores the
         // media type in markup_len) — the description is the first child's
         // merged text: the range it recorded, or the stored bytes when the
-        // run skipped a backslash
+        // run skipped a backslash. The written attributes are not the
+        // embed's: they belong to no tag.
+        renderer.*.drop_pending_attrs();
         if(tok.*.content_idx >= i32(0), {
           (dp : *u8) = state.*.stored_ptr(tok.*.content_idx);
           (dl : i32) = state.*.stored_len(tok.*.content_idx);
@@ -720,7 +724,9 @@ _emit_inline_token :: (fn(renderer : *HtmlRenderer, tok : *InlineToken, tok_idx 
       if(tok.*.markup_len != u8(0), {
         // An html5 media embed instead of the img tag (media type in
         // markup_len) — the description is the raw label, parsed into
-        // info_start/info_end
+        // info_start/info_end. The written attributes are not the embed's:
+        // they belong to no tag.
+        renderer.*.drop_pending_attrs();
         html5_embed_render(renderer, i32(tok.*.markup_len), addr_of(state.*._link_buf2), addr_of(state.*._link_buf1), src.add(usize(tok.*.info_start)), tok.*.info_end - tok.*.info_start, tok.*.info_start, sq_replaces, false);
       }, {
         if(tok.*.title_idx >= i32(0), {

@@ -12,7 +12,7 @@ pragma(Pragma.AllowUnsafe);
 { lookup_emoji } :: import("./data/emoji-data.yo");
 { append_mathjax_exps_text } :: import("./common/math.yo");
 { BlockInfo, parse_block_info, normalize_block_info, block_info_json, split_ws_classes } :: import("./common/block-info.yo");
-{ AttrValue, attrs_find, attr_value_to_string, js_trimmed } :: import("./common/block-attributes.yo");
+{ AttrValue, BlockAttributes, new_block_attributes, attrs_find, attr_value_to_string, js_trimmed } :: import("./common/block-attributes.yo");
 { is_fontawesome, is_fontawesome_brand } :: import("./data/fontawesome-data.yo");
 { lookup_emoji_shortcut, EMOJI_SHORTCUT_MAX_LEN } :: import("./data/emoji-shortcuts.yo");
 
@@ -1223,6 +1223,23 @@ _upper_hex_digit :: (fn(v : u8) -> u8)(
   cond((v < u8(10)) => (u8(0x30) + v), true => ((u8(0x41) + v) - u8(10)))
 );
 
+// ` value`: what markdown-it's attrJoin appends to an attribute's value.
+// Not escaped here; it is written into the tag with the value it extends.
+_append_joined :: (fn(out : *ArrayList(u8), value : &String) -> unit)({
+  _ := out.*.push(u8(0x20));
+  append_string(out, value);
+});
+
+// ` key="value"`, key and value HTML-escaped
+_append_attr :: (fn(out : *ArrayList(u8), key : &String, value : &String) -> unit)({
+  _ := out.*.push(u8(0x20));
+  escape_html_string(out, key);
+  _ := out.*.push(u8(0x3D));
+  _ := out.*.push(u8(0x22));
+  escape_html_string(out, value);
+  _ := out.*.push(u8(0x22));
+});
+
 HtmlRenderer :: struct(
   // output buffer
   buf : ArrayList(u8),
@@ -1302,11 +1319,20 @@ HtmlRenderer :: struct(
   // where markdown-it's render-time attrSet puts its data-source-line: after
   // them.
   attr_insert_pos : i32,
-  // Attribute bytes the inline render hands the next open_link/open_image:
-  // ` key="value" …`, built by the curly pass and stored in the inline
-  // state's string buffer. Consumed (or dropped) by the next open call.
-  _attrs_ptr : *u8,
+  // The curly-bracket attributes the inline render hands the next
+  // open_link/open_image: the curly pass's parsed list. Consumed (or
+  // dropped) by that call; _attrs_len >= 0 says a bundle is waiting.
+  _pending_attrs : BlockAttributes,
   _attrs_len : i32,
+  // The waiting bundle laid out for the tag being opened, as markdown-it's
+  // attrJoin leaves it: what extends the href or the src, and what extends
+  // the title (escaped bytes, each with its leading space), and
+  // ` key="value" …` for every other attribute
+  _url_join : ArrayList(u8),
+  _title_join : ArrayList(u8),
+  _other_attrs : ArrayList(u8),
+  // The written value of a `title` attribute, for an image's title
+  _title_value : String,
   // An image's attribute bytes, saved from open to close (the tag is
   // completed in close_image, after the title)
   _img_attrs : ArrayList(u8),
@@ -1358,8 +1384,12 @@ impl(
       _slice_p_start : usize(0),
       attr_insert_pos : (i32(0) - i32(1)),
       widget_spans : ArrayList(BufSpan).new(),
-      _attrs_ptr : (*u8)(""),
+      _pending_attrs : new_block_attributes(),
       _attrs_len : (i32(0) - i32(1)),
+      _url_join : ArrayList(u8).new(),
+      _title_join : ArrayList(u8).new(),
+      _other_attrs : ArrayList(u8).new(),
+      _title_value : ``,
       _img_attrs : ArrayList(u8).new(),
       markdown_renderer : _no_markdown_renderer
     )
@@ -1478,21 +1508,69 @@ impl(
       _ := unsafe(memmove((*void)(buf_ptr.add(pos)), (*void)(src_ptr), n));
     });
   }),
-  // Queue the attribute bytes of the link or image the render is about to
-  // open (a pointer into the inline state's string buffer, consumed by the
-  // next open_link/open_image call)
-  set_pending_attrs : (fn(self : *Self, ptr : *u8, len : i32) -> unit)({
-    self.*._attrs_ptr = ptr;
-    self.*._attrs_len = len;
+  // Queue the curly-bracket attributes of the link or image the render is
+  // about to open
+  set_pending_attrs : (fn(self : *Self, attrs : &BlockAttributes) -> unit)({
+    self.*._pending_attrs = attrs.clone();
+    self.*._attrs_len = i32(0);
   }),
-  // Append queued attribute bytes and clear them
-  _emit_pending_attrs : (fn(self : *Self) -> unit)({
-    if(self.*._attrs_len >= i32(0), {
-      if(self.*._attrs_len > i32(0), {
-        self.*.buf.extend_from_ptr(self.*._attrs_ptr, usize(self.*._attrs_len));
-      });
-      self.*._attrs_len = (i32(0) - i32(1));
+  // Drop the waiting bundle (the tag it was written for is not rendered)
+  drop_pending_attrs : (fn(self : *Self) -> unit)({
+    self.*._attrs_len = (i32(0) - i32(1));
+  }),
+  // Lay the waiting bundle out for an `a` (is_image false) or an `img`, as
+  // markdown-it's attrJoin leaves it on the token: a key the token already
+  // carries — href, or src, and title when there is one — extends that value
+  // with a space; every other key follows in the order written, and so does
+  // `title` when the token has none. An image's `alt` is joined onto an
+  // attribute its renderer never prints. _url_join and _title_join hold the
+  // two extensions unescaped.
+  _split_pending_attrs : (fn(self : *Self, is_image : bool, has_title : bool) -> unit)({
+    self.*._url_join.clear();
+    self.*._title_join.clear();
+    self.*._other_attrs.clear();
+    self.*._title_value = ``;
+    (href_key : &str) = "href";
+    (src_key : &str) = "src";
+    (title_key : &str) = "title";
+    (alt_key : &str) = "alt";
+    (n : usize) = self.*._pending_attrs.keys.len();
+    (mut(i) : usize) = usize(0);
+    while(i < n, {
+      (key : String) = self.*._pending_attrs.keys(i).clone();
+      (value : String) = attr_value_to_string(&self.*._pending_attrs.values(i));
+      (is_url : bool) = cond(
+        is_image => (key.as_str() == src_key.*),
+        true => (key.as_str() == href_key.*)
+      );
+      cond(
+        is_url => {
+          _append_joined(addr_of(self.*._url_join), &value);
+        },
+        (key.as_str() == title_key.*) => {
+          self.*._title_value = value;
+          if(has_title, {
+            _append_joined(addr_of(self.*._title_join), &self.*._title_value);
+          }, {
+            _append_attr(addr_of(self.*._other_attrs), &key, &self.*._title_value);
+          });
+        },
+        (is_image && (key.as_str() == alt_key.*)) => (),
+        true => {
+          _append_attr(addr_of(self.*._other_attrs), &key, &value);
+        }
+      );
+      i = (i + usize(1));
     });
+  }),
+  // Append the laid-out ` key="value" …` bytes to the output
+  _emit_other_attrs : (fn(self : *Self) -> unit)({
+    (p : *u8) = match(
+      self.*._other_attrs.ptr(),
+      .Some(q) => q,
+      .None => (*u8)("")
+    );
+    self.*.buf.extend_from_ptr(p, self.*._other_attrs.len());
   }),
   // Append HTML-escaped source bytes [start, end)
   escaped : (fn(self : *Self, start : i32, end : i32) -> unit)(
@@ -2671,16 +2749,24 @@ impl(
     });
     self.*.lit("<a href=\"");
     self.*.escaped_raw(href_buf);
-    if(title_len > i32(0), {
-      self.*.lit("\" title=\"");
-      escape_html_buf(addr_of(self.*.buf), title_ptr, i32(0), title_len);
-    });
     if(self.*._attrs_len >= i32(0), {
-      // close the quote the href or the title left open first
+      // The written attributes join the href and the title, the rest follow
+      self.*._attrs_len = (i32(0) - i32(1));
+      self.*._split_pending_attrs(false, title_len > i32(0));
+      self.*.escaped_raw(addr_of(self.*._url_join));
+      if(title_len > i32(0), {
+        self.*.lit("\" title=\"");
+        escape_html_buf(addr_of(self.*.buf), title_ptr, i32(0), title_len);
+        self.*.escaped_raw(addr_of(self.*._title_join));
+      });
       self.*.byte(u8(0x22)); // "
-      self.*._emit_pending_attrs();
+      self.*._emit_other_attrs();
       self.*.lit(">");
     }, {
+      if(title_len > i32(0), {
+        self.*.lit("\" title=\"");
+        escape_html_buf(addr_of(self.*.buf), title_ptr, i32(0), title_len);
+      });
       self.*.lit("\">");
     });
   }),
@@ -2692,16 +2778,24 @@ impl(
     });
     self.*.lit("<a href=\"");
     self.*.escaped_raw(href_buf);
-    if(title_buf.*.len() > usize(0), {
-      self.*.lit("\" title=\"");
-      self.*.escaped_raw(title_buf);
-    });
     if(self.*._attrs_len >= i32(0), {
-      // close the quote the href or the title left open first
+      // The written attributes join the href and the title, the rest follow
+      self.*._attrs_len = (i32(0) - i32(1));
+      self.*._split_pending_attrs(false, title_buf.*.len() > usize(0));
+      self.*.escaped_raw(addr_of(self.*._url_join));
+      if(title_buf.*.len() > usize(0), {
+        self.*.lit("\" title=\"");
+        self.*.escaped_raw(title_buf);
+        self.*.escaped_raw(addr_of(self.*._title_join));
+      });
       self.*.byte(u8(0x22)); // "
-      self.*._emit_pending_attrs();
+      self.*._emit_other_attrs();
       self.*.lit(">");
     }, {
+      if(title_buf.*.len() > usize(0), {
+        self.*.lit("\" title=\"");
+        self.*.escaped_raw(title_buf);
+      });
       self.*.lit("\">");
     });
   }),
@@ -2747,10 +2841,8 @@ impl(
     // Take the queued attributes off the books either way: a nested image's
     // bundle belongs to no one, a top one is kept for close_image
     (mut(keep_attrs) : bool) = false;
-    (mut(attrs_len) : i32) = i32(0);
-    if((self.*.img_nest == i32(0)) && (self.*._attrs_len > i32(0)), {
+    if((self.*.img_nest == i32(0)) && (self.*._attrs_len >= i32(0)), {
       keep_attrs = true;
-      attrs_len = self.*._attrs_len;
     });
     self.*._attrs_len = (i32(0) - i32(1));
     if(self.*.img_nest > i32(0), {
@@ -2758,22 +2850,28 @@ impl(
       return();
     });
     self.*._img_attrs.clear();
+    // The written attributes: one joins the src, one joins the title (kept
+    // for close_image in img_title), the rest are the tag's last attributes
+    (mut(title_bytes) : ArrayList(u8)) = ArrayList(u8).new();
+    if(title_len > i32(0), {
+      title_bytes.extend_from_ptr(title_ptr, usize(title_len));
+    });
     if(keep_attrs, {
-      (mut(bytes) : ArrayList(u8)) = ArrayList(u8).with_capacity(usize(attrs_len));
-      bytes.extend_from_ptr(self.*._attrs_ptr, usize(attrs_len));
-      self.*._img_attrs = bytes;
+      self.*._split_pending_attrs(true, title_len > i32(0));
+      self.*._img_attrs = self.*._other_attrs.clone();
     });
     self.*.lit("<img src=\"");
     self.*.escaped_raw(src_buf);
+    if(keep_attrs, {
+      self.*.escaped_raw(addr_of(self.*._url_join));
+    });
     self.*.lit("\" alt=\"");
     // Store title as String for close_image (images are rare, so allocation is fine)
-    if(title_len > i32(0), {
-      (mut(title_bytes) : ArrayList(u8)) = ArrayList(u8).with_capacity(usize(title_len));
-      title_bytes.extend_from_ptr(title_ptr, usize(title_len));
-      self.*.img_title = String.from_bytes(title_bytes);
-    }, {
-      self.*.img_title = ``;
+    if(keep_attrs && (title_bytes.len() > usize(0)) && (self.*._title_value.len() > usize(0)), {
+      _ := title_bytes.push(u8(0x20));
+      append_string(addr_of(title_bytes), &self.*._title_value);
     });
+    self.*.img_title = String.from_bytes(title_bytes);
     self.*.img_nest = (self.*.img_nest + i32(1));
   }),
   // Buffer-based: src from buf, title from buf
@@ -2781,10 +2879,8 @@ impl(
     // Take the queued attributes off the books either way: a nested image's
     // bundle belongs to no one, a top one is kept for close_image
     (mut(keep_attrs) : bool) = false;
-    (mut(attrs_len) : i32) = i32(0);
-    if((self.*.img_nest == i32(0)) && (self.*._attrs_len > i32(0)), {
+    if((self.*.img_nest == i32(0)) && (self.*._attrs_len >= i32(0)), {
       keep_attrs = true;
-      attrs_len = self.*._attrs_len;
     });
     self.*._attrs_len = (i32(0) - i32(1));
     if(self.*.img_nest > i32(0), {
@@ -2792,21 +2888,29 @@ impl(
       return();
     });
     self.*._img_attrs.clear();
-    if(keep_attrs, {
-      (mut(bytes) : ArrayList(u8)) = ArrayList(u8).with_capacity(usize(attrs_len));
-      bytes.extend_from_ptr(self.*._attrs_ptr, usize(attrs_len));
-      self.*._img_attrs = bytes;
-    });
-    self.*.lit("<img src=\"");
-    self.*.escaped_raw(src_buf);
-    self.*.lit("\" alt=\"");
-    // Must copy title into String for close_image (images are rare)
-    (mut(title_bytes) : ArrayList(u8)) = ArrayList(u8).with_capacity(title_buf.*.len());
+    // The written attributes: one joins the src, one joins the title (kept
+    // for close_image in img_title), the rest are the tag's last attributes
+    (mut(title_bytes) : ArrayList(u8)) = ArrayList(u8).new();
     match(
       title_buf.*.ptr(),
       .Some(p) => title_bytes.extend_from_ptr(p, title_buf.*.len()),
       .None => ()
     );
+    if(keep_attrs, {
+      self.*._split_pending_attrs(true, title_bytes.len() > usize(0));
+      self.*._img_attrs = self.*._other_attrs.clone();
+    });
+    self.*.lit("<img src=\"");
+    self.*.escaped_raw(src_buf);
+    if(keep_attrs, {
+      self.*.escaped_raw(addr_of(self.*._url_join));
+    });
+    self.*.lit("\" alt=\"");
+    // Must copy title into String for close_image (images are rare)
+    if(keep_attrs && (title_bytes.len() > usize(0)) && (self.*._title_value.len() > usize(0)), {
+      _ := title_bytes.push(u8(0x20));
+      append_string(addr_of(title_bytes), &self.*._title_value);
+    });
     self.*.img_title = String.from_bytes(title_bytes);
     self.*.img_nest = (self.*.img_nest + i32(1));
   }),

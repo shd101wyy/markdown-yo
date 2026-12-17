@@ -192,3 +192,23 @@ fence line with leading spaces
 </pre>
 \ No newline at end of output
 .
+content escaped with html-escaper's escape
+.
+```js
+it's <b> "q" & a
+```
+.
+<pre data-role="codeBlock" data-info="js" data-parsed-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" >it&#39;s &lt;b&gt; &quot;q&quot; &amp; a
+</pre>
+\ No newline at end of output
+.
+tab-indented info string
+.
+```	js
+x
+```
+.
+<pre data-role="codeBlock" data-info="js" data-parsed-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" >x
+</pre>
+\ No newline at end of output
+.

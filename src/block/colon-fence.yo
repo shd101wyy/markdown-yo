@@ -281,7 +281,7 @@ render_colon_fence_code :: (
         lang_end = (lang_end + i32(utf8_byte_len(b)));
       });
     });
-    r.*.lit("<code class=\"");
+    r.*.lit("><code class=\"");
     r.*.push_string(&r.*.options.*.lang_prefix);
     r.*.escaped_unesc(info_start, lang_end);
     r.*.lit("\">");

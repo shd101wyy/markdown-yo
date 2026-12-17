@@ -1,0 +1,106 @@
+{"cfg":{"enableHTML5Embed":true},"opts":{"breaks":false,"linkify":false},"yo":["--html","--html5-embed"],"note":"markdown-it-html5-embed with crossnote's defaults: image syntax, http not allowed"}
+
+video by image syntax
+.
+![video](http://example.com/video.mp4)
+
+![video](video.mp4)
+.
+<p><img src="http://example.com/video.mp4" alt="video"></p>
+<p><video controls preload="metadata">
+<source type="video/mp4" src="video.mp4"></source>
+Your browser does not support playing HTML5 video. You can <a href="video.mp4" download>download a copy of the video file</a> instead.
+Here is a description of the content: video
+</video></p>
+.
+audio by image syntax
+.
+![audio](http://example.com/audio.mp3)
+
+![audio](audio.mp3)
+.
+<p><img src="http://example.com/audio.mp3" alt="audio"></p>
+<p><audio controls preload="metadata">
+<source type="audio/mpeg" src="audio.mp3"></source>
+Your browser does not support playing HTML5 audio. You can <a href="audio.mp3" download>download a copy of the audio file</a> instead.
+Here is a description of the content: audio
+</audio></p>
+.
+unsupported media stays image
+.
+![pic](image.png) ![pic](image.jpg) ![pic](http://example.com/pic.png)
+.
+<p><img src="image.png" alt="pic"> <img src="image.jpg" alt="pic"> <img src="http://example.com/pic.png" alt="pic"></p>
+.
+image with title
+.
+![video](video.mp4 "title")
+.
+<p><video controls preload="metadata">
+<source type="video/mp4" src="video.mp4"></source>
+Your browser does not support playing HTML5 video. You can <a href="video.mp4" download>download a copy of the video file</a> instead.
+Here is a description of the content: video
+</video></p>
+.
+http is not allowed by default
+.
+![v](http://a.b/v.mp4) ![v](https://a.b/v.mp4) ![v](//a.b/v.mp4)
+.
+<p><img src="http://a.b/v.mp4" alt="v"> <video controls preload="metadata">
+<source type="video/mp4" src="https://a.b/v.mp4"></source>
+Your browser does not support playing HTML5 video. You can <a href="https://a.b/v.mp4" download>download a copy of the video file</a> instead.
+Here is a description of the content: v
+</video> <video controls preload="metadata">
+<source type="video/mp4" src="//a.b/v.mp4"></source>
+Your browser does not support playing HTML5 video. You can <a href="//a.b/v.mp4" download>download a copy of the video file</a> instead.
+Here is a description of the content: v
+</video></p>
+.
+other formats
+.
+![v](v.ogg) ![v](v.wav) ![v](v.webm) ![v](v.ogg) ![v](v.m4a) ![v](v.flac) ![v](v.ogv) ![v](v.mp4?x=1) ![v](v.MP4)
+.
+<p><audio controls preload="metadata">
+<source type="audio/ogg" src="v.ogg"></source>
+Your browser does not support playing HTML5 audio. You can <a href="v.ogg" download>download a copy of the audio file</a> instead.
+Here is a description of the content: v
+</audio> <audio controls preload="metadata">
+<source type="audio/x-wav" src="v.wav"></source>
+Your browser does not support playing HTML5 audio. You can <a href="v.wav" download>download a copy of the audio file</a> instead.
+Here is a description of the content: v
+</audio> <video controls preload="metadata">
+<source type="video/webm" src="v.webm"></source>
+Your browser does not support playing HTML5 video. You can <a href="v.webm" download>download a copy of the video file</a> instead.
+Here is a description of the content: v
+</video> <audio controls preload="metadata">
+<source type="audio/ogg" src="v.ogg"></source>
+Your browser does not support playing HTML5 audio. You can <a href="v.ogg" download>download a copy of the audio file</a> instead.
+Here is a description of the content: v
+</audio> <audio controls preload="metadata">
+<source type="audio/x-m4a" src="v.m4a"></source>
+Your browser does not support playing HTML5 audio. You can <a href="v.m4a" download>download a copy of the audio file</a> instead.
+Here is a description of the content: v
+</audio> <audio controls preload="metadata">
+<source type="audio/x-flac" src="v.flac"></source>
+Your browser does not support playing HTML5 audio. You can <a href="v.flac" download>download a copy of the audio file</a> instead.
+Here is a description of the content: v
+</audio> <video controls preload="metadata">
+<source type="video/ogg" src="v.ogv"></source>
+Your browser does not support playing HTML5 video. You can <a href="v.ogv" download>download a copy of the video file</a> instead.
+Here is a description of the content: v
+</video> <img src="v.mp4?x=1" alt="v"> <video controls preload="metadata">
+<source type="video/mp4" src="v.MP4"></source>
+Your browser does not support playing HTML5 video. You can <a href="v.MP4" download>download a copy of the video file</a> instead.
+Here is a description of the content: v
+</video></p>
+.
+only the lowercase http:// spelling is blocked
+.
+![a](HTTP://x/v.mp4) ![b](http://x/v.mp4)
+.
+<p><video controls preload="metadata">
+<source type="video/mp4" src="HTTP://x/v.mp4"></source>
+Your browser does not support playing HTML5 video. You can <a href="HTTP://x/v.mp4" download>download a copy of the video file</a> instead.
+Here is a description of the content: a
+</video> <img src="http://x/v.mp4" alt="b"></p>
+.

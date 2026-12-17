@@ -1,0 +1,1204 @@
+// markdown-yo — Block attributes
+//
+// `#id .class key=value …` inside the `{ … }` that follows a heading, a link
+// or an image, or sits in the info string of a fenced code block: a port of
+// crossnote's `src/lib/block-attributes/` — parseBlockAttributes,
+// normalizeBlockAttributes and stringifyBlockAttributes — followed by the
+// JavaScript conversions its consumers apply to a value, `String(value)` and
+// `JSON.stringify(value)`, and by case-anything's `snakeCase`.
+//
+// The source is walked byte by byte where JavaScript walks UTF-16 code units.
+// Every character the scanner compares against is ASCII or one BMP character,
+// so the two agree on where a node ends. The values are owned strings: small,
+// and they end in the output.
+pragma(Pragma.AllowUnsafe);
+{ String } :: import("std/string");
+{ ArrayList } :: import("std/collections/array-list");
+{ snprintf } :: import("std/libc/stdio");
+{ strtod } :: import("std/libc/stdlib");
+{ utf8_byte_len } :: import("./utils.yo");
+{ nfd_survivor, compose_pair, nfc_letter } :: import("../data/case-data.yo");
+
+// ---------------------------------------------------------------------------
+// Values
+// ---------------------------------------------------------------------------
+// One attribute value, as parseBlockAttributes leaves it: a bare `true`, a
+// number, a word or a quoted or bracketed string, or an array of those
+AttrValue :: enum(
+  Bool(b : bool),
+  Num(n : f64),
+  Str(s : String),
+  Arr(items : ArrayList(Self))
+);
+derive(AttrValue, Clone);
+
+// Attributes in the order a JavaScript object keeps its properties: the keys
+// that are array indices (`0` to `4294967294`) first, in numeric order, then
+// every other key in the order it was first assigned. `keys` and `values`
+// run in parallel.
+BlockAttributes :: struct(
+  keys : ArrayList(String),
+  values : ArrayList(AttrValue)
+);
+derive(BlockAttributes, Clone);
+
+new_block_attributes :: (fn() -> BlockAttributes)(
+  BlockAttributes(keys : ArrayList(String).new(), values : ArrayList(AttrValue).new())
+);
+
+// Index of `key` in `attrs`, or -1
+attrs_find :: (fn(attrs : &BlockAttributes, key : &str) -> i32)({
+  (mut(i) : usize) = usize(0);
+  while(i < attrs.keys.len(), {
+    if(attrs.keys(i).as_str() == key.*, {
+      return(i32(i));
+    });
+    i = (i + usize(1));
+  });
+  i32(-1)
+});
+
+_is_ascii_digit :: (fn(c : u8) -> bool)((c >= u8(0x30)) && (c <= u8(0x39)));
+
+_is_ascii_lower_cp :: (fn(cp : i32) -> bool)((cp >= i32(0x61)) && (cp <= i32(0x7A)));
+_is_ascii_upper_cp :: (fn(cp : i32) -> bool)((cp >= i32(0x41)) && (cp <= i32(0x5A)));
+
+// Whether `key` is a decimal number from 0 to 4294967294 without a leading
+// zero: an array index, which a JavaScript object lists before its other keys
+_is_array_index :: (fn(key : &String) -> bool)({
+  (len : usize) = key.len();
+  if((len == usize(0)) || (len > usize(10)), {
+    return(false);
+  });
+  if((key.byte_at(usize(0)) == u8(0x30)) && (len > usize(1)), {
+    return(false);
+  });
+  (mut(i) : usize) = usize(0);
+  while(i < len, {
+    if(!_is_ascii_digit(key.byte_at(i)), {
+      return(false);
+    });
+    i = (i + usize(1));
+  });
+  // ten digits: 4294967294 is the last index
+  cond(
+    (len < usize(10)) => true,
+    (key.byte_at(usize(0)) < u8(0x34)) => true,
+    (key.byte_at(usize(0)) > u8(0x34)) => false,
+    true => (key.substring(usize(1), usize(10)) == "294967294")
+  )
+});
+
+// Two array indexes in numeric order: by their length, then digit by digit
+_compare_indexes :: (fn(a : &String, b : &String) -> i32)({
+  cond(
+    (a.len() < b.len()) => i32(-1),
+    (a.len() > b.len()) => i32(1),
+    true => {
+      (mut(r) : i32) = i32(0);
+      (mut(j) : usize) = usize(0);
+      while(j < a.len(), {
+        (d : i32) = (i32(a.byte_at(j)) - i32(b.byte_at(j)));
+        if(d != i32(0), {
+          r = d;
+          break;
+        });
+        j = (j + usize(1));
+      });
+      r
+    }
+  )
+});
+
+// Where a new array index `key` goes: before the first key that is an array
+// index greater than it, or not an array index at all
+_index_slot :: (fn(attrs : &BlockAttributes, key : &String) -> usize)({
+  (mut(i) : usize) = usize(0);
+  while(i < attrs.keys.len(), {
+    (later : bool) = (!_is_array_index(&attrs.keys(i)) || (_compare_indexes(&attrs.keys(i), key) > i32(0)));
+    if(later, {
+      break;
+    });
+    i = (i + usize(1));
+  });
+  i
+});
+
+// Assigning to a property: `attrs[key] = value` replaces the value of a key
+// that exists and keeps its place, and adds a new one where a JavaScript
+// object would list it
+attrs_set :: (fn(attrs : &mut BlockAttributes, key : &str, value : AttrValue) -> unit)({
+  (idx : i32) = attrs_find(attrs, key);
+  if(idx >= i32(0), {
+    attrs.values(usize(idx)) = value;
+    return();
+  });
+  (name : String) = String.from(&key.*);
+  (at : usize) = cond(_is_array_index(&name) => _index_slot(attrs, &name), true => attrs.keys.len());
+  attrs.keys.insert(at, name);
+  attrs.values.insert(at, value);
+});
+
+// `delete attrs.keys(idx)`
+attrs_delete :: (fn(attrs : &mut BlockAttributes, idx : usize) -> unit)({
+  _ := attrs.keys.remove(idx);
+  _ := attrs.values.remove(idx);
+});
+
+// ---------------------------------------------------------------------------
+// Reading text as JavaScript does
+// ---------------------------------------------------------------------------
+// The code points JavaScript's `\s` and `trim()` treat as whitespace
+_is_js_space_cp :: (fn(cp : i32) -> bool)(
+  (cp == i32(0xA0)) || (cp == i32(0x1680)) || (cp == i32(0x2028)) || (cp == i32(0x2029)) || (cp == i32(0x202F)) || (cp == i32(0x205F)) || (cp == i32(0x3000)) || (cp == i32(0xFEFF)) || ((cp >= i32(0x2000)) && (cp <= i32(0x200A)))
+);
+
+// The byte length of the code point whose lead byte is `lead`
+_cp_width :: (fn(lead : u8) -> usize)(usize(utf8_byte_len(lead)));
+
+// The code point at byte `i` of `text`, read as `read_utf8_codepoint` reads it
+_cp_at :: (fn(text : &String, i : usize) -> i32)({
+  (len : usize) = text.len();
+  (b0 : i32) = i32(text.byte_at(i));
+  if(b0 < i32(0x80), {
+    return(b0);
+  });
+  if((b0 >= i32(0xC0)) && (b0 < i32(0xE0)) && ((i + usize(1)) < len), {
+    (b1 : i32) = i32(text.byte_at(i + usize(1)));
+    return((((b0 - i32(0xC0)) * i32(64)) + b1) - i32(0x80));
+  });
+  if((b0 >= i32(0xE0)) && (b0 < i32(0xF0)) && ((i + usize(2)) < len), {
+    (b1 : i32) = i32(text.byte_at(i + usize(1)));
+    (b2 : i32) = i32(text.byte_at(i + usize(2)));
+    return((((b0 - i32(0xE0)) * i32(4096)) + ((b1 - i32(0x80)) * i32(64)) + b2) - i32(0x80));
+  });
+  if((b0 >= i32(0xF0)) && (b0 < i32(0xF8)) && ((i + usize(3)) < len), {
+    (b1 : i32) = i32(text.byte_at(i + usize(1)));
+    (b2 : i32) = i32(text.byte_at(i + usize(2)));
+    (b3 : i32) = i32(text.byte_at(i + usize(3)));
+    return((((b0 - i32(0xF0)) * i32(262144)) + ((b1 - i32(0x80)) * i32(4096)) + ((b2 - i32(0x80)) * i32(64)) + b3) - i32(0x80));
+  });
+  i32(0xFFFD)
+});
+
+// Whether the code point at byte `i` of `text` is JavaScript whitespace
+_is_js_space :: (fn(text : &String, i : usize) -> bool)({
+  (c : u8) = text.byte_at(i);
+  cond(
+    (c < u8(0x80)) => ((c == u8(0x20)) || ((c >= u8(0x09)) && (c <= u8(0x0D)))),
+    true => _is_js_space_cp(_cp_at(text, i))
+  )
+});
+
+// The byte where the code point that ends at `end` starts
+_last_cp_start :: (fn(text : &String, end : usize) -> usize)({
+  (mut(i) : usize) = (end - usize(1));
+  while((i > usize(0)) && ((text.byte_at(i) & u8(0xC0)) == u8(0x80)), {
+    i = (i - usize(1));
+  });
+  i
+});
+
+// `text` without the whitespace at either end
+_js_trimmed :: (fn(text : &String) -> String)({
+  (mut(start) : usize) = usize(0);
+  (mut(end) : usize) = text.len();
+  while((start < end) && _is_js_space(text, start), {
+    start = (start + _cp_width(text.byte_at(start)));
+  });
+  while(end > start, {
+    (last : usize) = _last_cp_start(text, end);
+    if(!_is_js_space(text, last), {
+      break;
+    });
+    end = last;
+  });
+  text.substring(start, end)
+});
+
+_ascii_lower :: (fn(s : &String) -> String)({
+  mut(out) := String.new();
+  (mut(i) : usize) = usize(0);
+  while(i < s.len(), {
+    (c : u8) = s.byte_at(i);
+    if((c >= u8(0x41)) && (c <= u8(0x5A)), {
+      out.push_byte(c + u8(0x20));
+    }, {
+      out.push_byte(c);
+    });
+    i = (i + usize(1));
+  });
+  out
+});
+
+// ---------------------------------------------------------------------------
+// JavaScript's number readers
+// ---------------------------------------------------------------------------
+// End of the decimal number a JavaScript reader takes from `word` at `from`:
+// digits, a dot and digits, then an exponent when digits follow it. `body`
+// gets where the digits and the dot end, before the exponent.
+_decimal_end :: (fn(word : &String, from : usize, body : &mut usize) -> usize)({
+  (len : usize) = word.len();
+  (mut(i) : usize) = from;
+  while((i < len) && _is_ascii_digit(word.byte_at(i)), {
+    i = (i + usize(1));
+  });
+  if((i < len) && (word.byte_at(i) == u8(0x2E)), {
+    i = (i + usize(1));
+    while((i < len) && _is_ascii_digit(word.byte_at(i)), {
+      i = (i + usize(1));
+    });
+  });
+  body.* = i;
+  if((i < len) && ((word.byte_at(i) == u8(0x65)) || (word.byte_at(i) == u8(0x45))), {
+    (mut(j) : usize) = (i + usize(1));
+    if((j < len) && ((word.byte_at(j) == u8(0x2B)) || (word.byte_at(j) == u8(0x2D))), {
+      j = (j + usize(1));
+    });
+    (mut(k) : usize) = j;
+    while((k < len) && _is_ascii_digit(word.byte_at(k)), {
+      k = (k + usize(1));
+    });
+    if(k > j, {
+      i = k;
+    });
+  });
+  i
+});
+
+// Whether the bytes [from, end) of `word` hold a digit
+_has_digit :: (fn(word : &String, from : usize, end : usize) -> bool)({
+  (mut(i) : usize) = from;
+  (mut(found) : bool) = false;
+  while(i < end, {
+    if(_is_ascii_digit(word.byte_at(i)), {
+      found = true;
+    });
+    i = (i + usize(1));
+  });
+  found
+});
+
+// Whether `word` is `Infinity` from `from` on
+_is_infinity :: (fn(word : &String, from : usize) -> bool)(word.substring(from, word.len()) == "Infinity");
+
+// `strtod` on the bytes [from, end) of `text`: it is correctly rounded, as
+// JavaScript's readers are
+_strtod_range :: (fn(text : &String, from : usize, end : usize) -> f64)({
+  (part : String) = text.substring(from, end);
+  (cstr : ArrayList(u8)) = part.to_cstr();
+  (base : *u8) = match(
+    cstr.ptr(),
+    .Some(p) => p,
+    .None => (*u8)("")
+  );
+  unsafe(strtod((*char)(base), .None))
+});
+
+// Whether `word` is the `0x`, `0o` or `0b` literal `Number()` reads: a
+// prefix, then nothing but digits of that radix
+_is_radix_literal :: (fn(word : &String) -> bool)({
+  (len : usize) = word.len();
+  if(len <= usize(2), {
+    return(false);
+  });
+  if(word.byte_at(usize(0)) != u8(0x30), {
+    return(false);
+  });
+  (second : u8) = word.byte_at(usize(1));
+  (radix : i32) = cond(
+    ((second == u8(0x78)) || (second == u8(0x58))) => i32(16),
+    ((second == u8(0x6F)) || (second == u8(0x4F))) => i32(8),
+    ((second == u8(0x62)) || (second == u8(0x42))) => i32(2),
+    true => i32(0)
+  );
+  if(radix == i32(0), {
+    return(false);
+  });
+  (mut(i) : usize) = usize(2);
+  (mut(ok) : bool) = true;
+  while((i < len) && ok, {
+    (c : u8) = word.byte_at(i);
+    (mut(d) : i32) = (i32(c) - i32(0x30));
+    if((c >= u8(0x41)) && (c <= u8(0x5A)), {
+      d = ((i32(c) - i32(0x41)) + i32(10));
+    });
+    if((c >= u8(0x61)) && (c <= u8(0x7A)), {
+      d = ((i32(c) - i32(0x61)) + i32(10));
+    });
+    if((d < i32(0)) || (d >= radix), {
+      ok = false;
+    });
+    i = (i + usize(1));
+  });
+  ok
+});
+
+// JavaScript's `parseFloat(word)`: a sign and `Infinity`, or the longest
+// decimal prefix; .None when the word starts with neither
+_js_parse_float :: (fn(word : &String) -> Option(f64))({
+  (len : usize) = word.len();
+  (mut(from) : usize) = usize(0);
+  if((from < len) && ((word.byte_at(from) == u8(0x2B)) || (word.byte_at(from) == u8(0x2D))), {
+    from = (from + usize(1));
+  });
+  (mut(body) : usize) = from;
+  (end : usize) = _decimal_end(word, from, &mut body);
+  cond(
+    _is_infinity(word, from) => .Some(_strtod_range(word, usize(0), len)),
+    ((end > from) && _has_digit(word, from, body)) => .Some(_strtod_range(word, usize(0), end)),
+    true => .None
+  )
+});
+
+// Whether `Number(word)` is a number: a sign and `Infinity`, a decimal
+// literal to the end of the word, or an unsigned `0x`, `0o` or `0b` literal.
+// A word never holds whitespace, so there is nothing to trim.
+_is_js_number :: (fn(word : &String) -> bool)({
+  (len : usize) = word.len();
+  (mut(from) : usize) = usize(0);
+  if((from < len) && ((word.byte_at(from) == u8(0x2B)) || (word.byte_at(from) == u8(0x2D))), {
+    from = (from + usize(1));
+  });
+  (mut(body) : usize) = from;
+  (end : usize) = _decimal_end(word, from, &mut body);
+  cond(
+    _is_infinity(word, from) => true,
+    ((end == len) && _has_digit(word, from, body)) => true,
+    (from == usize(0)) => _is_radix_literal(word),
+    true => false
+  )
+});
+
+// A finite double: neither NaN nor infinite
+_is_finite :: (fn(n : f64) -> bool)((n == n) && ((n - n) == f64(0.0)));
+
+// ---------------------------------------------------------------------------
+// The scanner
+// ---------------------------------------------------------------------------
+// parseBlockAttributes reads a node with the first of four extractors that
+// applies at the position, in this order: an array, a string in brackets, a
+// string in quotes, a word. Each returns the byte where the node ends, 0 when
+// the bytes at `start` do not open one.
+
+_NODE_NONE :: i32(0);
+_NODE_WORD :: i32(1);
+_NODE_QUOTED :: i32(2);
+_NODE_BRACKETS :: i32(3);
+_NODE_ARRAY :: i32(4);
+
+// A node the scanner read: its kind, where it ends, the text of a word or of
+// a quoted or bracketed string, and the items of an array
+ScannedNode :: struct(
+  kind : i32,
+  end : usize,
+  text : String,
+  items : ArrayList(AttrValue)
+);
+
+_append_range :: (fn(out : &mut String, text : &String, start : usize, end : usize) -> unit)({
+  (part : String) = text.substring(start, end);
+  out.push_str(part.as_str());
+});
+
+// `(…)` with nested brackets: the text keeps its parentheses
+_extract_brackets :: (fn(text : &String, start : usize) -> usize)({
+  if((start >= text.len()) || (text.byte_at(start) != u8(0x28)), {
+    return(usize(0));
+  });
+  (mut(depth) : i32) = i32(1);
+  (mut(end) : usize) = (start + usize(1));
+  while(end < text.len(), {
+    (c : u8) = text.byte_at(end);
+    if(c == u8(0x28), {
+      depth = (depth + i32(1));
+    }, {
+      if(c == u8(0x29), {
+        depth = (depth - i32(1));
+      });
+    });
+    end = (end + usize(1));
+    if(depth == i32(0), {
+      break;
+    });
+  });
+  end
+});
+
+// Whether the three bytes at `at` are E2 80 and `third`: a U+2000–U+203F
+// character in UTF-8
+_is_utf8_e2_80 :: (fn(text : &String, at : usize, third : u8) -> bool)(
+  ((at + usize(3)) <= text.len()) && (text.byte_at(at) == u8(0xE2)) && (text.byte_at(at + usize(1)) == u8(0x80)) && (text.byte_at(at + usize(2)) == third)
+);
+
+// The byte length of the quote that opens at `start`: ' " and ` close with
+// themselves, the typographic “ (E2 80 9C) with ” (E2 80 9D); 0 for any other
+// byte
+_quote_len :: (fn(text : &String, start : usize) -> usize)({
+  (quote : u8) = text.byte_at(start);
+  cond(
+    ((quote == u8(0x27)) || (quote == u8(0x22)) || (quote == u8(0x60))) => usize(1),
+    _is_utf8_e2_80(text, start, u8(0x9C)) => usize(3),
+    true => usize(0)
+  )
+});
+
+// Whether the closing quote of the kind that opens at `start` sits at `at`
+_closes_quote :: (fn(text : &String, at : usize, start : usize, quote_len : usize) -> bool)(
+  cond(
+    (quote_len == usize(1)) => ((at < text.len()) && (text.byte_at(at) == text.byte_at(start))),
+    true => _is_utf8_e2_80(text, at, u8(0x9D))
+  )
+);
+
+// A string in quotes: `out` gets it without the quotes and with a backslash
+// handing the character after it through. An unterminated string runs to the
+// end of the text.
+_extract_quoted :: (fn(text : &String, start : usize, out : &mut String) -> usize)({
+  (quote_len : usize) = _quote_len(text, start);
+  if(quote_len == usize(0), {
+    return(usize(0));
+  });
+  (len : usize) = text.len();
+  (mut(end) : usize) = (start + quote_len);
+  while(end < len, {
+    if(text.byte_at(end) == u8(0x5C), {
+      if((end + usize(1)) < len, {
+        out.push_byte(text.byte_at(end + usize(1)));
+      });
+      end = (end + usize(2));
+    }, {
+      if(_closes_quote(text, end, start, quote_len), {
+        end = (end + quote_len);
+        break;
+      });
+      out.push_byte(text.byte_at(end));
+      end = (end + usize(1));
+    });
+  });
+  end
+});
+
+// A word: up to a comma, a semicolon, an equals sign or whitespace. A `[`
+// may open a bracket inside it; a `]` that closes nothing ends the word
+// before it.
+_extract_word :: (fn(text : &String, start : usize, out : &mut String) -> usize)({
+  (len : usize) = text.len();
+  (mut(i) : usize) = start;
+  (mut(depth) : i32) = i32(0);
+  while(i < len, {
+    (c : u8) = text.byte_at(i);
+    if((c == u8(0x2C)) || (c == u8(0x3B)) || (c == u8(0x3D)) || _is_js_space(text, i), {
+      break;
+    });
+    if(c == u8(0x5B), {
+      depth = (depth + i32(1));
+    }, {
+      if(c == u8(0x5D), {
+        depth = (depth - i32(1));
+      });
+    });
+    if(depth < i32(0), {
+      break;
+    });
+    i = (i + usize(1));
+  });
+  if(i == start, {
+    return(usize(0));
+  });
+  _append_range(out, text, start, i);
+  i
+});
+
+// The node at `at`
+_scan_node :: (fn(text : &String, at : usize) -> ScannedNode)({
+  mut(items) := ArrayList(AttrValue).new();
+  (array_end : usize) = _extract_array(text, at, &mut items);
+  cond(
+    (array_end > usize(0)) => ScannedNode(kind : _NODE_ARRAY, end : array_end, text : String.new(), items : items),
+    true => {
+      (brackets_end : usize) = _extract_brackets(text, at);
+      cond(
+        (brackets_end > usize(0)) => ScannedNode(kind : _NODE_BRACKETS, end : brackets_end, text : text.substring(at, brackets_end), items : ArrayList(AttrValue).new()),
+        true => {
+          mut(quoted) := String.new();
+          (quoted_end : usize) = _extract_quoted(text, at, &mut quoted);
+          cond(
+            (quoted_end > usize(0)) => ScannedNode(kind : _NODE_QUOTED, end : quoted_end, text : quoted, items : ArrayList(AttrValue).new()),
+            true => {
+              mut(word) := String.new();
+              (word_end : usize) = _extract_word(text, at, &mut word);
+              cond(
+                (word_end > usize(0)) => ScannedNode(kind : _NODE_WORD, end : word_end, text : word, items : ArrayList(AttrValue).new()),
+                true => ScannedNode(kind : _NODE_NONE, end : at, text : String.new(), items : ArrayList(AttrValue).new())
+              )
+            }
+          )
+        }
+      )
+    }
+  )
+});
+
+// `[…]`: its items are nodes; a character none of the extractors reads is
+// skipped
+_extract_array :: (fn(text : &String, start : usize, items : &mut ArrayList(AttrValue)) -> usize)({
+  (len : usize) = text.len();
+  if((start >= len) || (text.byte_at(start) != u8(0x5B)), {
+    return(usize(0));
+  });
+  (mut(i) : usize) = (start + usize(1));
+  while(i < len, {
+    if(text.byte_at(i) == u8(0x5D), {
+      i = (i + usize(1));
+      break;
+    });
+    (node : ScannedNode) = _scan_node(text, i);
+    if(node.kind == _NODE_NONE, {
+      i = (i + _cp_width(text.byte_at(i)));
+    }, {
+      (node_end : usize) = node.end;
+      _ := items.push(_node_value(node));
+      i = node_end;
+    });
+  });
+  i
+});
+
+// The value of a scanned node, as extractArray stores it and as the value of
+// a key: a word is normalized, the rest is the text it reads as, an array
+// its items
+_node_value :: (fn(node : ScannedNode) -> AttrValue)(
+  match(node, { kind, text, items } => cond(
+    (kind == _NODE_ARRAY) => .Arr(items),
+    (kind == _NODE_WORD) => _normalize_value(text),
+    true => .Str(text)
+  ))
+);
+
+// The value of a scanned node before a key, as parseBlockAttributes reads
+// it: a word is not normalized there
+_raw_value :: (fn(node : ScannedNode) -> AttrValue)(
+  match(node, { kind, text, items } => cond(
+    (kind == _NODE_ARRAY) => .Arr(items),
+    true => .Str(text)
+  ))
+);
+
+// `normalizeValue`: `true` and `false` become booleans, a word JavaScript
+// reads as a number becomes `parseFloat` of it, anything else stays a string
+_normalize_value :: (fn(word : String) -> AttrValue)({
+  (lower : String) = _ascii_lower(&word);
+  cond(
+    (lower == "true") => .Bool(true),
+    (lower == "false") => .Bool(false),
+    !_is_js_number(&word) => .Str(word),
+    true => match(
+      _js_parse_float(&word),
+      .Some(parsed) => .Num(parsed),
+      .None => .Str(word)
+    )
+  )
+});
+
+// ---------------------------------------------------------------------------
+// parseBlockAttributes
+// ---------------------------------------------------------------------------
+// `.x` and `#y`: `x` joins what the class or the id already holds, separated
+// by a space, or starts it
+_join_special :: (fn(attrs : &mut BlockAttributes, name : &str, rest : &String) -> unit)({
+  (idx : i32) = attrs_find(attrs, name);
+  (value : String) = rest.clone();
+  cond(
+    (idx >= i32(0)) => {
+      (previous : String) = attr_value_to_string(&attrs.values(usize(idx)));
+      attrs_set(attrs, name, .Str(`${previous} ${value}`));
+    },
+    true => attrs_set(attrs, name, .Str(value))
+  )
+});
+
+// A node that is neither the value of a pending key nor a key: `.x` and `#y`
+// join the class and the id, any other string names a key set to true. `.` or
+// `#` alone and an array set nothing.
+_bare_value :: (fn(attrs : &mut BlockAttributes, value : AttrValue) -> unit)({
+  match(
+    value,
+    .Str(s) => {
+      (first : u8) = cond((s.len() > usize(0)) => s.byte_at(usize(0)), true => u8(0));
+      if((first == u8(0x2E)) || (first == u8(0x23)), {
+        if(s.len() > usize(1), {
+          (rest : String) = s.substring(usize(1), s.len());
+          (name : &str) = cond((first == u8(0x2E)) => "class", true => "id");
+          _join_special(attrs, name, &rest);
+        });
+      }, {
+        attrs_set(attrs, s.as_str(), .Bool(true));
+      });
+    },
+    _ => ()
+  )
+});
+
+// One scanned node of `src` at `i`: the value of the pending key when there
+// is one, a key when `=` follows it, otherwise a bare value. Returns where
+// scanning continues.
+_parse_step :: (fn(attrs : &mut BlockAttributes, pending : &mut String, has_pending : &mut bool, src : &String, i : usize) -> usize)({
+  (node : ScannedNode) = _scan_node(src, i);
+  if(node.kind == _NODE_NONE, {
+    // skipping one character if it is not known, for soft error handling
+    return(i + _cp_width(src.byte_at(i)));
+  });
+  (node_end : usize) = node.end;
+  (value : AttrValue) = cond(has_pending.* => _node_value(node), true => _raw_value(node));
+  if(has_pending.*, {
+    attrs_set(attrs, pending.as_str(), value);
+    has_pending.* = false;
+  }, {
+    if((node_end < src.len()) && (src.byte_at(node_end) == u8(0x3D)), {
+      // any string can be a key; an array before `=` leaves no key pending
+      match(
+        value,
+        .Str(key) => {
+          pending.* = key;
+          has_pending.* = true;
+        },
+        _ => ()
+      );
+    }, {
+      _bare_value(attrs, value);
+    });
+  });
+  node_end
+});
+
+// Read `#id .class key=value …` out of `text`, which may keep or drop its
+// surrounding braces. A character none of the extractors reads is skipped.
+parse_block_attributes :: (fn(text : &String) -> BlockAttributes)({
+  mut(attrs) := new_block_attributes();
+  // remove surrounding { } if they exist
+  mut(src) := _js_trimmed(text);
+  if((src.len() >= usize(2)) && (src.byte_at(usize(0)) == u8(0x7B)) && (src.byte_at(src.len() - usize(1)) == u8(0x7D)), {
+    src = src.substring(usize(1), src.len() - usize(1));
+  });
+  mut(pending) := String.new();
+  (mut(has_pending) : bool) = false;
+  (mut(i) : usize) = usize(0);
+  while(i < src.len(), {
+    i = _parse_step(&mut attrs, &mut pending, &mut has_pending, &src, i);
+  });
+  attrs
+});
+
+// ---------------------------------------------------------------------------
+// normalizeBlockAttributes
+// ---------------------------------------------------------------------------
+// `attrs` as crossnote reads them: a key that does not start with `data-` or
+// `aria-` takes its snake_case, and a key that changes moves after the keys
+// that do not, unless the new key exists already.
+normalized_block_attributes :: (fn(attrs : &BlockAttributes) -> BlockAttributes)({
+  mut(result) := attrs.clone();
+  (mut(i) : usize) = usize(0);
+  while(i < attrs.keys.len(), {
+    (key : String) = attrs.keys(i).clone();
+    if(!(key.starts_with("data-") || key.starts_with("aria-")), {
+      (normalized : String) = snake_case(&key);
+      if(normalized != key, {
+        // result[normalizedKey] = result[key]; delete result[key]
+        (idx : i32) = attrs_find(&result, key.as_str());
+        attrs_set(&mut result, normalized.as_str(), result.values(usize(idx)).clone());
+        (at : i32) = attrs_find(&result, key.as_str());
+        attrs_delete(&mut result, usize(at));
+      });
+    });
+    i = (i + usize(1));
+  });
+  result
+});
+
+// ---------------------------------------------------------------------------
+// JavaScript's String(value) and JSON.stringify(value)
+// ---------------------------------------------------------------------------
+// Append a non-negative integer in decimal
+_push_usize :: (fn(out : &mut String, v : usize) -> unit)({
+  if(v >= usize(10), {
+    _push_usize(out, v / usize(10));
+  });
+  out.push_byte(u8(0x30) + u8(v % usize(10)));
+});
+
+_push_zeros :: (fn(out : &mut String, count : usize) -> unit)({
+  (mut(i) : usize) = usize(0);
+  while(i < count, {
+    out.push_byte(u8(0x30));
+    i = (i + usize(1));
+  });
+});
+
+// `e`, the sign, and the exponent of a JavaScript number in exponent form
+_append_exponent :: (fn(out : &mut String, point : i32) -> unit)({
+  (e : i32) = (point - i32(1));
+  out.push_str("e");
+  if(e < i32(0), {
+    out.push_str("-");
+  }, {
+    out.push_str("+");
+  });
+  _push_usize(out, usize(cond((e < i32(0)) => (i32(0) - e), true => e)));
+});
+
+// Whether `n`, printed with `prec` significant digits into `buf`, reads back
+// as `n`
+_round_trips :: (fn(buf : *u8, prec : i32, n : f64) -> bool)({
+  _ := unsafe(snprintf((*char)(buf), usize(64), (*char)((*u8)("%.*e")), prec - i32(1), n));
+  unsafe(strtod((*char)(buf), .None)) == n
+});
+
+// The digits of `n`, a finite positive double, in the shortest form that
+// reads back as `n`: `snprintf` is asked for one more significant digit until
+// the text it printed reads back as `n`. `digits` gets them without the dot,
+// and `exp10` the power of ten of the first: n is 0.`digits` × 10^(`exp10` + 1)
+_shortest_digits :: (fn(n : f64, digits : &mut String, exp10 : &mut i32) -> unit)({
+  mut(buf) := ArrayList(u8).with_capacity(usize(64));
+  buf.resize_with_byte(usize(64), int(0));
+  (buf_ptr : *u8) = match(
+    buf.ptr(),
+    .Some(p) => p,
+    .None => (*u8)("")
+  );
+  (mut(prec) : i32) = i32(1);
+  while(!_round_trips(buf_ptr, prec, n), {
+    prec = (prec + i32(1));
+  });
+  // d.ddd…e±XX
+  (mut(i) : usize) = usize(1);
+  digits.push_byte(buf(usize(0)));
+  if(buf(i) == u8(0x2E), {
+    i = (i + usize(1));
+    while(_is_ascii_digit(buf(i)), {
+      digits.push_byte(buf(i));
+      i = (i + usize(1));
+    });
+  });
+  i = (i + usize(1));
+  (mut(negative) : bool) = (buf(i) == u8(0x2D));
+  i = (i + usize(1));
+  (mut(e) : i32) = i32(0);
+  while(_is_ascii_digit(buf(i)), {
+    e = ((e * i32(10)) + (i32(buf(i)) - i32(0x30)));
+    i = (i + usize(1));
+  });
+  exp10.* = cond(negative => (i32(0) - e), true => e);
+});
+
+// JavaScript's spelling of `n`, a finite double that is zero or positive:
+// `k` digits, scaled so that the decimal point falls after the `point`-th
+_append_finite :: (fn(out : &mut String, n : f64) -> unit)({
+  if(n == f64(0.0), {
+    out.push_str("0");
+    return();
+  });
+  mut(digits) := String.new();
+  (mut(exp10) : i32) = i32(0);
+  _shortest_digits(n, &mut digits, &mut exp10);
+  (k : i32) = i32(digits.len());
+  (point : i32) = (exp10 + i32(1));
+  cond(
+    ((k <= point) && (point <= i32(21))) => {
+      out.push_str(digits.as_str());
+      _push_zeros(out, usize(point - k));
+    },
+    ((i32(0) < point) && (point <= i32(21))) => {
+      _append_range(out, &digits, usize(0), usize(point));
+      out.push_str(".");
+      _append_range(out, &digits, usize(point), digits.len());
+    },
+    ((i32(-6) < point) && (point <= i32(0))) => {
+      out.push_str("0.");
+      _push_zeros(out, usize(i32(0) - point));
+      out.push_str(digits.as_str());
+    },
+    (k == i32(1)) => {
+      out.push_str(digits.as_str());
+      _append_exponent(out, point);
+    },
+    true => {
+      _append_range(out, &digits, usize(0), usize(1));
+      out.push_str(".");
+      _append_range(out, &digits, usize(1), digits.len());
+      _append_exponent(out, point);
+    }
+  )
+});
+
+// JavaScript's `String(n)`
+js_number_to_string :: (fn(n : f64) -> String)({
+  mut(out) := String.new();
+  if(n != n, {
+    out.push_str("NaN");
+  }, {
+    if(n < f64(0.0), {
+      out.push_str("-");
+    });
+    if(!_is_finite(n), {
+      out.push_str("Infinity");
+    }, {
+      _append_finite(&mut out, cond((n < f64(0.0)) => (f64(0.0) - n), true => n));
+    });
+  });
+  out
+});
+
+// Append `v` as `String(v)` spells it: an array joins its items with commas
+_append_value_string :: (fn(out : &mut String, v : &AttrValue) -> unit)({
+  match(
+    v,
+    .Bool(b) => out.push_str(cond(b.* => "true", true => "false")),
+    .Num(n) => out.push_str(js_number_to_string(n.*).as_str()),
+    .Str(s) => out.push_str(s.as_str()),
+    .Arr(items) => {
+      (mut(i) : usize) = usize(0);
+      while(i < items.len(), {
+        if(i > usize(0), {
+          out.push_str(",");
+        });
+        _append_value_string(out, &items(i));
+        i = (i + usize(1));
+      });
+    }
+  )
+});
+
+attr_value_to_string :: (fn(v : &AttrValue) -> String)({
+  mut(out) := String.new();
+  _append_value_string(&mut out, v);
+  out
+});
+
+// Append `s` as a JSON string: `"`, `\` and the control characters escape,
+// everything else stays
+_append_json_string :: (fn(out : &mut String, s : &String) -> unit)({
+  out.push_byte(u8(0x22));
+  (mut(i) : usize) = usize(0);
+  while(i < s.len(), {
+    (c : u8) = s.byte_at(i);
+    cond(
+      (c == u8(0x22)) => out.push_str("\\\""),
+      (c == u8(0x5C)) => out.push_str("\\\\"),
+      (c == u8(0x08)) => out.push_str("\\b"),
+      (c == u8(0x0C)) => out.push_str("\\f"),
+      (c == u8(0x0A)) => out.push_str("\\n"),
+      (c == u8(0x0D)) => out.push_str("\\r"),
+      (c == u8(0x09)) => out.push_str("\\t"),
+      (c < u8(0x20)) => {
+        out.push_str("\\u00");
+        out.push_byte(_hex_digit(c / u8(0x10)));
+        out.push_byte(_hex_digit(c % u8(0x10)));
+      },
+      true => out.push_byte(c)
+    );
+    i = (i + usize(1));
+  });
+  out.push_byte(u8(0x22));
+});
+
+_hex_digit :: (fn(v : u8) -> u8)(cond((v < u8(10)) => (u8(0x30) + v), true => ((u8(0x61) + v) - u8(10))));
+
+json_string :: (fn(s : &String) -> String)({
+  mut(out) := String.new();
+  _append_json_string(&mut out, s);
+  out
+});
+
+// Append `v` as `JSON.stringify` spells it: a number that is not finite is null
+_append_json_value :: (fn(out : &mut String, v : &AttrValue) -> unit)({
+  match(
+    v,
+    .Bool(b) => out.push_str(cond(b.* => "true", true => "false")),
+    .Num(n) => out.push_str(cond(_is_finite(n.*) => js_number_to_string(n.*), true => String.from("null")).as_str()),
+    .Str(s) => _append_json_string(out, s),
+    .Arr(items) => {
+      out.push_str("[");
+      (mut(i) : usize) = usize(0);
+      while(i < items.len(), {
+        if(i > usize(0), {
+          out.push_str(",");
+        });
+        _append_json_value(out, &items(i));
+        i = (i + usize(1));
+      });
+      out.push_str("]");
+    }
+  )
+});
+
+json_value :: (fn(v : &AttrValue) -> String)({
+  mut(out) := String.new();
+  _append_json_value(&mut out, v);
+  out
+});
+
+// ---------------------------------------------------------------------------
+// stringifyBlockAttributes
+// ---------------------------------------------------------------------------
+// `stringifyArray`: `[a, b]`, an item as `JSON.stringify` spells it and a
+// nested array the same way
+_append_stringify_array :: (fn(out : &mut String, items : &ArrayList(AttrValue)) -> unit)({
+  out.push_str("[");
+  (mut(i) : usize) = usize(0);
+  while(i < items.len(), {
+    if(i > usize(0), {
+      out.push_str(", ");
+    });
+    match(
+      &items(i),
+      .Arr(nested) => _append_stringify_array(out, nested),
+      other => _append_json_value(out, other)
+    );
+    i = (i + usize(1));
+  });
+  out.push_str("]");
+});
+
+// `key=value …` with every value as `JSON.stringify` spells it and an array
+// as `[a, b]`; in braces when `add_curly_brackets` is set
+stringify_block_attributes :: (fn(attrs : &BlockAttributes, add_curly_brackets : bool) -> String)({
+  mut(out) := String.new();
+  if(add_curly_brackets, {
+    out.push_str("{");
+  });
+  (mut(i) : usize) = usize(0);
+  while(i < attrs.keys.len(), {
+    if(i > usize(0), {
+      out.push_str(" ");
+    });
+    out.push_str(attrs.keys(i).as_str());
+    out.push_str("=");
+    match(
+      &attrs.values(i),
+      .Arr(items) => _append_stringify_array(&mut out, items),
+      other => _append_json_value(&mut out, other)
+    );
+    i = (i + usize(1));
+  });
+  if(add_curly_brackets, {
+    out.push_str("}");
+  });
+  out
+});
+
+// ---------------------------------------------------------------------------
+// snakeCase (case-anything), for attribute keys
+// ---------------------------------------------------------------------------
+// `splitAndPrefix(string, { prefix: "_" })`:
+// - `string.trim().normalize("NFC")`; a key with a space in it splits at its
+//   whitespace (`\S+`), any other through magicSplit
+// - each part keeps the characters of `[^a-zA-ZØßø0-9]` that are left after
+//   `normalize("NFD")`
+// - the parts that remain are joined with `_`, then lowercased
+//
+// NFC is applied while the key is read: a letter case-anything reads followed
+// by a combining mark it composes with is one character. The marks of one
+// letter are taken in the order they are written, not sorted by combining
+// class as NFC sorts them.
+
+// The letters of magicSplit's ranges: `a-zà-öø-ÿ` and `A-ZÀ-ÖØ-ß`
+_is_snake_lower :: (fn(cp : i32) -> bool)(
+  ((cp >= i32(0x61)) && (cp <= i32(0x7A))) || ((cp >= i32(0xE0)) && (cp <= i32(0xF6))) || ((cp >= i32(0xF8)) && (cp <= i32(0xFF)))
+);
+_is_snake_upper :: (fn(cp : i32) -> bool)(
+  ((cp >= i32(0x41)) && (cp <= i32(0x5A))) || ((cp >= i32(0xC0)) && (cp <= i32(0xD6))) || ((cp >= i32(0xD8)) && (cp <= i32(0xDF)))
+);
+
+// The character magicSplit reads at byte `i` of `text`, and in `end` the byte
+// after it: the code point there after NFC, a letter composed with the mark
+// after it as far as the two compose
+_snake_char :: (fn(text : &String, i : usize, end : &mut usize) -> i32)({
+  if(i >= text.len(), {
+    end.* = i;
+    return(i32(-1));
+  });
+  (mut(cur) : i32) = nfc_letter(_cp_at(text, i));
+  end.* = (i + _cp_width(text.byte_at(i)));
+  while((_is_snake_lower(cur) || _is_snake_upper(cur)) && (end.* < text.len()), {
+    (composed : i32) = compose_pair(cur, _cp_at(text, end.*));
+    if(composed < i32(0), {
+      break;
+    });
+    cur = composed;
+    end.* = (end.* + _cp_width(text.byte_at(end.*)));
+  });
+  cur
+});
+
+_snake_lower_at :: (fn(text : &String, at : usize) -> bool)({
+  (mut(end) : usize) = at;
+  _is_snake_lower(_snake_char(text, at, &mut end))
+});
+
+_snake_upper_at :: (fn(text : &String, at : usize) -> bool)({
+  (mut(end) : usize) = at;
+  _is_snake_upper(_snake_char(text, at, &mut end))
+});
+
+_snake_char_end :: (fn(text : &String, at : usize) -> usize)({
+  (mut(end) : usize) = at;
+  _ := _snake_char(text, at, &mut end);
+  end
+});
+
+// The byte after the run of letters of one case that starts at `from`
+_run_end :: (fn(text : &String, from : usize, lower : bool) -> usize)({
+  (mut(i) : usize) = from;
+  (mut(end) : usize) = from;
+  while(i < text.len(), {
+    (c : i32) = _snake_char(text, i, &mut end);
+    if(cond(lower => _is_snake_lower(c), true => _is_snake_upper(c)), {
+      i = end;
+    }, {
+      break;
+    });
+  });
+  i
+});
+
+// The byte after the part that starts with the uppercase letter ending at
+// `from`: an uppercase letter and the lowercase run after it; or a run of
+// uppercase letters, of which one that ends in a lowercase letter leaves its
+// last letter to it
+_upper_run_end :: (fn(text : &String, start : usize, from : usize) -> usize)({
+  cond(
+    // an uppercase letter and the lowercase run after it
+    _snake_lower_at(text, from) => _run_end(text, from, true),
+    true => {
+      (mut(i) : usize) = from;
+      (mut(last_start) : usize) = start;
+      while(_snake_upper_at(text, i), {
+        last_start = i;
+        i = _snake_char_end(text, i);
+      });
+      cond(((last_start != start) && _snake_lower_at(text, i)) => last_start, true => i)
+    }
+  )
+});
+
+// Append the characters of `text` [start, end) that are left after NFD and
+// the filter `[a-zA-ZØßø0-9]`, lowercased
+_append_kept :: (fn(out : &mut String, text : &String, start : usize, end : usize) -> unit)({
+  (mut(i) : usize) = start;
+  while(i < end, {
+    (cp : i32) = _cp_at(text, i);
+    (mut(kept) : i32) = cond(
+      (cp < i32(0x80)) => cond(
+        _is_ascii_digit(u8(cp)) => cp,
+        _is_ascii_lower_cp(cp) => cp,
+        _is_ascii_upper_cp(cp) => (cp + i32(0x20)),
+        true => i32(-1)
+      ),
+      (cp == i32(0xD8)) => i32(0xF8),
+      ((cp == i32(0xDF)) || (cp == i32(0xF8))) => cp,
+      true => nfd_survivor(cp)
+    );
+    // the end of snakeCase lowercases the whole key
+    if(_is_ascii_upper_cp(kept), {
+      kept = (kept + i32(0x20));
+    });
+    if(kept >= i32(0), {
+      if(kept < i32(0x80), {
+        out.push_byte(u8(kept));
+      }, {
+        // Ø, ß or ø: two bytes
+        out.push_byte(u8(0xC0) | u8(kept >> i32(6)));
+        out.push_byte(u8(0x80) | u8(kept & i32(0x3F)));
+      });
+    });
+    i = (i + _cp_width(text.byte_at(i)));
+  });
+});
+
+// Append the part `text` [start, end) to `out`: nothing when no character of
+// it is kept, `_` before it when it is not the first part
+_push_part :: (fn(out : &mut String, text : &String, start : usize, end : usize, is_first : bool) -> unit)({
+  mut(kept) := String.new();
+  _append_kept(&mut kept, text, start, end);
+  if(kept.len() > usize(0), {
+    if(!is_first, {
+      out.push_str("_");
+    });
+    out.push_str(kept.as_str());
+  });
+});
+
+snake_case :: (fn(key : &String) -> String)({
+  (normal : String) = _js_trimmed(key);
+  mut(out) := String.new();
+  (mut(i) : usize) = usize(0);
+  (mut(is_first) : bool) = true;
+  cond(
+    // a key with a space in it splits at its whitespace
+    normal.contains(" ") => {
+      while(i < normal.len(), {
+        if(_is_js_space(&normal, i), {
+          i = (i + _cp_width(normal.byte_at(i)));
+        }, {
+          (start : usize) = i;
+          while((i < normal.len()) && !_is_js_space(&normal, i), {
+            i = (i + _cp_width(normal.byte_at(i)));
+          });
+          _push_part(&mut out, &normal, start, i, is_first);
+          is_first = false;
+        });
+      });
+    },
+    true => {
+      while(i < normal.len(), {
+        (start : usize) = i;
+        (mut(end) : usize) = i;
+        (c : i32) = _snake_char(&normal, i, &mut end);
+        (mut(matched) : bool) = false;
+        cond(
+          _is_snake_lower(c) => {
+            i = _run_end(&normal, end, true);
+            matched = true;
+          },
+          _is_snake_upper(c) => {
+            i = _upper_run_end(&normal, start, end);
+            matched = true;
+          },
+          _is_ascii_digit(normal.byte_at(i)) => {
+            while((i < normal.len()) && _is_ascii_digit(normal.byte_at(i)), {
+              i = (i + usize(1));
+            });
+            matched = true;
+          },
+          // a character the split does not read
+          true => {
+            i = end;
+          }
+        );
+        if(matched, {
+          _push_part(&mut out, &normal, start, i, is_first);
+          is_first = false;
+        });
+      });
+    }
+  );
+  out
+});
+
+export(
+  AttrValue,
+  BlockAttributes,
+  new_block_attributes,
+  attrs_find,
+  attrs_set,
+  attrs_delete,
+  parse_block_attributes,
+  normalized_block_attributes,
+  stringify_block_attributes,
+  attr_value_to_string,
+  js_number_to_string,
+  json_string,
+  json_value,
+  snake_case
+);

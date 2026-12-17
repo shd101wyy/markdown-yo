@@ -1,4 +1,4 @@
-{"cfg":{"mathRenderingOption":"MathJax"},"opts":{"breaks":false,"linkify":false},"yo":["--html","--math"],"note":"crossnote's math with the MathJax output shape, which is what its post-processing reads back out of markdown-yo"}
+{"cfg":{"mathRenderingOption":"MathJax"},"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--tag","--math"],"note":"crossnote's math with the MathJax output shape, which is what its post-processing reads back out of markdown-yo"}
 
 inline
 .

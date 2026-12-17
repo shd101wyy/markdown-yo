@@ -1,4 +1,4 @@
-{"opts":{"breaks":false,"linkify":false},"yo":["--html","--colon-fence","--code-block-role"],"note":"crossnote's ::: fences: a code fence for the diagram languages, otherwise a fenced div"}
+{"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--tag","--math"],"note":"crossnote's ::: fences: a code fence for the diagram languages, otherwise a fenced div"}
 
 mermaid is a code fence
 .

@@ -1,0 +1,422 @@
+{"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--tag","--math"],"note":"crossnote's markdown-it with its always-on plugins and its base options; nothing conditional"}
+
+basic paragraphs
+.
+one line
+
+two lines
+
+three
+.
+<p>one line</p>
+<p>two lines</p>
+<p>three</p>
+.
+tight paragraphs joined with hardbreak
+.
+one  
+two  
+three
+.
+<p>one<br>
+two<br>
+three</p>
+.
+headings
+.
+# H1
+
+## H2 ##
+
+###### H6
+
+Setext
+======
+
+Setext two
+----------
+.
+<h1>H1</h1>
+<h2>H2</h2>
+<h6>H6</h6>
+<h1>Setext</h1>
+<h2>Setext two</h2>
+.
+heading with inline markup
+.
+# **bold** _it_ `code` [link](http://a.b) ~~strike~~
+.
+<h1><strong>bold</strong> <em>it</em> <code>code</code> <a href="http://a.b">link</a> <s>strike</s></h1>
+.
+blockquotes
+.
+> quote
+> more
+
+> nested
+> > inner
+> back
+
+> # heading in quote
+> - list
+.
+<blockquote>
+<p>quote
+more</p>
+</blockquote>
+<blockquote>
+<p>nested</p>
+<blockquote>
+<p>inner
+back</p>
+</blockquote>
+</blockquote>
+<blockquote>
+<h1>heading in quote</h1>
+<ul>
+<li>list</li>
+</ul>
+</blockquote>
+.
+lists tight
+.
+- a
+- b
+  - b1
+  - b2
+- c
+
+1. one
+2. two
+   1. two-one
+3. three
+.
+<ul>
+<li>a</li>
+<li>b
+<ul>
+<li>b1</li>
+<li>b2</li>
+</ul>
+</li>
+<li>c</li>
+</ul>
+<ol>
+<li>one</li>
+<li>two
+<ol>
+<li>two-one</li>
+</ol>
+</li>
+<li>three</li>
+</ol>
+.
+lists loose
+.
+- a
+
+- b
+
+- c
+
+1. one
+
+   para two
+
+2. two
+.
+<ul>
+<li>
+<p>a</p>
+</li>
+<li>
+<p>b</p>
+</li>
+<li>
+<p>c</p>
+</li>
+</ul>
+<ol>
+<li>
+<p>one</p>
+<p>para two</p>
+</li>
+<li>
+<p>two</p>
+</li>
+</ol>
+.
+list with code and quote
+.
+- item
+
+      indented code in list
+
+  ```js
+  fenced in list
+  ```
+
+  > quote in list
+
+- next
+.
+<ul>
+<li>
+<p>item</p>
+<pre><code>indented code in list
+</code></pre>
+<pre data-role="codeBlock" data-info="js" data-parsed-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" >fenced in list
+</pre><blockquote>
+<p>quote in list</p>
+</blockquote>
+</li>
+<li>
+<p>next</p>
+</li>
+</ul>
+.
+task list with the checkbox the transformer writes
+.
+- [ ] todo
+- [x] done
+.
+<ul>
+<li>[ ] todo</li>
+<li>[x] done</li>
+</ul>
+.
+hr and entities
+.
+---
+
+***
+
+&nbsp; &copy; &Aacute; &#x1F600; &#169; &madeup;
+.
+<hr>
+<hr>
+<p>  © Á 😀 © &amp;madeup;</p>
+.
+code spans and escapes
+.
+`<code>` ``a`b`` `\*not em\*` \\ &amp;
+
+    indented code
+    block
+.
+<p><code>&lt;code&gt;</code> <code>a`b</code> <code>\*not em\*</code> \ &amp;</p>
+<pre><code>indented code
+block
+</code></pre>
+.
+tables
+.
+| a | b |
+|---|:-:|--:|
+| 1 | 2 |
+| **x** | `y` |
+
+a | b
+--|--
+1 | 2
+.
+<p>| a | b |
+|---|:-😐--😐
+| 1 | 2 |
+| <strong>x</strong> | <code>y</code> |</p>
+<table>
+<thead>
+<tr>
+<th>a</th>
+<th>b</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>2</td>
+</tr>
+</tbody>
+</table>
+.
+links and images
+.
+[text](http://a.b "title") [ref][r] ![img](http://a.b/i.png "t") <http://auto.link> <me@mail.com>
+
+[r]: http://a.b/r "ref title"
+.
+<p><a href="http://a.b" title="title">text</a> <a href="http://a.b/r" title="ref title">ref</a> <img src="http://a.b/i.png" alt="img" title="t"> <a href="http://auto.link">http://auto.link</a> <a href="mailto:me@mail.com">me@mail.com</a></p>
+.
+inline html
+.
+a <b>bold</b> c <span class="x">y</span> <br/> <img src="a.png" alt="a">
+.
+<p>a <b>bold</b> c <span class="x">y</span> <br/> <img src="a.png" alt="a"></p>
+.
+html block
+.
+<div class="x">
+  <p>raw **not** parsed</p>
+</div>
+
+after
+.
+<div class="x">
+  <p>raw **not** parsed</p>
+</div>
+<p>after</p>
+.
+html block comment
+.
+<!-- comment
+multi line -->
+
+after
+.
+<!-- comment
+multi line -->
+<p>after</p>
+.
+html block table with inline math-free content
+.
+<table>
+<tr><td>cell</td></tr>
+</table>
+.
+<table>
+<tr><td>cell</td></tr>
+</table>
+.
+strikethrough
+.
+~~strike~~ ~single~ a~~b~~c
+.
+<p><s>strike</s> <sub>single</sub> a<s>b</s>c</p>
+.
+emphasis edge cases
+.
+*em* **strong** ***both*** _under_ __dunder__ a*b*c a _b_ c
+
+**a *b* c** *a **b** c*
+.
+<p><em>em</em> <strong>strong</strong> <em><strong>both</strong></em> <em>under</em> <strong>dunder</strong> a<em>b</em>c a <em>b</em> c</p>
+<p><strong>a <em>b</em> c</strong> <em>a <strong>b</strong> c</em></p>
+.
+unicode text
+.
+café naïve 日本語 テスト emoji 😀
+
+Ünïcödé — dash… ellipsis
+.
+<p>café naïve 日本語 テスト emoji 😀</p>
+<p>Ünïcödé — dash… ellipsis</p>
+.
+long paragraph
+.
+Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.
+.
+<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.</p>
+.
+autolinks and bare urls (linkify off)
+.
+http://example.com www.example.com example.com
+
+user@example.com
+
+<http://example.com/a?b=c&d=e> <mailto:x@y.z>
+.
+<p>http://example.com www.example.com example.com</p>
+<p>user@example.com</p>
+<p><a href="http://example.com/a?b=c&amp;d=e">http://example.com/a?b=c&amp;d=e</a> <a href="mailto:x@y.z">mailto:x@y.z</a></p>
+.
+nested emphasis in list in quote
+.
+> - **bold** and *em*
+> - `code`
+>
+>   para
+.
+<blockquote>
+<ul>
+<li>
+<p><strong>bold</strong> and <em>em</em></p>
+</li>
+<li>
+<p><code>code</code></p>
+<p>para</p>
+</li>
+</ul>
+</blockquote>
+.
+empty input
+.
+
+.
+
+\ No newline at end of output
+.
+only blank lines
+.
+
+
+.
+
+\ No newline at end of output
+.
+line breaks in paragraph
+.
+first line
+second line
+
+third
+.
+<p>first line
+second line</p>
+<p>third</p>
+.
+br tag alone
+.
+line one<br>line two<br/>
+line three
+.
+<p>line one<br>line two<br/>
+line three</p>
+.
+svg data uri image (crossnote accepts it in validateLink)
+.
+![svg](data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=)
+
+![svg2](data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>)
+
+[link](data:image/svg+xml;base64,AAAA)
+
+[bad](data:text/html;base64,PHNjcmlwdD4=)
+
+![bad png](data:image/png;base64,AAAA)
+.
+<p><img src="data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=" alt="svg"></p>
+<p>![svg2](data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>)</p>
+<p><a href="data:image/svg+xml;base64,AAAA">link</a></p>
+<p>[bad](data:text/html;base64,PHNjcmlwdD4=)</p>
+<p><img src="data:image/png;base64,AAAA" alt="bad png"></p>
+.
+reference links variants
+.
+[foo][bar] [baz] [Bar]
+
+BAR]: http://x.y
+
+[baz]: http://baz.qux "title"
+.
+<p>[foo][bar] <a href="http://baz.qux" title="title">baz</a> [Bar]</p>
+<p>BAR]: http://x.y</p>
+.
+footnote-free bracket text
+.
+This is [not a footnote] and [^not enabled] text.
+
+[link](http://a.b) and [link2](http://c.d)
+.
+<p>This is [not a footnote] and [^not enabled] text.</p>
+<p><a href="http://a.b">link</a> and <a href="http://c.d">link2</a></p>
+.

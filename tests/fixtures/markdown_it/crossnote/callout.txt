@@ -1,4 +1,4 @@
-{"opts":{"breaks":false,"linkify":false},"yo":["--html","--admonition","--callout","--footnote","--deflist","--abbr","--subscript","--superscript","--mark","--code-block-role"],"note":"crossnote's callout: > [!type] with optional +/- and title; 27 types with default titles; all always-on features enabled as in crossnote"}
+{"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--tag","--math"],"note":"crossnote's callout: > [!type] with optional +/- and title; 27 types with default titles; all always-on features enabled as in crossnote"}
 
 basic
 .

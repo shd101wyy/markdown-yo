@@ -1,4 +1,4 @@
-{"opts":{"breaks":false,"linkify":false},"yo":["--html","--attributes","--tag","--embedding","--code-block-role"],"note":"crossnote's ![@embedding] widget: the embedding attribute is decoded and rendered as markdown"}
+{"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--tag","--math"],"note":"crossnote's ![@embedding] widget: the embedding attribute is decoded and rendered as markdown"}
 
 base64 of a paragraph: Hello embedding world
 .
@@ -20,6 +20,15 @@ base64 of several blocks
 .
 <p><p>Para one.</p>
 <p>Para two.</p>
+</p>
+.
+base64 of text with a fence
+.
+![@embedding](x){embedding="QmVmb3JlCgpgYGBqcwpsZXQgeCA9IDE7CmBgYAoKQWZ0ZXI="}
+.
+<p><p>Before</p>
+<pre data-role="codeBlock" data-info="js" data-parsed-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" >let x = 1;
+</pre><p>After</p>
 </p>
 .
 base64 of empty text

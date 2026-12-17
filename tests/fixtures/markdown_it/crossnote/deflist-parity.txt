@@ -1,4 +1,4 @@
-{"opts":{"breaks":false,"linkify":false},"yo":["--html","--deflist"],"note":"extra definition list cases fixed for parity: per-dd tightness (markdown-it-deflist 4.0.0 markTightParagraph), skipMarker rules"}
+{"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--tag","--math"],"note":"extra definition list cases fixed for parity: per-dd tightness (markdown-it-deflist 4.0.0 markTightParagraph), skipMarker rules"}
 
 empty definition
 .

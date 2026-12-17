@@ -1,4 +1,4 @@
-{"cfg":{"enableEmojiSyntax":true},"opts":{"breaks":false,"linkify":false},"yo":["--html","--emoji"],"note":"markdown-it-emoji (full set) merged with crossnote's fontawesome names; fa- names become <i class=fa-solid|fa-brands>"}
+{"cfg":{"enableEmojiSyntax":true},"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--tag","--math"],"note":"markdown-it-emoji (full set) merged with crossnote's fontawesome names; fa- names become <i class=fa-solid|fa-brands>"}
 
 basic emoji
 .

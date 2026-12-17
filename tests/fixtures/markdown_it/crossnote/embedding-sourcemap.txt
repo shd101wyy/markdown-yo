@@ -1,4 +1,4 @@
-{"opts":{"breaks":false,"linkify":false,"sourceMap":true},"yo":["--html","--attributes","--tag","--embedding","--source-map","--code-block-role"],"note":"the widget's fresh parse renders with the source map off"}
+{"opts":{"breaks":false,"linkify":false,"sourceMap":true},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--source-map","--emoji","--wikilink","--tag","--math"],"note":"the widget's fresh parse renders with the source map off"}
 
 nested render has no data-source-line
 .

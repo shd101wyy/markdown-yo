@@ -1,4 +1,4 @@
-{"opts":{"breaks":false,"linkify":false,"sourceMap":true},"yo":["--html","--attributes","--tag","--source-map"],"note":"attributes with the source map on: data-source-line lands after them"}
+{"opts":{"breaks":false,"linkify":false,"sourceMap":true},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--source-map","--emoji","--wikilink","--tag","--math"],"note":"attributes with the source map on: data-source-line lands after them"}
 
 heading attributes after data-source-line? no, before
 .

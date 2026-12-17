@@ -1,4 +1,4 @@
-{"opts":{"breaks":false,"linkify":false},"yo":["--html","--attributes","--tag"],"note":"crossnote's curly-bracket attributes after a heading, a link or an image"}
+{"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--tag","--math"],"note":"crossnote's curly-bracket attributes after a heading, a link or an image"}
 
 id
 .
@@ -248,4 +248,78 @@ tag in image alt vanishes
 ![alt #tag](img.png)
 .
 <p><img src="img.png" alt="alt "></p>
+.
+link: href is joined
+.
+[a](b){href=c}
+.
+<p><a href="b c">a</a></p>
+.
+link: href joined, a quoted value and a class
+.
+[a](b){href="x y" .cls}
+.
+<p><a href="b x y" class="cls">a</a></p>
+.
+link: title joined
+.
+[a](b "t"){title=u}
+.
+<p><a href="b" title="t u">a</a></p>
+.
+link: title written where there was none
+.
+[a](b){title=u .c}
+.
+<p><a href="b" title="u" class="c">a</a></p>
+.
+link: the keys are case-sensitive
+.
+[a](b){ID=z HREF=z}
+.
+<p><a href="b" ID="z" HREF="z">a</a></p>
+.
+link: the last value of a repeated key wins
+.
+[a](b){foo=1 foo=2}
+.
+<p><a href="b" foo="2">a</a></p>
+.
+link: a joined value is escaped
+.
+[a](b){href="a&b<c"}
+.
+<p><a href="b a&amp;b&lt;c">a</a></p>
+.
+reference link: href and title joined
+.
+[a][r]{href=x title=y}
+
+[r]: b "t"
+.
+<p><a href="b x" title="t y">a</a></p>
+.
+image: src joined
+.
+![i](s.png){src=q}
+.
+<p><img src="s.png q" alt="i"></p>
+.
+image: alt is not printed
+.
+![i](s.png){alt=x}
+.
+<p><img src="s.png" alt="i"></p>
+.
+image: title joined
+.
+![i](s.png "t"){title=u}
+.
+<p><img src="s.png" alt="i" title="t u"></p>
+.
+image: title written where there was none
+.
+![i](s.png){title=u .c}
+.
+<p><img src="s.png" alt="i" title="u" class="c"></p>
 .

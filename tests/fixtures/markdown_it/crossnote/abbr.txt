@@ -1,0 +1,153 @@
+{"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--tag","--math"],"note":"markdown-it-abbr 2.0.0 as crossnote loads it"}
+
+simple
+.
+*[HTML]: Hyper Text Markup Language
+
+HTML is a markup language.
+.
+<p><abbr title="Hyper Text Markup Language">HTML</abbr> is a markup language.</p>
+.
+multiple
+.
+*[HTML]: Hyper Text Markup Language
+*[W3C]: World Wide Web Consortium
+
+The HTML spec is maintained by the W3C.
+.
+<p>The <abbr title="Hyper Text Markup Language">HTML</abbr> spec is maintained by the <abbr title="World Wide Web Consortium">W3C</abbr>.</p>
+.
+case sensitive
+.
+*[HTML]: Hyper Text Markup Language
+
+html HTML Html
+.
+<p>html <abbr title="Hyper Text Markup Language">HTML</abbr> Html</p>
+.
+in heading
+.
+*[HTML]: Hyper Text Markup Language
+
+# The HTML spec
+.
+<h1>The <abbr title="Hyper Text Markup Language">HTML</abbr> spec</h1>
+.
+in code
+.
+*[HTML]: Hyper Text Markup Language
+
+`HTML` and 
+
+    HTML
+.
+<p><code>HTML</code> and</p>
+<pre><code>HTML
+</code></pre>
+.
+in link text
+.
+*[HTML]: Hyper Text Markup Language
+
+[HTML](http://a.b)
+.
+<p><a href="http://a.b"><abbr title="Hyper Text Markup Language">HTML</abbr></a></p>
+.
+word boundaries
+.
+*[A]: letter A
+
+A banana; an apple; A. (A) [A] A-B A/B
+.
+<p><abbr title="letter A">A</abbr> banana; an apple; <abbr title="letter A">A</abbr>. (<abbr title="letter A">A</abbr>) [<abbr title="letter A">A</abbr>] <abbr title="letter A">A</abbr>-B <abbr title="letter A">A</abbr>/B</p>
+.
+inside word is not replaced
+.
+*[A]: letter A
+
+banana
+.
+<p>banana</p>
+.
+expanded text with markup
+.
+*[HTML]: Hyper *Text* Markup `Language`
+
+HTML
+.
+<p><abbr title="Hyper *Text* Markup `Language`">HTML</abbr></p>
+.
+expanded text with html
+.
+*[HTML]: Hyper <b>Text</b> Markup
+
+HTML
+.
+<p><abbr title="Hyper &lt;b&gt;Text&lt;/b&gt; Markup">HTML</abbr></p>
+.
+expanded text with quotes
+.
+*[HTML]: Hyper "Text" <Markup> & Language
+
+HTML
+.
+<p><abbr title="Hyper &quot;Text&quot; &lt;Markup&gt; &amp; Language">HTML</abbr></p>
+.
+abbreviation use before definition
+.
+HTML is used here.
+
+*[HTML]: Hyper Text Markup Language
+.
+<p><abbr title="Hyper Text Markup Language">HTML</abbr> is used here.</p>
+.
+undefined abbreviation
+.
+*[HTML]: Hyper Text Markup Language
+
+CSS is not defined.
+.
+<p>CSS is not defined.</p>
+.
+definition not alone on line
+.
+Some text *[HTML]: not a definition
+
+HTML
+.
+<p>Some text *[HTML]: not a definition</p>
+<p>HTML</p>
+.
+definition with markup in term
+.
+**[HTML]: Hyper Text Markup Language
+
+HTML
+.
+<p>**[HTML]: Hyper Text Markup Language</p>
+<p>HTML</p>
+.
+typographer together with abbr
+.
+*[HTML]: Hyper Text Markup Language
+
+HTML -- "text"...
+.
+<p><abbr title="Hyper Text Markup Language">HTML</abbr> -- &quot;text&quot;...</p>
+.
+multiple uses
+.
+*[HTML]: Hyper Text Markup Language
+
+HTML, HTML and HTML again. HTML.
+.
+<p><abbr title="Hyper Text Markup Language">HTML</abbr>, <abbr title="Hyper Text Markup Language">HTML</abbr> and <abbr title="Hyper Text Markup Language">HTML</abbr> again. <abbr title="Hyper Text Markup Language">HTML</abbr>.</p>
+.
+uppercase vs lowercase term
+.
+*[ROFL]: Rolling On Floor Laughing
+
+ROFL and rofl
+.
+<p><abbr title="Rolling On Floor Laughing">ROFL</abbr> and rofl</p>
+.

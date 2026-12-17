@@ -1,4 +1,4 @@
-{"cfg":{"enableHTML5Embed":true},"opts":{"breaks":false,"linkify":false},"yo":["--html","--html5-embed"],"note":"markdown-it-html5-embed with crossnote's defaults: image syntax, http not allowed"}
+{"cfg":{"enableHTML5Embed":true},"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--tag","--math","--html5-embed"],"note":"markdown-it-html5-embed with crossnote's defaults: image syntax, http not allowed"}
 
 video by image syntax
 .

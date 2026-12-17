@@ -1,4 +1,4 @@
-{"opts":{"breaks":false,"linkify":true},"yo":["--html","--linkify","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--tag","--math"],"note":"crossnote's linkify: markdown-it 15 with linkify-it 6 as crossnote configures it"}
+{"opts":{"breaks":false,"linkify":true},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--linkify","--emoji","--wikilink","--tag","--math"],"note":"crossnote's linkify: markdown-it 15 with linkify-it 6 as crossnote configures it"}
 
 http link
 .
@@ -386,6 +386,16 @@ no link inside inline html anchor
 <a href="https://example.com">www.example.org</a>
 .
 <p><a href="https://example.com">www.example.org</a></p>
+.
+no link in a fenced code block
+.
+```
+www.example.org
+```
+.
+<pre data-role="codeBlock" data-info="" data-parsed-info="{&quot;language&quot;:&quot;&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;&quot;}}" >www.example.org
+</pre>
+\ No newline at end of output
 .
 no link in an indented code block
 .

@@ -1,0 +1,218 @@
+{"cfg":{},"opts":{},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--breaks","--linkify","--emoji","--wikilink","--tag","--math"],"note":"crossnote's defaults as they are: html, breaks and linkify on, typographer off"}
+
+single newline becomes br
+.
+one
+two
+three
+.
+<p>one<br>
+two<br>
+three</p>
+.
+newline inside list item
+.
+- a
+  b
+- c
+.
+<ul>
+<li>a<br>
+b</li>
+<li>c</li>
+</ul>
+.
+newline in blockquote
+.
+> a
+> b
+.
+<blockquote>
+<p>a<br>
+b</p>
+</blockquote>
+.
+newline in table cell
+.
+| a | b |
+|---|---|
+| x
+y | z |
+.
+<table>
+<thead>
+<tr>
+<th>a</th>
+<th>b</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>x</td>
+<td></td>
+</tr>
+<tr>
+<td>y</td>
+<td>z</td>
+</tr>
+</tbody>
+</table>
+.
+newline around emphasis
+.
+**bold
+text**
+.
+<p><strong>bold<br>
+text</strong></p>
+.
+hardbreak still br
+.
+a  
+b
+.
+<p>a<br>
+b</p>
+.
+two trailing spaces and newline
+.
+line one  
+line two
+.
+<p>line one<br>
+line two</p>
+.
+bare url
+.
+http://example.com
+
+https://example.com/path?query=1&other=2#frag
+.
+<p><a href="http://example.com">http://example.com</a></p>
+<p><a href="https://example.com/path?query=1&amp;other=2#frag">https://example.com/path?query=1&amp;other=2#frag</a></p>
+.
+www url
+.
+www.example.com
+.
+<p><a href="http://www.example.com">www.example.com</a></p>
+.
+url without scheme (fuzzy link)
+.
+example.com and example.com:8080/path
+.
+<p><a href="http://example.com">example.com</a> and <a href="http://example.com:8080/path">example.com:8080/path</a></p>
+.
+url in parentheses
+.
+(see http://example.com/x)
+.
+<p>(see <a href="http://example.com/x">http://example.com/x</a>)</p>
+.
+url at end of sentence
+.
+go to http://example.com. then stop
+.
+<p>go to <a href="http://example.com">http://example.com</a>. then stop</p>
+.
+email
+.
+write to user@example.com now
+.
+<p>write to <a href="mailto:user@example.com">user@example.com</a> now</p>
+.
+email with name
+.
+John Doe <john@example.com>
+.
+<p>John Doe <a href="mailto:john@example.com">john@example.com</a></p>
+.
+underscored url
+.
+_http://example.com_
+.
+<p><em><a href="http://example.com">http://example.com</a></em></p>
+.
+url inside emphasis
+.
+**http://example.com**
+.
+<p><strong><a href="http://example.com">http://example.com</a></strong></p>
+.
+scheme links
+.
+ftp://example.com/file file:///tmp/x.html irc://irc.freenode.net/channel
+.
+<p><a href="ftp://example.com/file">ftp://example.com/file</a> file:///tmp/x.html irc://irc.freenode.net/channel</p>
+.
+not quite a link
+.
+crossnote@0.9.44 lodash@4.17.20 example.invalid
+
+localhost:3000
+
+1.2.3.4
+.
+<p>crossnote@0.9.44 lodash@4.17.20 example.invalid</p>
+<p>localhost:3000</p>
+<p>1.2.3.4</p>
+.
+smart quotes
+.
+"double" 'single' "nested 'quotes' here"
+
+it's don't can't
+.
+<p>&quot;double&quot; 'single' &quot;nested 'quotes' here&quot;</p>
+<p>it's don't can't</p>
+.
+dashes and ellipsis
+.
+a - b -- c --- d ---- e ...f... g. . .h
+.
+<p>a - b -- c --- d ---- e ...f... g. . .h</p>
+.
+typographic symbols
+.
+(c) (C) (r) (R) (tm) (TM) (p) (P) +- 1/2 1/4 3/4
+
++-
+.
+<p>(c) (C) (r) (R) (tm) (TM) (p) (P) +- 1/2 1/4 3/4</p>
+<p>+-</p>
+.
+typographer with html
+.
+"quoted <b>bold</b> text" -- <i>it</i>
+.
+<p>&quot;quoted <b>bold</b> text&quot; -- <i>it</i></p>
+.
+all defaults together
+.
+Visit "our site" -- http://example.com -- today...
+
+- item with http://link.example
+- **bold** 'quotes'
+.
+<p>Visit &quot;our site&quot; -- <a href="http://example.com">http://example.com</a> -- today...</p>
+<ul>
+<li>item with <a href="http://link.example">http://link.example</a></li>
+<li><strong>bold</strong> 'quotes'</li>
+</ul>
+.
+markdown link text is not linkified
+.
+[http://example.com](http://other.example)
+.
+<p><a href="http://other.example">http://example.com</a></p>
+.
+code is not linkified or typographed
+.
+`http://example.com "quotes"` and `a -- b`
+
+    http://example.com
+.
+<p><code>http://example.com &quot;quotes&quot;</code> and <code>a -- b</code></p>
+<pre><code>http://example.com
+</code></pre>
+.

@@ -1,4 +1,4 @@
-{"cfg":{},"opts":{"breaks":false,"linkify":false,"typographer":true},"yo":["--html","--svg-data-uri","--typographer"],"note":"crossnote wraps validateLink: data:image/svg+xml[;,] addresses are allowed in addition to markdown-it's own data rule (unconditional in initMarkdownIt); markdown-yo gates it behind --svg-data-uri"}
+{"cfg":{},"opts":{"breaks":false,"linkify":false,"typographer":true},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--typographer","--emoji","--wikilink","--tag","--math"],"note":"crossnote wraps validateLink: data:image/svg+xml[;,] addresses are allowed in addition to markdown-it's own data rule (unconditional in initMarkdownIt); markdown-yo gates it behind --svg-data-uri"}
 
 svg image, inline payload
 .

@@ -1,4 +1,4 @@
-{"cfg":{"enableCriticMarkupSyntax":true},"opts":{"breaks":false,"linkify":false},"yo":["--html","--critic","--subscript","--superscript","--mark"],"note":"extra critic cases fixed for parity: raw unescaped content, the split-failed error markup, spaces kept in content"}
+{"cfg":{"enableCriticMarkupSyntax":true},"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--critic","--tag","--math"],"note":"extra critic cases fixed for parity: raw unescaped content, the split-failed error markup, spaces kept in content"}
 
 content spaces are kept raw
 .

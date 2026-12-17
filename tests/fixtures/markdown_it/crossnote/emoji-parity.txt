@@ -1,4 +1,4 @@
-{"cfg":{"enableEmojiSyntax":true},"opts":{"breaks":false,"linkify":false},"yo":["--html","--emoji"],"note":"extra emoji cases fixed for parity: markdown-it-emoji shortcuts, boundary rules, image alt exemption, escaped characters"}
+{"cfg":{"enableEmojiSyntax":true},"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--tag","--math"],"note":"extra emoji cases fixed for parity: markdown-it-emoji shortcuts, boundary rules, image alt exemption, escaped characters"}
 
 shortcuts
 .

@@ -1,0 +1,110 @@
+{"cfg":{},"opts":{},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--breaks","--linkify","--emoji","--wikilink","--tag","--math"],"note":"markdown-it's validateLink data rule — data:image/(gif|png|jpeg|webp); — on the address markdown-it validates. crossnote's svg wrapper is unconditional, so an svg address is allowed too"}
+
+gif
+.
+![gif](data:image/gif;base64,R0lGODlhAQABAIAAAAAD)
+.
+<p><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAD" alt="gif"></p>
+.
+png
+.
+![png](data:image/png;base64,iVBORw0KGgo=)
+.
+<p><img src="data:image/png;base64,iVBORw0KGgo=" alt="png"></p>
+.
+jpeg
+.
+![jpeg](data:image/jpeg;base64,/9j/4AAQ)
+.
+<p><img src="data:image/jpeg;base64,/9j/4AAQ" alt="jpeg"></p>
+.
+webp
+.
+![webp](data:image/webp;base64,UklGRg==)
+.
+<p><img src="data:image/webp;base64,UklGRg==" alt="webp"></p>
+.
+uppercase scheme and subtype
+.
+![upper](DATA:IMAGE/PNG;base64,QQ==)
+.
+<p><img src="DATA:IMAGE/PNG;base64,QQ==" alt="upper"></p>
+.
+uppercase subtype only
+.
+![webp](data:image/WEBP;base64,UklGRg==)
+.
+<p><img src="data:image/WEBP;base64,UklGRg==" alt="webp"></p>
+.
+rejected: jpg is not one of the four
+.
+![jpg](data:image/jpg;base64,QQ==)
+.
+<p>![jpg](data:image/jpg;base64,QQ==)</p>
+.
+rejected: bmp
+.
+![bmp](data:image/bmp;base64,QQ==)
+.
+<p>![bmp](data:image/bmp;base64,QQ==)</p>
+.
+rejected: x-icon
+.
+![x-icon](data:image/x-icon;x)
+.
+<p>![x-icon](data:image/x-icon;x)</p>
+.
+rejected: no semicolon
+.
+![nob64](data:image/png,raw)
+.
+<p>![nob64](data:image/png,raw)</p>
+.
+svg: allowed by crossnote's unconditional wrapper
+.
+![svg](data:image/svg+xml,<svg/>)
+.
+<p><img src="data:image/svg+xml,%3Csvg/%3E" alt="svg"></p>
+.
+an svg link: allowed by the wrapper
+.
+[svg](data:image/svg+xml,<svg/>)
+.
+<p><a href="data:image/svg+xml,%3Csvg/%3E">svg</a></p>
+.
+rejected: no subtype
+.
+![x](data:image/;x)
+.
+<p>![x](data:image/;x)</p>
+.
+rejected: data:text/plain
+.
+[x](data:text/plain,hello)
+.
+<p>[x](data:text/plain,hello)</p>
+.
+rejected in an autolink
+.
+<data:image/bmp;base64,QQ==>
+.
+<p>&lt;data:image/bmp;base64,QQ==&gt;</p>
+.
+rejected in a reference image
+.
+![bmp][r]
+
+[r]: data:image/bmp;base64,QQ==
+.
+<p>![bmp][r]</p>
+<p>[r]: data:image/bmp;base64,QQ==</p>
+.
+rejected in a reference link
+.
+[bmp][r]
+
+[r]: data:image/bmp;base64,QQ==
+.
+<p>[bmp][r]</p>
+<p>[r]: data:image/bmp;base64,QQ==</p>
+.

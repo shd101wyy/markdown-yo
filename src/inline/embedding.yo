@@ -18,6 +18,7 @@ pragma(Pragma.AllowUnsafe);
 { ArrayList } :: import("std/collections/array-list");
 { InlineState, InlineToken, AttrPair } :: import("./state.yo");
 { Options, InlineType } :: import("../types.yo");
+{ BufSpan } :: import("../renderer.yo");
 { HtmlRenderer } :: import("../renderer.yo");
 { BlockAttributes, AttrValue, attrs_find, attr_value_to_string } :: import("../common/block-attributes.yo");
 { atob_decode, decode_uri_component } :: import("../common/base64.yo");
@@ -149,9 +150,13 @@ try_render_embedding :: (fn(state : *InlineState, tok_idx : i32) -> i32)({
         (mut(opts) : Options) = state.*.options.*.clone();
         opts.enable_source_map = false;
         (html : String) = (renderer.*.markdown_renderer)(&d, &opts);
+        (start : i32) = i32(renderer.*.buf.len());
         append_string(addr_of(renderer.*.buf), &html);
+        _ := renderer.*.widget_spans.push(BufSpan(start : start, len : i32(html.len())));
       }, {
+        (start : i32) = i32(renderer.*.buf.len());
         append_string(addr_of(renderer.*.buf), &d);
+        _ := renderer.*.widget_spans.push(BufSpan(start : start, len : i32(d.len())));
       });
     }
   );
@@ -170,7 +175,7 @@ try_render_embedding :: (fn(state : *InlineState, tok_idx : i32) -> i32)({
     });
     k = (k + i32(1));
   });
-  (k - i32(1))
+  k - i32(1)
 });
 
 export(try_render_embedding);

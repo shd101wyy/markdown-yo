@@ -1,0 +1,77 @@
+{"opts":{"breaks":false,"linkify":false},"yo":["--html","--attributes","--tag","--embedding","--code-block-role"],"note":"crossnote's ![@embedding] widget: the embedding attribute is decoded and rendered as markdown"}
+
+base64 of a paragraph: Hello embedding world
+.
+![@embedding](x){embedding="SGVsbG8gZW1iZWRkaW5nIHdvcmxk"}
+.
+<p><p>Hello embedding world</p>
+</p>
+.
+base64 of a heading: # Hi there
+.
+![@embedding](x){embedding="IyBIaSB0aGVyZQ=="}
+.
+<p><h1>Hi there</h1>
+</p>
+.
+base64 of several blocks
+.
+![@embedding](x){embedding="UGFyYSBvbmUuCgpQYXJhIHR3by4="}
+.
+<p><p>Para one.</p>
+<p>Para two.</p>
+</p>
+.
+base64 of empty text
+.
+![@embedding](x){embedding=""}
+.
+<p></p>
+.
+no attributes at all
+.
+![@embedding](x)
+.
+<p></p>
+.
+embedded text holds an embedding
+.
+![@embedding](x){embedding="T3V0ZXIKCiFbQGVtYmVkZGluZ10oeSl7ZW1iZWRkaW5nPSJTVzV1WlhJaCJ9CgpUYWls"}
+.
+<p><p>Outer</p>
+<p><p>Inner!</p>
+</p>
+<p>Tail</p>
+</p>
+.
+error attribute is raw text: # not a heading
+.
+![@embedding](x){error="IyBub3QgYSBoZWFkaW5n"}
+.
+<p># not a heading</p>
+.
+embedded text renders tags too
+.
+![@embedding](x){embedding="SGkgI3RhZw=="}
+.
+<p><p>Hi <a class="tag" data-tag="tag" href="tag://tag">#tag</a></p>
+</p>
+.
+embedding in a list item
+.
+- ![@embedding](x){embedding="bGkgdGV4dA=="}
+.
+<ul>
+<li><p>li text</p>
+</li>
+</ul>
+.
+embedding in a blockquote
+.
+> ![@embedding](x){embedding="cXVvdGVk"}
+.
+<blockquote>
+<p><p>quoted</p>
+</p>
+</blockquote>
+.

@@ -1,0 +1,8 @@
+{"cfg":{"enableTagSyntax":false},"opts":{"breaks":false,"linkify":false},"yo":["--html"],"note":"enableTagSyntax off"}
+
+tag off
+.
+Hello #world tag and #parent/child
+.
+<p>Hello #world tag and #parent/child</p>
+.

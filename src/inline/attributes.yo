@@ -161,7 +161,11 @@ _collect_pieces :: (
   i = i32(0);
   while(i < len, {
     (tok : InlineToken) = state.*.tokens(usize(i));
-    if(i32(tok.type_name) == i32(InlineType.Text), {
+    (tok_type : i32) = i32(tok.type_name);
+    // markdown-it's text_join core rule converts its text_special tokens to
+    // text and merges them with the text neighbours before the curly rule
+    // runs, so an escaped character is a text child like any other
+    if((tok_type == i32(InlineType.Text)) || (tok_type == i32(InlineType.TextSpecial)), {
       (start : i32) = (tok.start + closer_used(usize(i)));
       (end : i32) = (tok.end - opener_used(usize(i)));
       if(end > start, {
@@ -242,28 +246,95 @@ _attach_attributes :: (fn(state : *InlineState, tok_idx : i32, attrs : &BlockAtt
   _ := state.*.attr_pairs.push(AttrPair(token_idx : tok_idx, str_idx : str_idx, values_idx : values_idx));
 });
 
-// `^{([^}]+)}` over the text token at `k`: the byte after the `}`, or -1
-_match_leading_group :: (fn(state : *InlineState, k : i32) -> i32)({
-  (tok : InlineToken) = state.*.tokens(usize(k));
-  if(tok.start >= tok.end, {
+// `^{([^}]+)}` over the run of adjacent text children after a link or an
+// image: the combined-text offset just past the `}`, or -1. The group may
+// span children (an unpaired `_` is a text child of its own after
+// markdown-it's text_join merge), so the match is found over their combined
+// text and `run_end` returns where the run stops in the piece list.
+_leading_group_match :: (fn(combined : &ArrayList(u8)) -> i32)({
+  if((combined.len() < usize(3)) || (combined(usize(0)) != u8(0x7B)), {
     return(i32(0) - i32(1));
   });
-  if((state.*.src_ptr.add(usize(tok.start))).* != u8(0x7B), {
-    return(i32(0) - i32(1));
-  });
-  (mut(q) : i32) = (tok.start + i32(1));
-  (max : i32) = tok.end;
-  while(q < max, {
-    if((state.*.src_ptr.add(usize(q))).* == u8(0x7D), {
+  (mut(q) : usize) = usize(1);
+  while(q < combined.len(), {
+    if(combined(q) == u8(0x7D), {
       // the group needs one character between the braces
-      if(q > (tok.start + i32(1)), {
-        return(q + i32(1));
+      if(q >= usize(2), {
+        return(i32(q) + i32(1));
       });
       return(i32(0) - i32(1));
     });
-    q = (q + i32(1));
+    q = (q + usize(1));
   });
   i32(0) - i32(1)
+});
+
+// The pieces after a link/image close: the maximal run of adjacent text
+// children, written to `combined`, and the piece range [run_first, run_last]
+// recorded. Returns false when the next child is no text child.
+_follower_run :: (
+  fn(state : *InlineState, pieces : &ArrayList(_TextPiece), closer_idx : i32, combined : &mut ArrayList(u8), run_first : &mut i32, run_last : &mut i32) -> bool
+)({
+  (f : i32) = (closer_idx + i32(1));
+  (piece_count : i32) = i32(pieces.len());
+  (mut(first) : i32) = (i32(0) - i32(1));
+  (mut(i) : i32) = i32(0);
+  while(i < piece_count, {
+    if(pieces(usize(i)).tok_idx >= f, {
+      if(pieces(usize(i)).tok_idx == f, {
+        first = i;
+      });
+      break;
+    });
+    i = (i + i32(1));
+  });
+  if(first < i32(0), {
+    return(false);
+  });
+  (mut(last) : i32) = first;
+  while(((last + i32(1)) < piece_count) && (pieces(usize(last + i32(1))).tok_idx == (pieces(usize(last)).tok_idx + i32(1))), {
+    last = (last + i32(1));
+  });
+  combined.clear();
+  (mut(j) : i32) = first;
+  while(j <= last, {
+    (piece : _TextPiece) = pieces(usize(j));
+    combined.extend_from_ptr(state.*.src_ptr.add(usize(piece.start)), usize(piece.end - piece.start));
+    j = (j + i32(1));
+  });
+  run_first.* = first;
+  run_last.* = last;
+  true
+});
+
+// Cut the `{ … }` prefix off the follower run and take its attributes: the
+// tokens fully inside the match render nothing from now on, the token that
+// holds the `}` keeps what follows it
+_cut_follower :: (
+  fn(state : *InlineState, pieces : &ArrayList(_TextPiece), closer_used : &ArrayList(i32), run_first : i32, run_last : i32, match_end : i32) -> unit
+)({
+  (mut(acc) : i32) = i32(0);
+  (mut(i) : i32) = run_first;
+  while(i <= run_last, {
+    (piece : _TextPiece) = pieces(usize(i));
+    (plen : i32) = (piece.end - piece.start);
+    (tok_ptr : *InlineToken) = addr_of(state.*.tokens(usize(piece.tok_idx)));
+    if((acc + plen) <= match_end, {
+      // entirely inside the match: an empty range renders nothing (and
+      // leaves every delimiter's token index in place)
+      tok_ptr.*.start = tok_ptr.*.end;
+    }, {
+      // the token that holds the `}`: keep the text after it. Its piece
+      // starts `closer_used` bytes into the token (a paired marker's
+      // leftover), which the render skips again on top of `start`.
+      (cut_off : i32) = (match_end - acc);
+      (cc : i32) = closer_used(usize(piece.tok_idx));
+      tok_ptr.*.start = ((piece.start + cut_off) - cc);
+      return();
+    });
+    acc = (acc + plen);
+    i = (i + i32(1));
+  });
 });
 
 // A String from source bytes [start, end)
@@ -279,9 +350,15 @@ _slice_to_string :: (fn(src : *u8, start : i32, end : i32) -> String)({
 // processInlineToken: an image or a link_open … link_close followed by a
 // `{ … }` text child takes its attributes and the span is cut off the child.
 // A link's content (nested images included) and an image's alt tokens are
-// skipped, as the original's `j = k` walk skips them.
-_process_images_and_links :: (fn(state : *InlineState, links_too : bool) -> unit)({
+// skipped, as the original's `j = k` walk skips them. The pieces are the
+// text children `_collect_pieces` computed for the whole parse.
+_process_images_and_links :: (
+  fn(state : *InlineState, pieces : &ArrayList(_TextPiece), closer_used : &ArrayList(i32), links_too : bool) -> unit
+)({
   (len : i32) = i32(state.*.tokens.len());
+  mut(combined) := ArrayList(u8).new();
+  (mut(run_first) : i32) = i32(0);
+  (mut(run_last) : i32) = i32(0);
   (mut(i) : i32) = i32(0);
   while(i < len, {
     (t : i32) = i32(state.*.tokens(usize(i)).type_name);
@@ -298,14 +375,16 @@ _process_images_and_links :: (fn(state : *InlineState, links_too : bool) -> unit
         });
         k = (k + i32(1));
       });
-      if((k < len) && (i32(state.*.tokens(usize(k)).type_name) == i32(InlineType.Text)), {
-        (cut : i32) = _match_leading_group(state, k);
-        if(cut >= i32(0), {
-          (tok : InlineToken) = state.*.tokens(usize(k));
-          (group : String) = _slice_to_string(state.*.src_ptr, (tok.start + i32(1)), (cut - i32(1)));
-          (attrs : BlockAttributes) = parse_block_attributes(&group);
-          _attach_attributes(state, i, &attrs);
-          addr_of(state.*.tokens(usize(k))).*.start = cut;
+      // the walk leaves k one past the ImageClose: the follower starts there
+      if(k < len, {
+        if(_follower_run(state, pieces, k - i32(1), &mut combined, &mut run_first, &mut run_last), {
+          (match_end : i32) = _leading_group_match(&combined);
+          if(match_end >= i32(0), {
+            (group : String) = _slice_to_string(match(combined.ptr(), .Some(p) => p, .None => (*u8)("")), i32(1), match_end - i32(1));
+            (attrs : BlockAttributes) = parse_block_attributes(&group);
+            _attach_attributes(state, i, &attrs);
+            _cut_follower(state, pieces, closer_used, run_first, run_last, match_end);
+          });
         });
       });
       i = k;
@@ -315,14 +394,15 @@ _process_images_and_links :: (fn(state : *InlineState, links_too : bool) -> unit
         while((k < len) && (i32(state.*.tokens(usize(k)).type_name) != i32(InlineType.LinkClose)), {
           k = (k + i32(1));
         });
-        if((k < len) && ((k + i32(1)) < len) && (i32(state.*.tokens(usize(k + i32(1))).type_name) == i32(InlineType.Text)), {
-          (cut : i32) = _match_leading_group(state, (k + i32(1)));
-          if(cut >= i32(0), {
-            (tok : InlineToken) = state.*.tokens(usize(k + i32(1)));
-            (group : String) = _slice_to_string(state.*.src_ptr, (tok.start + i32(1)), (cut - i32(1)));
-            (attrs : BlockAttributes) = parse_block_attributes(&group);
-            _attach_attributes(state, i, &attrs);
-            addr_of(state.*.tokens(usize(k + i32(1)))).*.start = cut;
+        if(k < len, {
+          if(_follower_run(state, pieces, k, &mut combined, &mut run_first, &mut run_last), {
+            (match_end : i32) = _leading_group_match(&combined);
+            if(match_end >= i32(0), {
+              (group : String) = _slice_to_string(match(combined.ptr(), .Some(p) => p, .None => (*u8)("")), i32(1), match_end - i32(1));
+              (attrs : BlockAttributes) = parse_block_attributes(&group);
+              _attach_attributes(state, i, &attrs);
+              _cut_follower(state, pieces, closer_used, run_first, run_last, match_end);
+            });
           });
         });
         i = k;
@@ -339,6 +419,9 @@ _process_images_and_links :: (fn(state : *InlineState, links_too : bool) -> unit
 _apply_heading_attributes :: (fn(state : *InlineState) -> unit)({
   (renderer : *HtmlRenderer) = state.*.renderer;
   (len : i32) = i32(state.*.tokens.len());
+  // markdown-it's heading logic reads the children processInlineToken has
+  // already cut, so the pieces are collected again, after the link and image
+  // pass emptied their followers
   mut(pieces) := ArrayList(_TextPiece).new();
   mut(opener_used) := ArrayList(i32).new();
   mut(closer_used) := ArrayList(i32).new();
@@ -452,7 +535,7 @@ _parse_group :: (fn(combined : &ArrayList(u8), brace : i32) -> BlockAttributes)(
   while((end > usize(0)) && _combined_is_ws(combined, end - usize(1)), {
     end = (end - _combined_ws_len(combined, end - usize(1)));
   });
-  (group : String) = _slice_to_string(match(combined.ptr(), .Some(p) => p, .None => (*u8)("")), (brace + i32(1)), i32(end) - i32(1));
+  (group : String) = _slice_to_string(match(combined.ptr(), .Some(p) => p, .None => (*u8)("")), brace + i32(1), i32(end) - i32(1));
   parse_block_attributes(&group)
 });
 
@@ -476,19 +559,20 @@ _prune_pairs :: (fn(state : *InlineState, kept : i32) -> unit)({
 // heading cut only where a heading open tag is waiting for it
 apply_curly_attributes :: (fn(state : *InlineState) -> unit)({
   (attrs_on : bool) = state.*.options.*.enable_attributes;
-  if(attrs_on, {
-    _process_images_and_links(state, true);
-    if(state.*.renderer.*.attr_insert_pos >= i32(0), {
-      _apply_heading_attributes(state);
+  if(attrs_on || state.*.options.*.enable_embedding, {
+    mut(pieces) := ArrayList(_TextPiece).new();
+    mut(opener_used) := ArrayList(i32).new();
+    mut(closer_used) := ArrayList(i32).new();
+    _collect_pieces(state, &mut pieces, &mut opener_used, &mut closer_used);
+    _process_images_and_links(state, &pieces, &closer_used, attrs_on);
+    if(attrs_on, {
+      if(state.*.renderer.*.attr_insert_pos >= i32(0), {
+        _apply_heading_attributes(state);
+      });
+    }, {
+      // the widget-only pass takes no heading attributes
+      state.*.renderer.*.cancel_heading_attrs();
     });
-  }, {
-    // The widget reads its attributes off the image token, so `{ … }` after
-    // an image is read even without the attributes option
-    if(state.*.options.*.enable_embedding, {
-      _process_images_and_links(state, false);
-    });
-    // the widget-only pass takes no heading attributes
-    state.*.renderer.*.cancel_heading_attrs();
   });
 });
 

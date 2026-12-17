@@ -1,0 +1,9 @@
+{"opts":{"breaks":false,"linkify":false,"sourceMap":true},"yo":["--html","--attributes","--tag","--embedding","--source-map","--code-block-role"],"note":"the widget's fresh parse renders with the source map off"}
+
+nested render has no data-source-line
+.
+![@embedding](x){embedding="SGVsbG8="}
+.
+<p data-source-line="1"><p>Hello</p>
+</p>
+.

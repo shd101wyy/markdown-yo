@@ -17,6 +17,13 @@ pragma(Pragma.AllowUnsafe);
 { lookup_emoji_shortcut, EMOJI_SHORTCUT_MAX_LEN } :: import("./data/emoji-shortcuts.yo");
 
 // In-place move: copy `count` bytes from s+src_off to s+dst_off (skip when equal)
+// One protected byte range of the output buffer
+BufSpan :: struct(
+  start : i32,
+  len : i32
+);
+derive(BufSpan, Copy, Clone);
+
 _memmove_inline :: (fn(s : *u8, dst_off : usize, src_off : usize, count : usize) -> unit)(
   if(dst_off != src_off, {
     _ := unsafe(memmove((*void)(s.add(dst_off)), (*void)(s.add(src_off)), count));
@@ -736,10 +743,25 @@ _compact_tight_range :: (fn(self : *HtmlRenderer, from_pos : usize, to_pos : usi
   (mut(ri) : usize) = from_pos;
   (mut(wi) : usize) = from_pos;
   (mut(depth) : i32) = i32(0);
+  (mut(d) : usize) = usize(0);
 
   while(ri < limit, {
     (ch : u8) = (s.add(ri)).*;
     (remaining : usize) = (limit - ri);
+
+    // An ![@embedding] widget's span is content: copy it verbatim, the
+    // compaction only rewrites the block parser's own paragraph tags
+    while((d < self.*.widget_spans.len()) && (i32(self.*.widget_spans(d).start) < i32(ri)), {
+      d = (d + usize(1));
+    });
+    if((d < self.*.widget_spans.len()) && (i32(self.*.widget_spans(d).start) == i32(ri)), {
+      (span_len : usize) = usize(self.*.widget_spans(d).len);
+      _memmove_inline(s, wi, ri, span_len);
+      ri = (ri + span_len);
+      wi = (wi + span_len);
+      d = (d + usize(1));
+      continue;
+    });
 
     // --- Depth tracking tags (copy in-place) ---
     if(
@@ -1159,6 +1181,23 @@ _compact_tight_range :: (fn(self : *HtmlRenderer, from_pos : usize, to_pos : usi
     _memmove_inline(s, wi, limit, tail_len);
   });
   src_buf.*.truncate(wi + tail_len);
+
+  // The spans copied here are consumed. One before the range (a widget in
+  // an earlier sibling, still inside the list compacted next) stays; one
+  // after it moved down with the tail.
+  (mut(kept) : ArrayList(BufSpan)) = ArrayList(BufSpan).new();
+  (mut(si) : usize) = usize(0);
+  while(si < self.*.widget_spans.len(), {
+    (mut(sp) : BufSpan) = self.*.widget_spans(si);
+    if(usize(sp.start) < from_pos, {
+      _ := kept.push(sp);
+    }, if(usize(sp.start) >= limit, {
+      sp.start = (sp.start - i32(limit - wi));
+      _ := kept.push(sp);
+    }));
+    si = (si + usize(1));
+  });
+  self.*.widget_spans = kept;
 });
 
 // JavaScript's encodeURIComponent over the bytes [start, end): every byte
@@ -1252,6 +1291,10 @@ HtmlRenderer :: struct(
   _slice_from : usize,
   _slice_break : usize,
   _slice_p_start : usize,
+  // Byte ranges an ![@embedding] widget appended (its rendered HTML): the
+  // tight-list compaction copies them verbatim, it only rewrites the block
+  // parser's own paragraph tags
+  widget_spans : ArrayList(BufSpan),
   // Buffer position of the heading open tag's attribute spot: right after
   // the tag name, before a data-source-line attribute (-1 = not in a heading
   // that takes curly-bracket attributes). The curly pass splices the
@@ -1314,6 +1357,7 @@ impl(
       _slice_break : usize(0),
       _slice_p_start : usize(0),
       attr_insert_pos : (i32(0) - i32(1)),
+      widget_spans : ArrayList(BufSpan).new(),
       _attrs_ptr : (*u8)(""),
       _attrs_len : (i32(0) - i32(1)),
       _img_attrs : ArrayList(u8).new(),
@@ -3101,4 +3145,4 @@ impl(
   })
 );
 
-export(HtmlRenderer, _write_i32);
+export(HtmlRenderer, BufSpan, _write_i32);

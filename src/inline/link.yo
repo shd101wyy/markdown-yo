@@ -997,3 +997,4 @@ inline_link_close :: (fn(state : *InlineState) -> bool)({
 });
 
 export(inline_link_open, inline_link_close, validate_link_url);
+export(_find_close_bracket, _parse_link_dest, _parse_link_title, _normalize_label);

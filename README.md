@@ -126,23 +126,23 @@ Try markdown-yo in the browser — no install needed:
 
 👉 **[Live Demo](https://shd101wyy.github.io/markdown-yo/)**
 
-The demo compiles markdown-yo to WebAssembly (383 KB) and renders markdown in real-time as you type. Options for CommonMark mode, HTML tags, and typographic replacements are available.
+The demo compiles markdown-yo to WebAssembly (about 0.9 MB) and renders markdown in real-time as you type. Options for CommonMark mode, HTML tags, and typographic replacements are available.
 
 ## Benchmarks
 
 Comparison against markdown-it (Node.js) — median of 10 runs, 3 warmup:
 
-| Input Size | markdown-it (JS) | Native   | Speedup | WASM     | Speedup |
-| ---------- | ---------------- | -------- | ------- | -------- | ------- |
-| 64 KB      | 1.6 ms           | 0.4 ms   | 4.5×    | 12.9 ms  | 0.1×    |
-| 256 KB     | 6.7 ms           | 1.2 ms   | 5.3×    | 13.1 ms  | 0.5×    |
-| 1 MB       | 28.8 ms          | 4.8 ms   | 6.0×    | 13.5 ms  | 2.1×    |
-| 5 MB       | 158.9 ms         | 23.3 ms  | 6.8×    | 32.6 ms  | 4.9×    |
-| 20 MB      | 722.8 ms         | 95.4 ms  | 7.6×    | 121.5 ms | 6.0×    |
+| Input Size | markdown-it (JS) | Native    | Speedup | WASM     | Speedup |
+| ---------- | ---------------- | --------- | ------- | -------- | ------- |
+| 64 KB      | 2.1 ms           | 0.4 ms    | 4.8×    | 9.5 ms   | 0.2×    |
+| 256 KB     | 7.3 ms           | 1.4 ms    | 5.2×    | 9.6 ms   | 0.8×    |
+| 1 MB       | 30.2 ms          | 5.3 ms    | 5.7×    | 12.7 ms  | 2.4×    |
+| 5 MB       | 163.0 ms         | 26.0 ms   | 6.3×    | 46.7 ms  | 3.5×    |
+| 20 MB      | 733.5 ms         | 105.2 ms  | 7.0×    | 171.5 ms | 4.3×    |
 
 _Native: Apple M4, macOS, clang -O3 -flto. WASM: Emscripten, Node.js, -O3 -flto._
 _Native and WASM times use `--repeat 20` to amortize process/WASM startup._
-_WASM overhead at small sizes (64K, 256K) is dominated by Node.js WASM compilation startup (~12ms)._
+_WASM overhead at small sizes (64K, 256K) is dominated by Node.js startup and WASM compilation (about 9 ms per iteration)._
 
 ## Build
 

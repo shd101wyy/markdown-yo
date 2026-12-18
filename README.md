@@ -77,7 +77,7 @@ See [docs/WASM.md](docs/WASM.md) for the full API reference, browser usage, and 
 
 ## crossnote parity
 
-[crossnote](https://github.com/shd101wyy/crossnote) renders with markdown-it 15, seven of its plugins (footnote, sub, sup, deflist, abbr, mark, emoji) and a set of rules of its own. markdown-yo reproduces that pipeline's HTML byte for byte, quirks included. `tests/fixtures/markdown_it/crossnote/` pins it: 646 cases in 39 suites, every one recorded from crossnote's renderer and replayed by
+[crossnote](https://github.com/shd101wyy/crossnote) renders with markdown-it 15, seven of its plugins (footnote, sub, sup, deflist, abbr, mark, emoji) and a set of rules of its own. markdown-yo reproduces that pipeline's HTML byte for byte, quirks included. `tests/fixtures/markdown_it/crossnote/` pins it: 692 cases in 40 suites, every one recorded from crossnote's renderer and replayed by
 
 ```bash
 node scripts/run_crossnote_fixture_tests.js
@@ -119,6 +119,7 @@ Wikilinks are the one place the HTML is not the same before that step. A wikilin
 - **Nested inline footnotes** (`^[a ^[b]]`) nest here; crossnote's inner one refers to the outer one's own label.
 - **With emoji off**, crossnote still rewrites an emoticon such as `:)` to `:smiley:` as text. markdown-yo leaves the text.
 - **Where crossnote throws** — a fenced code block whose attribute value is an array, like ```` ```js {class=[1,2]} ```` — markdown-yo renders the block.
+- **A media link the HTML5 embed plugin throws on** — emphasis in its text, a line break, an image or a second link after it — is a link. markdown-it-html5-embed's `clearTokens` throws there and the render fails; crossnote's wrapper around the plugin (`src/custom-markdown-it-features/html5-embed.ts`) keeps the link, and the recorded cases come from it. An embedded image never throws: emphasis in its label is part of the description, as written.
 
 ## Live Demo
 

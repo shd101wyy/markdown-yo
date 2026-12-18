@@ -1,4 +1,4 @@
-{"cfg":{"enableHTML5Embed":true,"HTML5EmbedUseLinkSyntax":true,"HTML5EmbedIsAllowedHttp":true},"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--tag","--math","--html5-embed","--html5-embed-link-syntax","--html5-embed-allow-http"],"note":"markdown-it-html5-embed with link syntax and http enabled"}
+{"cfg":{"enableHTML5Embed":true,"HTML5EmbedUseLinkSyntax":true,"HTML5EmbedIsAllowedHttp":true},"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--tag","--math","--html5-embed","--html5-embed-link-syntax","--html5-embed-allow-http"],"note":"markdown-it-html5-embed with link syntax and http enabled; a media link the plugin's clearTokens throws on is recorded as crossnote renders it with its wrapper around the plugin (src/custom-markdown-it-features/html5-embed.ts): the link stays a link"}
 
 video by link syntax
 .
@@ -86,4 +86,181 @@ empty link text still embeds
 <source type="audio/x-m4a" src="v.m4a"></source>
 Your browser does not support playing HTML5 audio. You can <a href="v.m4a" download>download a copy of the audio file</a> instead.
 </audio></p>
+.
+
+a media link with emphasis in its text stays a link (clearTokens would throw)
+.
+[**bold** clip](a.mp3)
+
+[*em* clip](a.mp3)
+
+[clip *em*](a.mp3)
+
+[**b**](a.mp3)
+.
+<p><a href="a.mp3"><strong>bold</strong> clip</a></p>
+<p><a href="a.mp3"><em>em</em> clip</a></p>
+<p><a href="a.mp3">clip <em>em</em></a></p>
+<p><a href="a.mp3"><strong>b</strong></a></p>
+.
+
+an image after a media link: the link stays a link
+.
+[clip](a.mp3) ![alt](a.png)
+
+[clip](a.mp3) and ![alt](a.png)
+.
+<p><a href="a.mp3">clip</a> <img src="a.png" alt="alt"></p>
+<p><a href="a.mp3">clip</a> and <img src="a.png" alt="alt"></p>
+.
+
+emphasis after a media link: the link stays a link
+.
+[clip](a.mp3) with *em* after
+
+[clip](a.mp3) ==y==
+
+~~s~~ [clip](a.mp3)
+.
+<p><a href="a.mp3">clip</a> with <em>em</em> after</p>
+<p><a href="a.mp3">clip</a> <mark>y</mark></p>
+<p><s>s</s> <audio controls preload="metadata">
+<source type="audio/mpeg" src="a.mp3"></source>
+Your browser does not support playing HTML5 audio. You can <a href="a.mp3" download>download a copy of the audio file</a> instead.
+Here is a description of the content: clip
+</audio></p>
+.
+
+two media links in one paragraph: the last embeds
+.
+[a](a.mp3) [b](a.mp3)
+
+[a](a.mp3) text [b](a.mp3)
+.
+<p><a href="a.mp3">a</a> <audio controls preload="metadata">
+<source type="audio/mpeg" src="a.mp3"></source>
+Your browser does not support playing HTML5 audio. You can <a href="a.mp3" download>download a copy of the audio file</a> instead.
+Here is a description of the content: b
+</audio></p>
+<p><a href="a.mp3">a</a> text <audio controls preload="metadata">
+<source type="audio/mpeg" src="a.mp3"></source>
+Your browser does not support playing HTML5 audio. You can <a href="a.mp3" download>download a copy of the audio file</a> instead.
+Here is a description of the content: b
+</audio></p>
+.
+
+a line break in a media link's text: it stays a link
+.
+[clip
+second](a.mp3)
+.
+<p><a href="a.mp3">clip
+second</a></p>
+.
+
+code after a media link: the link stays a link
+.
+[clip](a.mp3) `code`
+.
+<p><a href="a.mp3">clip</a> <code>code</code></p>
+.
+
+an image in a media link's text: it stays a link
+.
+[![pic](p.png)](a.mp3)
+.
+<p><a href="a.mp3"><img src="p.png" alt="pic"></a></p>
+.
+
+emphasis before a media link does not stop the embed
+.
+*em* then [clip](a.mp3)
+.
+<p><em>em</em> then <audio controls preload="metadata">
+<source type="audio/mpeg" src="a.mp3"></source>
+Your browser does not support playing HTML5 audio. You can <a href="a.mp3" download>download a copy of the audio file</a> instead.
+Here is a description of the content: clip
+</audio></p>
+.
+
+an escaped character in a media link's text
+.
+[a \*b](a.mp3)
+.
+<p><audio controls preload="metadata">
+<source type="audio/mpeg" src="a.mp3"></source>
+Your browser does not support playing HTML5 audio. You can <a href="a.mp3" download>download a copy of the audio file</a> instead.
+Here is a description of the content: a *b
+</audio></p>
+.
+
+an entity in a media link's text
+.
+[a &amp; b](a.mp3)
+
+[&copy;](a.mp3)
+.
+<p><audio controls preload="metadata">
+<source type="audio/mpeg" src="a.mp3"></source>
+Your browser does not support playing HTML5 audio. You can <a href="a.mp3" download>download a copy of the audio file</a> instead.
+Here is a description of the content: a & b
+</audio></p>
+<p><audio controls preload="metadata">
+<source type="audio/mpeg" src="a.mp3"></source>
+Your browser does not support playing HTML5 audio. You can <a href="a.mp3" download>download a copy of the audio file</a> instead.
+Here is a description of the content: ©
+</audio></p>
+.
+
+an emoji in a media link's text: it stays a link
+.
+[:smile: clip](a.mp3)
+.
+<p><a href="a.mp3">😄 clip</a></p>
+.
+
+a line break after a media link: it stays a link
+.
+[clip](a.mp3)
+next line
+.
+<p><a href="a.mp3">clip</a>
+next line</p>
+.
+
+a reference media link embeds
+.
+[clip][a]
+
+[a]: a.mp3
+.
+<p><audio controls preload="metadata">
+<source type="audio/mpeg" src="a.mp3"></source>
+Your browser does not support playing HTML5 audio. You can <a href="a.mp3" download>download a copy of the audio file</a> instead.
+Here is a description of the content: clip
+</audio></p>
+.
+
+an empty media link clears the text after it
+.
+[](a.mp3) text after
+.
+<p><audio controls preload="metadata">
+<source type="audio/mpeg" src="a.mp3"></source>
+Your browser does not support playing HTML5 audio. You can <a href="a.mp3" download>download a copy of the audio file</a> instead.
+</audio></p>
+.
+
+a plain link before or after a media link
+.
+[x](x.png) [b](a.mp3)
+
+[b](a.mp3) [x](x.png)
+.
+<p><a href="x.png">x</a> <audio controls preload="metadata">
+<source type="audio/mpeg" src="a.mp3"></source>
+Your browser does not support playing HTML5 audio. You can <a href="a.mp3" download>download a copy of the audio file</a> instead.
+Here is a description of the content: b
+</audio></p>
+<p><a href="a.mp3">b</a> <a href="x.png">x</a></p>
 .

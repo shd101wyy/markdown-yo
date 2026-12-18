@@ -1,6 +1,8 @@
 { assert } :: import("std/assert");
 { String } :: import("std/string");
 { markdown_to_html, Options, default_options } :: import("../src/lib.yo");
+{ ArrayList } :: import("std/collections/array-list");
+{ read_delimiter_pair } :: import("../src/main.yo");
 
 test("it works", {
   assert((1 + 1) == 2, "math is broken");
@@ -147,4 +149,38 @@ test("a data: address is a link only for markdown-it's four image subtypes", {
   (svg : String) = String.from("![svg](data:image/svg+xml,<svg/>)\n");
   html3 := markdown_to_html(&svg, &opts);
   assert(html3 == String.from("<p><img src=\"data:image/svg+xml,%3Csvg/%3E\" alt=\"svg\"></p>\n"), `svg with the option: got ${html3}`);
+});
+
+// The CLI reads a --math-*-delim pair whatever its two arguments hold: an
+// empty delimiter is the configuration's own, and the parser never matches
+// it, as through the library. The reader skipped an empty one and left it to
+// the flag loop, which read it — and whatever followed it — as the name of
+// the file ("Error: cannot open file").
+test("a delimiter pair is read whatever its arguments hold, an empty one too", {
+  (mut(argv) : ArrayList(String)) = ArrayList(String).new();
+  _ := argv.push(String.from("markdown-yo"));
+  _ := argv.push(String.from("--math-inline-delim"));
+  _ := argv.push(String.from(""));
+  _ := argv.push(String.from("$$"));
+  _ := argv.push(String.from("-"));
+  (mut(flat) : ArrayList(String)) = ArrayList(String).new();
+  (last : usize) = read_delimiter_pair(&argv, usize(1), &mut flat);
+  // The closer's index: the flag loop moves past it, to `-`
+  assert(last == usize(3), `the closer's index: got ${last.to_string()}`);
+  assert(flat.len() == usize(2), `the pair: got ${flat.len().to_string()} delimiters`);
+  assert(flat(0).len() == usize(0), "the empty opener is kept");
+  assert(flat(1) == "$$", "the closer is read after an empty opener");
+});
+
+test("an opener with nothing after it is not a pair", {
+  (mut(argv) : ArrayList(String)) = ArrayList(String).new();
+  _ := argv.push(String.from("markdown-yo"));
+  _ := argv.push(String.from("--math-block-delim"));
+  _ := argv.push(String.from("$$"));
+  (mut(flat) : ArrayList(String)) = ArrayList(String).new();
+  _ := flat.push(String.from("\\("));
+  _ := flat.push(String.from("\\)"));
+  (last : usize) = read_delimiter_pair(&argv, usize(1), &mut flat);
+  assert(last == usize(2), `the opener's index: got ${last.to_string()}`);
+  assert(flat.len() == usize(2), `the pair read before it is untouched: got ${flat.len().to_string()} delimiters`);
 });

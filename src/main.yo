@@ -98,13 +98,17 @@ _next_arg :: (fn(argv : &ArrayList(String), ai : usize) -> String)(
 );
 
 // Read the OPEN CLOSE pair that follows a --math-*-delim flag into `flat`,
-// which holds its pairs in sequence. Returns the index of the last argument read.
-_read_delimiter_pair :: (fn(argv : &ArrayList(String), ai : usize, flat : &mut ArrayList(String)) -> usize)({
+// which holds its pairs in sequence. Returns the index of the last argument
+// read. Both arguments are read whatever they hold: an empty delimiter is
+// the configuration's own, and the parser never matches it, as through the
+// library. Skipped, it was left to the flag loop, which read it — and
+// whatever followed it — as the name of the file.
+read_delimiter_pair :: (fn(argv : &ArrayList(String), ai : usize, flat : &mut ArrayList(String)) -> usize)({
   (mut(next) : usize) = (ai + usize(1));
-  if((next < argv.len()) && (argv(next).len() > usize(0)), {
+  if(next < argv.len(), {
     _ := flat.push(argv(next).clone());
-    next = (next + usize(1));
-    if((next < argv.len()) && (argv(next).len() > usize(0)), {
+    if((next + usize(1)) < argv.len(), {
+      next = (next + usize(1));
       _ := flat.push(argv(next).clone());
     }, {
       // An opener on its own is not a pair: drop it
@@ -212,10 +216,10 @@ main :: (fn() -> unit)({
         use_commonmark = true;
       },
       (arg == `--math-inline-delim`) => {
-        ai = _read_delimiter_pair(&argv, ai, &mut math_inline_delims);
+        ai = read_delimiter_pair(&argv, ai, &mut math_inline_delims);
       },
       (arg == `--math-block-delim`) => {
-        ai = _read_delimiter_pair(&argv, ai, &mut math_block_delims);
+        ai = read_delimiter_pair(&argv, ai, &mut math_block_delims);
       },
       (arg == `--wikilink-github-style`) => {
         enable_wikilink_github_style = true;
@@ -495,4 +499,4 @@ main :: (fn() -> unit)({
   );
 });
 
-export(main);
+export(main, read_delimiter_pair);

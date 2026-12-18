@@ -802,7 +802,7 @@ inline_render :: (fn(state : *InlineState) -> unit)({
   (renderer : *HtmlRenderer) = state.*.renderer;
   (tok_count : i32) = i32(state.*.tokens.len());
   (pairs : *ArrayList(EmphasisPair)) = addr_of(state.*._render_pairs);
-  (pair_count : i32) = i32(pairs.*.len());
+  (mut(pair_count) : i32) = i32(pairs.*.len());
 
   // Phase 1a: Swap lone tilde markers past subsequent strikethrough closers.
   // When a tilde run has odd length, the odd "~" text token precedes the
@@ -871,8 +871,10 @@ inline_render :: (fn(state : *InlineState) -> unit)({
   // Phase 1a-2: html5 media embeds — decide them before anything renders,
   // mark the tokens they suppress and drop the pairs inside those spans
   if(renderer.*.options.*.enable_html5_embed, {
-    html5_embed_plan(state);
+    html5_embed_plan(state, pairs);
     html5_embed_filter_pairs(state, pairs);
+    // the filter drops the pairs inside the suppressed spans
+    pair_count = i32(pairs.*.len());
   });
 
   // Phase 1b: Smartquotes post-processing (when typographer is enabled)

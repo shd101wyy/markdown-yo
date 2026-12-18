@@ -104,3 +104,113 @@ Your browser does not support playing HTML5 video. You can <a href="HTTP://x/v.m
 Here is a description of the content: a
 </video> <img src="http://x/v.mp4" alt="b"></p>
 .
+
+emphasis in an embedded image's label
+.
+![**bold** alt](v.mp4)
+.
+<p><video controls preload="metadata">
+<source type="video/mp4" src="v.mp4"></source>
+Your browser does not support playing HTML5 video. You can <a href="v.mp4" download>download a copy of the video file</a> instead.
+Here is a description of the content: **bold** alt
+</video></p>
+.
+
+an embedded image among emphasis
+.
+a *b* ![**x**](v.mp4)
+
+x ![a *b*](v.mp4) y
+
+![~~s~~ alt](v.mp4) ![==m==](a.mp3)
+
+![**bold** alt](v.mp4) with *em* after
+
+[link ![**x**](v.mp4) text](https://a.b)
+.
+<p>a <em>b</em> <video controls preload="metadata">
+<source type="video/mp4" src="v.mp4"></source>
+Your browser does not support playing HTML5 video. You can <a href="v.mp4" download>download a copy of the video file</a> instead.
+Here is a description of the content: **x**
+</video></p>
+<p>x <video controls preload="metadata">
+<source type="video/mp4" src="v.mp4"></source>
+Your browser does not support playing HTML5 video. You can <a href="v.mp4" download>download a copy of the video file</a> instead.
+Here is a description of the content: a *b*
+</video> y</p>
+<p><video controls preload="metadata">
+<source type="video/mp4" src="v.mp4"></source>
+Your browser does not support playing HTML5 video. You can <a href="v.mp4" download>download a copy of the video file</a> instead.
+Here is a description of the content: ~~s~~ alt
+</video> <audio controls preload="metadata">
+<source type="audio/mpeg" src="a.mp3"></source>
+Your browser does not support playing HTML5 audio. You can <a href="a.mp3" download>download a copy of the audio file</a> instead.
+Here is a description of the content: ==m==
+</audio></p>
+<p><video controls preload="metadata">
+<source type="video/mp4" src="v.mp4"></source>
+Your browser does not support playing HTML5 video. You can <a href="v.mp4" download>download a copy of the video file</a> instead.
+Here is a description of the content: **bold** alt
+</video> with <em>em</em> after</p>
+<p><a href="https://a.b">link <video controls preload="metadata">
+<source type="video/mp4" src="v.mp4"></source>
+Your browser does not support playing HTML5 video. You can <a href="v.mp4" download>download a copy of the video file</a> instead.
+Here is a description of the content: **x**
+</video> text</a></p>
+.
+
+nested emphasis in a label
+.
+![***x*** ![y](p.png) `c`](v.mp4)
+
+![_a_ __b__ ~~c~~ ==d==](v.mp4)
+
+![*a **b** c*](v.mp4)
+.
+<p><video controls preload="metadata">
+<source type="video/mp4" src="v.mp4"></source>
+Your browser does not support playing HTML5 video. You can <a href="v.mp4" download>download a copy of the video file</a> instead.
+Here is a description of the content: ***x*** ![y](p.png) `c`
+</video></p>
+<p><video controls preload="metadata">
+<source type="video/mp4" src="v.mp4"></source>
+Your browser does not support playing HTML5 video. You can <a href="v.mp4" download>download a copy of the video file</a> instead.
+Here is a description of the content: _a_ __b__ ~~c~~ ==d==
+</video></p>
+<p><video controls preload="metadata">
+<source type="video/mp4" src="v.mp4"></source>
+Your browser does not support playing HTML5 video. You can <a href="v.mp4" download>download a copy of the video file</a> instead.
+Here is a description of the content: *a **b** c*
+</video></p>
+.
+
+a label that pairs with text outside the image
+.
+![*a](v.mp4) b*
+
+*x* ![y](v.mp4)
+.
+<p><video controls preload="metadata">
+<source type="video/mp4" src="v.mp4"></source>
+Your browser does not support playing HTML5 video. You can <a href="v.mp4" download>download a copy of the video file</a> instead.
+Here is a description of the content: *a
+</video> b*</p>
+<p><em>x</em> <video controls preload="metadata">
+<source type="video/mp4" src="v.mp4"></source>
+Your browser does not support playing HTML5 video. You can <a href="v.mp4" download>download a copy of the video file</a> instead.
+Here is a description of the content: y
+</video></p>
+.
+
+an image after a link, both media
+.
+[clip](a.mp3) ![alt](a.png)
+
+![](v.mp4) ![pic](p.png)
+.
+<p><a href="a.mp3">clip</a> <img src="a.png" alt="alt"></p>
+<p><video controls preload="metadata">
+<source type="video/mp4" src="v.mp4"></source>
+Your browser does not support playing HTML5 video. You can <a href="v.mp4" download>download a copy of the video file</a> instead.
+</video> <img src="p.png" alt="pic"></p>
+.

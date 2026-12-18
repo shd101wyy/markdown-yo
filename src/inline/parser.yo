@@ -97,103 +97,107 @@ _inline_dispatch :: (fn(state : *InlineState) -> unit)({
       });
     });
 
-    // Fast dispatch on first character
-    cond(
-      // Newline
-      (ch == i32(0x0A)) => {
-        matched = inline_newline(state);
-      },
-      // Backslash escape
-      (ch == i32(0x5C)) => {
-        matched = inline_escape(state);
-      },
-      // Backtick — code span
-      (ch == i32(0x60)) => {
-        matched = inline_backticks(state);
-      },
-      // * or _ — emphasis
-      ((ch == i32(0x2A)) || (ch == i32(0x5F))) => {
-        matched = inline_emphasis(state);
-      },
-      // ~ — strikethrough or subscript
-      (ch == i32(0x7E)) => {
-        if(state.*.options.*.enable_strikethrough, {
-          matched = inline_strikethrough(state);
-        });
-        if(!matched && state.*.options.*.enable_subscript, {
-          matched = inline_subscript(state);
-        });
-      },
-      // ^ — superscript or inline footnote
-      (ch == i32(0x5E)) => {
-        if(state.*.options.*.enable_footnote && !state.*.no_footnotes, {
-          matched = inline_footnote_inline(state);
-        });
-        if(!matched && state.*.options.*.enable_superscript, {
-          matched = inline_superscript(state);
-        });
-      },
-      // = — mark/highlight
-      (ch == i32(0x3D)) => {
-        if(state.*.options.*.enable_mark, {
-          matched = inline_mark(state);
-        });
-      },
-      // $ — math is tried above from the math bits
-      (ch == i32(0x24)) => (),
-      // : — linkify (the `://` rule) or emoji shortcode
-      (ch == i32(0x3A)) => {
-        if(state.*.options.*.linkify, {
-          matched = inline_linkify(state);
-        });
-        if(!matched && state.*.options.*.enable_emoji, {
-          matched = inline_emoji(state);
-        });
-      },
-      // [ or ! — wikilink, footnote reference, or link/image open bracket
-      ((ch == i32(0x5B)) || (ch == i32(0x21))) => {
-        if(state.*.options.*.enable_wikilink && (ch == i32(0x5B)), {
-          matched = inline_wikilink(state);
-        });
-        if(!matched && (state.*.options.*.enable_footnote && !state.*.no_footnotes && (ch == i32(0x5B))), {
-          matched = inline_footnote_ref(state);
-        });
-        if(!matched, {
-          matched = inline_link_open(state);
-        });
-      },
-      // ] — link/image close bracket
-      (ch == i32(0x5D)) => {
-        matched = inline_link_close(state);
-      },
-      // < — autolink or html inline
-      (ch == i32(0x3C)) => {
-        matched = inline_autolink(state);
-        if(!matched, {
-          if(state.*.options.*.html, {
-            matched = inline_html(state);
+    // Fast dispatch on first character — only when the math rule did not
+    // match: `ch` is the byte the loop arrived on, and the rules read the
+    // one at `state.pos`, which a matched math has moved past its span
+    if(!matched, {
+      cond(
+        // Newline
+        (ch == i32(0x0A)) => {
+          matched = inline_newline(state);
+        },
+        // Backslash escape
+        (ch == i32(0x5C)) => {
+          matched = inline_escape(state);
+        },
+        // Backtick — code span
+        (ch == i32(0x60)) => {
+          matched = inline_backticks(state);
+        },
+        // * or _ — emphasis
+        ((ch == i32(0x2A)) || (ch == i32(0x5F))) => {
+          matched = inline_emphasis(state);
+        },
+        // ~ — strikethrough or subscript
+        (ch == i32(0x7E)) => {
+          if(state.*.options.*.enable_strikethrough, {
+            matched = inline_strikethrough(state);
           });
-        });
-      },
-      // & — entity
-      (ch == i32(0x26)) => {
-        matched = inline_entity(state);
-      },
-      // { — critic markup
-      (ch == i32(0x7B)) => {
-        if(state.*.options.*.enable_critic, {
-          matched = inline_critic(state);
-        });
-      },
-      // # — inline tag (the dispatch only reaches it when enable_tag made
-      // the byte special)
-      (ch == i32(0x23)) => {
-        if(state.*.options.*.enable_tag, {
-          matched = inline_tag(state);
-        });
-      },
-      true => ()
-    );
+          if(!matched && state.*.options.*.enable_subscript, {
+            matched = inline_subscript(state);
+          });
+        },
+        // ^ — superscript or inline footnote
+        (ch == i32(0x5E)) => {
+          if(state.*.options.*.enable_footnote && !state.*.no_footnotes, {
+            matched = inline_footnote_inline(state);
+          });
+          if(!matched && state.*.options.*.enable_superscript, {
+            matched = inline_superscript(state);
+          });
+        },
+        // = — mark/highlight
+        (ch == i32(0x3D)) => {
+          if(state.*.options.*.enable_mark, {
+            matched = inline_mark(state);
+          });
+        },
+        // $ — math is tried above from the math bits
+        (ch == i32(0x24)) => (),
+        // : — linkify (the `://` rule) or emoji shortcode
+        (ch == i32(0x3A)) => {
+          if(state.*.options.*.linkify, {
+            matched = inline_linkify(state);
+          });
+          if(!matched && state.*.options.*.enable_emoji, {
+            matched = inline_emoji(state);
+          });
+        },
+        // [ or ! — wikilink, footnote reference, or link/image open bracket
+        ((ch == i32(0x5B)) || (ch == i32(0x21))) => {
+          if(state.*.options.*.enable_wikilink && (ch == i32(0x5B)), {
+            matched = inline_wikilink(state);
+          });
+          if(!matched && (state.*.options.*.enable_footnote && !state.*.no_footnotes && (ch == i32(0x5B))), {
+            matched = inline_footnote_ref(state);
+          });
+          if(!matched, {
+            matched = inline_link_open(state);
+          });
+        },
+        // ] — link/image close bracket
+        (ch == i32(0x5D)) => {
+          matched = inline_link_close(state);
+        },
+        // < — autolink or html inline
+        (ch == i32(0x3C)) => {
+          matched = inline_autolink(state);
+          if(!matched, {
+            if(state.*.options.*.html, {
+              matched = inline_html(state);
+            });
+          });
+        },
+        // & — entity
+        (ch == i32(0x26)) => {
+          matched = inline_entity(state);
+        },
+        // { — critic markup
+        (ch == i32(0x7B)) => {
+          if(state.*.options.*.enable_critic, {
+            matched = inline_critic(state);
+          });
+        },
+        // # — inline tag (the dispatch only reaches it when enable_tag made
+        // the byte special)
+        (ch == i32(0x23)) => {
+          if(state.*.options.*.enable_tag, {
+            matched = inline_tag(state);
+          });
+        },
+        true => ()
+      );
+    });
 
     // If no rule matched, scan forward to next special char (lookup table)
     if(!matched, {

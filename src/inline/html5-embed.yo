@@ -19,9 +19,12 @@
 //
 // A link embed also runs the plugin's clearTokens: the link's text tokens
 // are cleared, the link_close is hidden, and every text token after the
-// link in the same paragraph is cleared too. Any other token type after an
-// embedded link throws inside the plugin, so crossnote renders nothing for
-// such input; this port leaves those tokens visible instead.
+// link in the same paragraph is cleared too. clearTokens walks on to the
+// end of the paragraph and throws on any other token there — emphasis in
+// the link's text, a line break, an image or a second link after it — and
+// the render fails with it. A link it would throw on is a link here, as in
+// crossnote, which wraps the rule for that reason
+// (src/custom-markdown-it-features/html5-embed.ts).
 pragma(Pragma.AllowUnsafe);
 { String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");
@@ -309,6 +312,40 @@ _find_span_close :: (fn(state : *InlineState, open_idx : i32, open_type : Inline
   if(depth == i32(0), j - i32(1), i32(0) - i32(1))
 });
 
+// Whether the plugin's clearTokens gets through a link closing at
+// `close_idx`: it walks from the link's first child to the end of the
+// inline token list, clears the text tokens, hides the link_close and
+// throws on anything else. A text token here that opens or closes an
+// emphasis pair is a strong_open / em_close / … token there. `pairs` is
+// the render's whole list, after the tilde swap.
+_html5_link_clearable :: (
+  fn(state : *InlineState, pairs : *ArrayList(EmphasisPair), open_idx : i32, close_idx : i32) -> bool
+)({
+  (tok_count : i32) = i32(state.*.tokens.len());
+  (pair_count : i32) = i32(pairs.*.len());
+  (mut(clearable) : bool) = true;
+  (mut(j) : i32) = (open_idx + i32(1));
+  while((j < tok_count) && clearable, {
+    if(j != close_idx, {
+      (tt : i32) = i32(state.*.tokens(usize(j)).type_name);
+      if(!((tt == i32(InlineType.Text)) || (tt == i32(InlineType.TextSpecial)) || (tt == i32(InlineType.Entity))), {
+        clearable = false;
+      }, {
+        (mut(pi) : i32) = i32(0);
+        while((pi < pair_count) && clearable, {
+          (p : EmphasisPair) = pairs.*(usize(pi));
+          if((p.opener_tok == j) || (p.closer_tok == j), {
+            clearable = false;
+          });
+          pi = (pi + i32(1));
+        });
+      });
+    });
+    j = (j + i32(1));
+  });
+  clearable
+});
+
 // The plan pass: decide the embeds before the render loop, mark the tokens
 // the render must suppress, and record what the embed needs on the open
 // token — the media type in markup_len (0 for every other LinkOpen /
@@ -319,7 +356,7 @@ _find_span_close :: (fn(state : *InlineState, open_idx : i32, open_type : Inline
 // the raw label). An embedded link runs the plugin's clearTokens: the link
 // text and every text token after the link in the same paragraph are
 // cleared, and the link_close is hidden.
-html5_embed_plan :: (fn(state : *InlineState) -> unit)({
+html5_embed_plan :: (fn(state : *InlineState, pairs : *ArrayList(EmphasisPair)) -> unit)({
   (options : *Options) = state.*.options;
   if(!options.*.enable_html5_embed, {
     return();
@@ -351,7 +388,8 @@ html5_embed_plan :: (fn(state : *InlineState) -> unit)({
       },
       ((i32(tok.type_name) == i32(InlineType.LinkOpen)) && !tok.hidden) => {
         (media : i32) = _html5_embed_decision(state, addr_of(state.*.tokens(usize(i))), use_link, addr_of(state.*._link_buf2), addr_of(state.*._link_buf1));
-        if(media != i32(0), {
+        (close_idx : i32) = _find_span_close(state, i, .LinkOpen, .LinkClose);
+        if((media != i32(0)) && ((close_idx > i) && _html5_link_clearable(state, pairs, i, close_idx)), {
           addr_of(state.*.tokens(usize(i))).*.markup_len = u8(media);
           // The description is the content of the link's first child. The
           // children this port can reproduce are the plain text ones —
@@ -359,17 +397,15 @@ html5_embed_plan :: (fn(state : *InlineState) -> unit)({
           // text_special tokens into one text token whose content is the
           // concatenation of theirs: a contiguous source range, except
           // that a text_special token holds the escaped char without its
-          // backslash. A different first child makes the plugin's
-          // clearTokens throw, so crossnote renders nothing there. A run
-          // without a skipped backslash stays a source range; otherwise
-          // the bytes are built and stored (content_idx, unused on
-          // LinkOpen otherwise).
+          // backslash. A run without a skipped backslash stays a source
+          // range; otherwise the bytes are built and stored (content_idx,
+          // unused on LinkOpen otherwise).
           (mut(desc_start) : i32) = i32(0);
           (mut(desc_end) : i32) = i32(0);
           (mut(desc_buf) : ArrayList(u8)) = ArrayList(u8).new();
           (mut(desc_built) : bool) = false;
           (mut(di) : i32) = (i + i32(1));
-          while(di < tok_count, {
+          while(di < close_idx, {
             (child : InlineToken) = state.*.tokens(usize(di));
             (ct : i32) = i32(child.type_name);
             if(((ct == i32(InlineType.Text)) || (ct == i32(InlineType.TextSpecial))) && (child.content_idx < i32(0)), {
@@ -386,7 +422,7 @@ html5_embed_plan :: (fn(state : *InlineState) -> unit)({
                 desc_buf.extend_from_ptr(state.*.src_ptr.add(usize(child.start)), usize(child.end - child.start));
                 desc_end = child.end;
               }, {
-                di = tok_count; // a gap — not one merged token
+                di = close_idx; // a gap — not one merged token
               })));
               di = (di + i32(1));
             }, if(ct == i32(InlineType.Entity), {
@@ -402,13 +438,13 @@ html5_embed_plan :: (fn(state : *InlineState) -> unit)({
                   desc_end = child.end;
                   di = (di + i32(1));
                 }, {
-                  di = tok_count; // stop
+                  di = close_idx; // stop
                 });
               }, {
-                di = tok_count; // stop
+                di = close_idx; // stop
               });
             }, {
-              di = tok_count; // stop
+              di = close_idx; // stop
             }));
           });
           (open_ptr : *InlineToken) = addr_of(state.*.tokens(usize(i)));
@@ -421,26 +457,12 @@ html5_embed_plan :: (fn(state : *InlineState) -> unit)({
             open_ptr.*.info_start = desc_start;
             open_ptr.*.info_end = desc_end;
           });
-          (close_idx : i32) = _find_span_close(state, i, .LinkOpen, .LinkClose);
-          if(close_idx > i, {
-            (mut(j) : i32) = (i + i32(1));
-            while(j <= close_idx, {
-              addr_of(state.*.tokens(usize(j))).*.hidden = true;
-              j = (j + i32(1));
-            });
-            // clearTokens runs to the end of the token list: the text
-            // tokens after the link are cleared too (any other type throws
-            // inside the plugin — crossnote renders nothing there)
-            (mut(k) : i32) = (close_idx + i32(1));
-            while(k < tok_count, {
-              (kt : i32) = i32(state.*.tokens(usize(k)).type_name);
-              if((kt == i32(InlineType.Text)) || (kt == i32(InlineType.TextSpecial)), {
-                addr_of(state.*.tokens(usize(k))).*.hidden = true;
-                k = (k + i32(1));
-              }, {
-                k = tok_count; // stop
-              });
-            });
+          // clearTokens runs to the end of the token list: the link's text
+          // tokens, the link_close and the text tokens after the link
+          (mut(j) : i32) = (i + i32(1));
+          while(j < tok_count, {
+            addr_of(state.*.tokens(usize(j))).*.hidden = true;
+            j = (j + i32(1));
           });
         });
       },

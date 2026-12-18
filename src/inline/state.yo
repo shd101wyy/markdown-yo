@@ -442,7 +442,13 @@ impl(
     self.*.cache = .None;
     self.*.backticks = .None;
     self.*.backticks_scanned = false;
-    self.*.special_table = _get_special_table(self.*.options.*.enable_tag);
+    // the state's own table while math is on: the custom delimiters' first
+    // bytes are marked there, not in the shared table
+    self.*.special_table = match(
+      self.*._local_special_table.ptr(),
+      .Some(p) => p,
+      .None => _get_special_table(self.*.options.*.enable_tag)
+    );
   }),
   // Reset for string-based parsing. Clears lists but keeps allocated capacity.
   reset_for_string : (fn(self : *Self, src : &String) -> unit)({

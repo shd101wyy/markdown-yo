@@ -77,7 +77,7 @@ See [docs/WASM.md](docs/WASM.md) for the full API reference, browser usage, and 
 
 ## crossnote parity
 
-[crossnote](https://github.com/shd101wyy/crossnote) renders with markdown-it 15, seven of its plugins (footnote, sub, sup, deflist, abbr, mark, emoji) and a set of rules of its own. markdown-yo reproduces that pipeline's HTML byte for byte, quirks included. `tests/fixtures/markdown_it/crossnote/` pins it: 646 cases in 39 suites, every one recorded from crossnote's renderer and replayed by
+[crossnote](https://github.com/shd101wyy/crossnote) renders with markdown-it 15, seven of its plugins (footnote, sub, sup, deflist, abbr, mark, emoji) and a set of rules of its own. markdown-yo reproduces that pipeline's HTML byte for byte, quirks included. `tests/fixtures/markdown_it/crossnote/` pins it: 692 cases in 40 suites, every one recorded from crossnote's renderer and replayed by
 
 ```bash
 node scripts/run_crossnote_fixture_tests.js
@@ -107,7 +107,7 @@ What stays with crossnote, for markdown-it just as for markdown-yo: it renders m
 
 A link's address is validated as markdown-it validates it: a `data:` address is an image only for `gif`, `png`, `jpeg` and `webp`, and `--svg-data-uri` adds crossnote's `validateLink` wrapper, which lets `data:image/svg+xml` through too.
 
-Wikilinks are the one place the HTML is not the same before that step. A wikilink's target is a path in the notebook, so markdown-yo writes it as written and marks the link for crossnote to resolve: `<a href="My Note" class="wikilink">My Note</a>` is what `[[My Note]]` renders to, and crossnote's `postProcessMarkdownYo` (the function it already uses for markdown-yo) turns the address into `My Note.md`. The `href` is the side of the `|` split that crossnote reads the link off — the first side, the second under `useGitHubStylePipedLink` (`[[text | link]]`) — trimmed, and the text is the other side: `[[text | link]]` in that style renders to `<a href="link" class="wikilink">text</a>`. markdown-it's own wikilink renderer resolves while it renders and writes no class. Run through that function, markdown-yo's HTML matches crossnote's on every recorded wikilink but three, where crossnote's two paths disagree with each other (a link to a heading of the same note gets `.md.md#Heading` from the renderer and `.md#Heading` from the post-processing).
+Wikilinks are the one place the HTML is not the same before that step. A wikilink's target is a path in the notebook, so markdown-yo writes it as written and marks the link for crossnote to resolve: `<a href="My Note" class="wikilink">My Note</a>` is what `[[My Note]]` renders to, and crossnote's `postProcessMarkdownYo` (the function it already uses for markdown-yo) turns the address into `My Note.md`. The `href` is the side of the `|` split that crossnote reads the link off — the first side, the second under `useGitHubStylePipedLink` (`[[text | link]]`) — trimmed, and the text is the other side: `[[text | link]]` in that style renders to `<a href="link" class="wikilink">text</a>`. markdown-it's own wikilink renderer resolves while it renders and writes no class, and crossnote's `postProcessMarkdownYo` resolves through that renderer's code and writes the same link. Run through that function, markdown-yo's HTML matches crossnote's on every recorded wikilink.
 
 ### Known differences
 
@@ -119,6 +119,7 @@ Wikilinks are the one place the HTML is not the same before that step. A wikilin
 - **Nested inline footnotes** (`^[a ^[b]]`) nest here; crossnote's inner one refers to the outer one's own label.
 - **With emoji off**, crossnote still rewrites an emoticon such as `:)` to `:smiley:` as text. markdown-yo leaves the text.
 - **Where crossnote throws** — a fenced code block whose attribute value is an array, like ```` ```js {class=[1,2]} ```` — markdown-yo renders the block.
+- **A media link the HTML5 embed plugin throws on** — emphasis in its text, a line break, an image or a second link after it — is a link. markdown-it-html5-embed's `clearTokens` throws there and the render fails; crossnote's wrapper around the plugin (`src/custom-markdown-it-features/html5-embed.ts`) keeps the link, and the recorded cases come from it. An embedded image never throws: emphasis in its label is part of the description, as written.
 
 ## Live Demo
 

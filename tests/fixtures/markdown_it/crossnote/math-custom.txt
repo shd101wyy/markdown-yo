@@ -21,3 +21,167 @@ $x$ is text but \(y\) is math.
 .
 <p>$x$ is text but <span class="mathjax-exps">\(y\)</span> is math.</p>
 .
+
+a custom inline math after text
+.
+tail \(x\)
+.
+<p>tail <span class="mathjax-exps">\(x\)</span></p>
+.
+
+two custom inline maths in one line
+.
+\(x\) \(y\)
+
+\(x\)\(y\)
+
+\(x\)-\(y\)
+
+\(x\) \(y\) tail \(z\)
+.
+<p><span class="mathjax-exps">\(x\)</span> <span class="mathjax-exps">\(y\)</span></p>
+<p><span class="mathjax-exps">\(x\)</span><span class="mathjax-exps">\(y\)</span></p>
+<p><span class="mathjax-exps">\(x\)</span>-<span class="mathjax-exps">\(y\)</span></p>
+<p><span class="mathjax-exps">\(x\)</span> <span class="mathjax-exps">\(y\)</span> tail <span class="mathjax-exps">\(z\)</span></p>
+.
+
+a custom inline math ends the paragraph
+.
+\(x\)
+
+text \(x_1\)
+
+\(x\)   
+.
+<p><span class="mathjax-exps">\(x\)</span></p>
+<p>text <span class="mathjax-exps">\(x_1\)</span></p>
+<p><span class="mathjax-exps">\(x\)</span></p>
+.
+
+a custom inline math in link text
+.
+\(x\) [\(y\)](u)
+
+[a \(x\) b](u)
+
+[\(x\)](u)
+.
+<p><span class="mathjax-exps">\(x\)</span> <a href="u"><span class="mathjax-exps">\(y\)</span></a></p>
+<p><a href="u">a <span class="mathjax-exps">\(x\)</span> b</a></p>
+<p><a href="u"><span class="mathjax-exps">\(x\)</span></a></p>
+.
+
+an unclosed custom math stays text
+.
+\(x\) \(y
+
+\(y
+.
+<p><span class="mathjax-exps">\(x\)</span> (y</p>
+<p>(y</p>
+.
+
+a backslash before a custom math
+.
+a\\ \(x\) b
+
+\\\(x\)
+.
+<p>a\ <span class="mathjax-exps">\(x\)</span> b</p>
+<p>\<span class="mathjax-exps">\(x\)</span></p>
+.
+
+custom and default delimiters together
+.
+\(x\) and $y$
+
+$$z$$ and \(w\)
+
+$x$ \(y\) $z$
+.
+<p><span class="mathjax-exps">\(x\)</span> and $y$</p>
+<p>$$z$$ and <span class="mathjax-exps">\(w\)</span></p>
+<p>$x$ <span class="mathjax-exps">\(y\)</span> $z$</p>
+.
+
+a custom inline math with escapes in it
+.
+\(a \\alpha \\beta\)
+
+\(a \\{ b \\}\)
+.
+<p><span class="mathjax-exps">\(a \\alpha \\beta\)</span></p>
+<p><span class="mathjax-exps">\(a \\{ b \\}\)</span></p>
+.
+
+a custom inline math in emphasis and code
+.
+*\(x\)* and `\(y\)`
+
+**a \(x\) b**
+.
+<p><em><span class="mathjax-exps">\(x\)</span></em> and <code>\(y\)</code></p>
+<p><strong>a <span class="mathjax-exps">\(x\)</span> b</strong></p>
+.
+
+a custom inline math in a heading and a list
+.
+# Head \(x\)
+
+- item \(x\)
+- \(y\) item
+.
+<h1>Head <span class="mathjax-exps">\(x\)</span></h1>
+<ul>
+<li>item <span class="mathjax-exps">\(x\)</span></li>
+<li><span class="mathjax-exps">\(y\)</span> item</li>
+</ul>
+.
+
+custom block math among paragraphs
+.
+text
+
+\[
+x = y
+\]
+
+after \(z\)
+.
+<p>text</p>
+<div class="mathjax-exps">\[x = y\]</div><p>after <span class="mathjax-exps">\(z\)</span></p>
+.
+
+a custom block pair on one line and inline after it
+.
+\[x = y\]
+
+\(a\) \[b = c\] \(d\)
+.
+<div class="mathjax-exps">\[x = y\]</div><p><span class="mathjax-exps">\(a\)</span> <div class="mathjax-exps">\[b = c\]</div> <span class="mathjax-exps">\(d\)</span></p>
+.
+
+an escaped opener is not math
+.
+\\(x\\)
+.
+<p>\(x\)</p>
+.
+
+multi-line paragraph with custom math
+.
+first \(x\)
+second \(y\)
+third
+.
+<p>first <span class="mathjax-exps">\(x\)</span>
+second <span class="mathjax-exps">\(y\)</span>
+third</p>
+.
+
+a custom math next to an image and an autolink
+.
+\(x\)![a](b)\(y\) <https://a.b>\(z\)
+.
+<p><span class="mathjax-exps">\(x\)</span><img src="b" alt="a"><span class="mathjax-exps">\(y\)</span> <a href="https://a.b">https://a.b</a><span class="mathjax-exps">\(z\)</span></p>
+.

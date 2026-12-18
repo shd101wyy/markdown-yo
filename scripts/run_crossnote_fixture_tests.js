@@ -32,13 +32,18 @@ const suiteFilter = (() => {
 const root = path.join(__dirname, "..");
 const suitesDir = path.join(root, "tests", "fixtures", "markdown_it", "crossnote");
 
-// The native binary under yo-out/<target>/bin/
+// The native binary under yo-out/<target>/bin/ (a Windows build names it
+// markdown-yo.exe)
 const yoOutDir = path.join(root, "yo-out");
 const yoBin = fs.existsSync(yoOutDir)
   ? fs
       .readdirSync(yoOutDir)
       .filter((target) => !target.startsWith("wasm"))
-      .map((target) => path.join(yoOutDir, target, "bin", "markdown-yo"))
+      .flatMap((target) =>
+        ["markdown-yo", "markdown-yo.exe"].map((name) =>
+          path.join(yoOutDir, target, "bin", name),
+        ),
+      )
       .find((p) => fs.existsSync(p))
   : undefined;
 if (!yoBin) {

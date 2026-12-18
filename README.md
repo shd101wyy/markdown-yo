@@ -31,7 +31,7 @@ This is in contrast to [markdown_it_yo](https://github.com/shd101wyy/markdown_it
 
 - **98.7% CommonMark compatibility** — 815/826 spec tests passing
 - **5-8× faster than markdown-it** (native), **2-6× faster** (WASM) at ≥1 MB
-- Compiles to native executables (macOS, Linux, Windows) and WebAssembly
+- Compiles to native executables for macOS (Apple Silicon, Intel), Linux (x86_64, arm64) and Windows (x86_64, arm64), and to WebAssembly
 - Full support: CommonMark, tables, strikethrough, typographer, smartquotes, HTML blocks, `breaks`, linkify
 - **Inline extensions**: subscript (`~sub~`), superscript (`^sup^`), mark/highlight (`==mark==`), math (`$...$`, `$$...$$`, with configurable delimiters), emoji (`:smile:`) and Font Awesome (`:fa-camera:`), wikilinks (`[[page]]`), critic markup (`{++add++}`, `{--del--}`, etc.), tags (`#tag`)
 - **Block extensions**: abbreviations, definition lists, admonitions (`!!! type`, collapsible `???` / `???+`), callouts (`> [!type]`), footnotes (`[^id]`), attributes (`{#id .class key=value}`), `:::` fences, HTML5 audio and video embeds, embedded markdown (`![@embedding](…)`)
@@ -146,6 +146,8 @@ _Native and WASM times use `--repeat 20` to amortize process/WASM startup._
 _WASM overhead at small sizes (64K, 256K) is dominated by Node.js startup and WASM compilation (about 9 ms per iteration)._
 
 ## Build
+
+Each [release](https://github.com/shd101wyy/markdown-yo/releases) carries an executable for every native target — `markdown-yo-macos-arm64.tar.gz`, `markdown-yo-macos-x86_64.tar.gz`, `markdown-yo-linux-x86_64.tar.gz`, `markdown-yo-linux-arm64.tar.gz` and, as a `.zip`, `markdown-yo-windows-x86_64` and `markdown-yo-windows-arm64`. To build one yourself:
 
 ```bash
 # Build native executable

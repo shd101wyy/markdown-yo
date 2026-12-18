@@ -48,3 +48,66 @@ jobs:
           node scripts/run_crossnote_fixture_tests.js
           node benchmark/generate_samples.js
           node benchmark/run.js
+
+  # The two arm64 targets the release ships, built and tested natively on the
+  # runners GitHub hosts for them (the release's own legs only build). Yo
+  # answers on each with its bundle for that host: the static musl one on
+  # Linux, the windows-arm64 one on Windows.
+  build-and-test-arm64:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+          - os: windows-11-arm
+            target: aarch64-pc-windows-msvc
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install LLVM/Clang (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          choco install llvm -y
+          echo "C:\Program Files\LLVM\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Install Yo compiler (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          curl -sSL https://shd101wyy.github.io/Yo/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install Yo compiler (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          irm https://shd101wyy.github.io/Yo/install.ps1 | iex
+          echo "$env:LOCALAPPDATA\Yo\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Build native executable
+        run: yo build
+
+      # The release packages yo-out/<target>/bin/: Yo's default target has
+      # to be the triple the release names for this runner.
+      - name: The binary is in the target's directory
+        shell: bash
+        run: |
+          ls -la "yo-out/${{ matrix.target }}/bin/"
+          test -f "yo-out/${{ matrix.target }}/bin/markdown-yo" || test -f "yo-out/${{ matrix.target }}/bin/markdown-yo.exe"
+
+      - name: Unit tests
+        run: yo test ./tests --parallel 1
+
+      - name: Install JS test dependencies
+        run: npm install
+
+      - name: Fixture tests
+        run: |
+          node scripts/run_fixture_tests.js
+          node scripts/run_crossnote_fixture_tests.js

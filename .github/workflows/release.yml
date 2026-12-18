@@ -30,9 +30,19 @@ jobs:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             artifact: markdown-yo-linux-x86_64
+          # The two arm64 targets build natively on the runners GitHub hosts
+          # for them, the way Yo's own release does: install.sh answers with
+          # its static musl bundle on the Linux one, install.ps1 with the
+          # windows-arm64 bundle on the other.
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            artifact: markdown-yo-linux-arm64
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             artifact: markdown-yo-windows-x86_64
+          - os: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            artifact: markdown-yo-windows-arm64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -220,7 +230,9 @@ jobs:
             | macOS (Apple Silicon) | `markdown-yo-macos-arm64.tar.gz` |
             | macOS (Intel) | `markdown-yo-macos-x86_64.tar.gz` |
             | Linux (x86_64) | `markdown-yo-linux-x86_64.tar.gz` |
+            | Linux (arm64) | `markdown-yo-linux-arm64.tar.gz` |
             | Windows (x86_64) | `markdown-yo-windows-x86_64.zip` |
+            | Windows (arm64) | `markdown-yo-windows-arm64.zip` |
             | WebAssembly | `markdown-yo-wasm.tar.gz` |
 
             ## npm
@@ -260,6 +272,16 @@ jobs:
           asset_name: markdown-yo-linux-x86_64.tar.gz
           asset_content_type: application/gzip
 
+      - name: Upload Linux arm64
+        uses: actions/upload-release-asset@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          upload_url: ${{ steps.create_release.outputs.upload_url }}
+          asset_path: artifacts/markdown-yo-linux-arm64/markdown-yo-linux-arm64.tar.gz
+          asset_name: markdown-yo-linux-arm64.tar.gz
+          asset_content_type: application/gzip
+
       - name: Upload Windows x86_64
         uses: actions/upload-release-asset@v1
         env:
@@ -268,6 +290,16 @@ jobs:
           upload_url: ${{ steps.create_release.outputs.upload_url }}
           asset_path: artifacts/markdown-yo-windows-x86_64/markdown-yo-windows-x86_64.zip
           asset_name: markdown-yo-windows-x86_64.zip
+          asset_content_type: application/zip
+
+      - name: Upload Windows arm64
+        uses: actions/upload-release-asset@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          upload_url: ${{ steps.create_release.outputs.upload_url }}
+          asset_path: artifacts/markdown-yo-windows-arm64/markdown-yo-windows-arm64.zip
+          asset_name: markdown-yo-windows-arm64.zip
           asset_content_type: application/zip
 
       - name: Upload WASM

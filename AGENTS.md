@@ -59,7 +59,9 @@ node benchmark/run.js                  # benchmark (run benchmark/generate_sampl
 yo fmt --check ./src ./tests ./build.yo
 ```
 
-CI runs all of these. Run `yo fmt` on every `.yo` file you change: CI fails on
+CI runs all of these. On GitHub's arm64 runners it also builds and tests the
+two arm64 targets the release ships, `aarch64-unknown-linux-gnu` and
+`aarch64-pc-windows-msvc`. Run `yo fmt` on every `.yo` file you change: CI fails on
 unformatted code. Put an item's comment on the line above it, not after its comma
 (`html : bool, // why`). Yo ≤ 0.2.47's formatter moves a comment after a comma
 onto the NEXT item (shd101wyy/Yo#1086).
@@ -76,8 +78,9 @@ gh workflow run release.yml --repo shd101wyy/markdown-yo -f bump=patch   # or bu
 The workflow:
 - bumps `npm/package.json` and `yo.toml` to the new version and commits the bump;
 - tags that commit `v<version>`;
-- builds the native and WASM bundles, creates the GitHub release, and publishes
-  to npm.
+- builds the native bundles — macOS arm64 and x86_64, Linux x86_64 and arm64,
+  Windows x86_64 and arm64, each natively on its own runner — and the WASM
+  bundle, creates the GitHub release, and publishes to npm.
 
 Yo resolves this package by its `v<version>` tags, so the tag, `yo.toml`, and
 `npm/package.json` must agree.

@@ -26,8 +26,10 @@ const yoOutDir = path.join(__dirname, "..", "yo-out");
 let yoBin = null;
 if (fs.existsSync(yoOutDir)) {
   for (const target of fs.readdirSync(yoOutDir)) {
-    const candidate = path.join(yoOutDir, target, "bin", "markdown-yo");
-    if (fs.existsSync(candidate)) {
+    // a Windows build names the binary markdown-yo.exe
+    const base = path.join(yoOutDir, target, "bin", "markdown-yo");
+    const candidate = [base, `${base}.exe`].find((p) => fs.existsSync(p));
+    if (candidate) {
       yoBin = candidate;
       break;
     }

@@ -141,6 +141,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: read
 
     steps:
       - uses: actions/checkout@v4
@@ -167,13 +168,20 @@ jobs:
           echo "version=$NEW_VERSION" >> $GITHUB_OUTPUT
           echo "New version: $NEW_VERSION"
 
-      - name: Get last commit message
-        id: last_commit
+      - name: Write the release notes
+        id: notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          LAST_COMMIT_MSG=$(git log -1 --pretty=%B)
-          echo "message<<EOF" >> $GITHUB_OUTPUT
-          echo "$LAST_COMMIT_MSG" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
+          # The newest tag is the previous release: this one is tagged below.
+          # One entry per pull request since it, from the PRs' own
+          # "Release notes" sections — never a commit message.
+          PREVIOUS=$(git tag --sort=-v:refname | head -1)
+          {
+            echo "body<<EOF"
+            node scripts/release-notes.js --from "$PREVIOUS" --to HEAD --repo "$GITHUB_REPOSITORY"
+            echo "EOF"
+          } >> $GITHUB_OUTPUT
 
       - name: Commit version bump
         id: bump_commit
@@ -204,8 +212,7 @@ jobs:
           body: |
             ${{ inputs.bump == 'minor' && 'Minor' || 'Patch' }} release v${{ steps.version.outputs.version }}
 
-            ## Changes
-            ${{ steps.last_commit.outputs.message }}
+            ${{ steps.notes.outputs.body }}
 
             ## Downloads
             | Platform | File |

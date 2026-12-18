@@ -86,6 +86,21 @@ Hand-made tags broke that: v0.0.6 to v0.0.8 were pushed by hand while
 `npm/package.json` stayed at 0.0.5. npm missed those versions, and the next
 workflow run would have tried to re-create v0.0.6.
 
+### Release notes
+
+The notes come from the pull requests, never from a commit message.
+`scripts/release-notes.js` writes `## Changes` as one entry per pull request
+merged since the previous tag: its title and number, and under them the
+`## Release notes` section of the PR body (the template has one). Write that
+section for a user of the new version. A squash commit's body is the
+development log, trailers included — v0.0.36's notes were 537 lines of it.
+
+Right after publishing, curate the notes: rewrite only `## Changes` — what a
+user observes first, grouped under `###` headings by audience, a cost in size
+or speed stated as before → after — and keep line 1, `## Downloads` and
+`## npm` as the workflow wrote them. To rebuild an old release's entry list:
+`node scripts/release-notes.js --from v<previous> --to v<release>`.
+
 ## Conventions
 
 - Always use snake_case for naming

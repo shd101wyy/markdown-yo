@@ -5,6 +5,7 @@ pragma(Pragma.AllowUnsafe);
 { BlockState } :: import("./state.yo");
 { is_space } :: import("../common/utils.yo");
 { ParentType } :: import("../types.yo");
+{ render_math_in_html } :: import("../common/math.yo");
 
 _lower :: (fn(b : i32) -> i32)(
   cond(
@@ -751,6 +752,7 @@ block_html :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent 
   (indent : i32) = state.*.blk_indent;
   (mut(hl) : i32) = start_line;
   r := state.*.renderer;
+  (block_buf_start : usize) = r.*.buf.len();
   while(hl <= last_html_line, {
     (line_start : i32) = state.bm(hl);
     (line_end : i32) = state.em(hl);
@@ -788,6 +790,22 @@ block_html :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent 
     r.*.raw(first, line_end);
     r.*.byte(u8(0x0A));
     hl = (hl + i32(1));
+  });
+
+  // crossnote's html_block renderer runs its output through
+  // renderMathInHtml: markdown-it's inline parser never sees inside a raw
+  // HTML block, so the math delimiters in it are rewritten here (the
+  // contents of code, pre, script and style tags are preserved)
+  if(state.*.options.*.enable_math, {
+    render_math_in_html(
+      addr_of(r.*.buf),
+      block_buf_start,
+      state.*.options,
+      addr_of(state.*._math_html_out),
+      addr_of(state.*._math_html_w1),
+      addr_of(state.*._math_html_w2),
+      addr_of(state.*._math_html_w3)
+    );
   });
 
   state.*.line = next_line;

@@ -1,0 +1,325 @@
+{"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--tag","--math"],"note":"crossnote's curly-bracket attributes after a heading, a link or an image"}
+
+id
+.
+# H {#id}
+.
+<h1 id="id">H </h1>
+.
+classes
+.
+# H {.class1 .class2}
+.
+<h1 class="class1 class2">H </h1>
+.
+id class and keys
+.
+# H {#id .cls k="v" n=5 b=true}
+.
+<h1 id="id" class="cls" k="v" n="5" b="true">H </h1>
+.
+id set twice
+.
+# H {#a #b}
+.
+<h1 id="a b">H </h1>
+.
+class set twice
+.
+# H {.c1 .c2}
+.
+<h1 class="c1 c2">H </h1>
+.
+key set twice
+.
+# H {a=1 a=2}
+.
+<h1 a="2">H </h1>
+.
+quoted value with spaces
+.
+# H {k="v w"}
+.
+<h1 k="v w">H </h1>
+.
+escaped quotes in value
+.
+# H {k="a \"b\" c"}
+.
+<h1 k="a " b&quot;="true" c&quot;="true">H </h1>
+.
+bracket value
+.
+# H {p=(a b)}
+.
+<h1 p="(a b)">H </h1>
+.
+array value
+.
+# H {arr=[1,"a",true]}
+.
+<h1 arr="1,a,true">H </h1>
+.
+number and booleans
+.
+# H {n=5 b=true f=false}
+.
+<h1 n="5" b="true" f="false">H </h1>
+.
+attrs before other text
+.
+# H {#id .cls} tail
+.
+<h1>H {#id .cls} tail</h1>
+.
+attrs after other text
+.
+# H head {#id .cls}
+.
+<h1 id="id" class="cls">H head </h1>
+.
+trailing spaces after brace
+.
+# H {#id}   
+.
+<h1 id="id">H </h1>
+.
+empty braces
+.
+# H {}
+.
+<h1>H {}</h1>
+.
+brace with a space
+.
+# H { }
+.
+<h1>H </h1>
+.
+heading only attributes
+.
+# {#id}
+.
+<h1 id="id"></h1>
+.
+two groups only last counts
+.
+# H {#a} {#b}
+.
+<h1 id="b">H {#a} </h1>
+.
+underscore pair defense path
+.
+# H {_a_}
+.
+<h1 a="true">H</h1>
+.
+attrs split by bold stays literal
+.
+# H {#id} split by **bold**
+.
+<h1>H {#id} split by <strong>bold</strong></h1>
+.
+attrs inside bold drops the close
+.
+# H **x {#id}**
+.
+<h1 id="id">H <strong>x</h1>
+.
+heading level 6
+.
+###### L6 {#six}
+.
+<h6 id="six">L6 </h6>
+.
+setext heading
+.
+Setext H {#id}
+===
+.
+<h1 id="id">Setext H </h1>
+.
+link attributes
+.
+[text](url){target="_blank" .cls}
+.
+<p><a href="url" target="_blank" class="cls">text</a></p>
+.
+link title then attributes
+.
+[a](u "t"){#id}
+.
+<p><a href="u" title="t" id="id">a</a></p>
+.
+link with nested brackets in address
+.
+[a](u(x)){#id}
+.
+<p><a href="u(x)" id="id">a</a></p>
+.
+reference link
+.
+[text][R]{#id}
+
+[R]: http://x
+.
+<p><a href="http://x" id="id">text</a></p>
+.
+image width
+.
+![alt](img.png){width=50}
+.
+<p><img src="img.png" alt="alt" width="50"></p>
+.
+image title then width
+.
+![alt](img.png "t"){width=50}
+.
+<p><img src="img.png" alt="alt" title="t" width="50"></p>
+.
+image attributes in a heading
+.
+# H ![img](i.png){width=50}
+.
+<h1>H <img src="i.png" alt="img" width="50"></h1>
+.
+two images only the second takes
+.
+![a](1.png) ![b](2.png){w=1}
+.
+<p><img src="1.png" alt="a"> <img src="2.png" alt="b" w="1"></p>
+.
+brace not at the start of the following text
+.
+[a](b) x{#id}
+.
+<p><a href="b">a</a> x{#id}</p>
+.
+space before the brace
+.
+[a](b) {#id}
+.
+<p><a href="b">a</a> {#id}</p>
+.
+paragraph link attributes
+.
+para [a](b){#id} tail
+.
+<p>para <a href="b" id="id">a</a> tail</p>
+.
+brace alone mid paragraph
+.
+text {#id} more
+.
+<p>text {#id} more</p>
+.
+brace after inline code
+.
+`code` {#id}
+.
+<p><code>code</code> {#id}</p>
+.
+escaped brace heading
+.
+# H \{#id}
+.
+<h1 id="id">H </h1>
+.
+empty braces in a paragraph
+.
+text {}
+.
+<p>text {}</p>
+.
+attribute id then a tag
+.
+# Heading {#myid} #tag
+.
+<h1 id="myid">Heading</h1>
+.
+tag in link text stays
+.
+[#x](y)
+.
+<p><a href="y">#x</a></p>
+.
+tag in image alt vanishes
+.
+![alt #tag](img.png)
+.
+<p><img src="img.png" alt="alt "></p>
+.
+link: href is joined
+.
+[a](b){href=c}
+.
+<p><a href="b c">a</a></p>
+.
+link: href joined, a quoted value and a class
+.
+[a](b){href="x y" .cls}
+.
+<p><a href="b x y" class="cls">a</a></p>
+.
+link: title joined
+.
+[a](b "t"){title=u}
+.
+<p><a href="b" title="t u">a</a></p>
+.
+link: title written where there was none
+.
+[a](b){title=u .c}
+.
+<p><a href="b" title="u" class="c">a</a></p>
+.
+link: the keys are case-sensitive
+.
+[a](b){ID=z HREF=z}
+.
+<p><a href="b" ID="z" HREF="z">a</a></p>
+.
+link: the last value of a repeated key wins
+.
+[a](b){foo=1 foo=2}
+.
+<p><a href="b" foo="2">a</a></p>
+.
+link: a joined value is escaped
+.
+[a](b){href="a&b<c"}
+.
+<p><a href="b a&amp;b&lt;c">a</a></p>
+.
+reference link: href and title joined
+.
+[a][r]{href=x title=y}
+
+[r]: b "t"
+.
+<p><a href="b x" title="t y">a</a></p>
+.
+image: src joined
+.
+![i](s.png){src=q}
+.
+<p><img src="s.png q" alt="i"></p>
+.
+image: alt is not printed
+.
+![i](s.png){alt=x}
+.
+<p><img src="s.png" alt="i"></p>
+.
+image: title joined
+.
+![i](s.png "t"){title=u}
+.
+<p><img src="s.png" alt="i" title="t u"></p>
+.
+image: title written where there was none
+.
+![i](s.png){title=u .c}
+.
+<p><img src="s.png" alt="i" title="u" class="c"></p>
+.

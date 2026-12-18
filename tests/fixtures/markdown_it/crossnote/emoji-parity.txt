@@ -1,0 +1,62 @@
+{"cfg":{"enableEmojiSyntax":true},"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--tag","--math"],"note":"extra emoji cases fixed for parity: markdown-it-emoji shortcuts, boundary rules, image alt exemption, escaped characters"}
+
+shortcuts
+.
+a :) b <3 c 8-) d :/ e x:( y ;)
+.
+<p>a 😃 b ❤️ c 😎 d 😕 e x:( y 😉</p>
+.
+shortcut boundaries
+.
+x8-) (8-) a:) b :)a
+.
+<p>x8-) (😎 a:) b :)a</p>
+.
+shortcuts next to punctuation and inside colons
+.
+:<3: and ]:( and >:( and o:) and 0:)
+.
+<p>:❤️: and 👿 and 😠 and 😇 and 😇</p>
+.
+shortcuts in emphasis, code and link text
+.
+**:)** and `:)` and [a :) b](http://x)
+.
+<p><strong>😃</strong> and <code>:)</code> and <a href="http://x">a 😃 b</a></p>
+.
+image alt text is not replaced
+.
+![a :) b](http://x) ![c :smile: d](http://y)
+.
+<p><img src="http://x" alt="a :) b"> <img src="http://y" alt="c :smile: d"></p>
+.
+escaped characters do not join aliases
+.
+\:smile: and \::smile: and \<3 and \:( and a\:smile:
+.
+<p>:smile: and :😄 and &lt;3 and :( and a:smile:</p>
+.
+repeated and adjacent
+.
+:) :) :) x and :)x and x:)
+.
+<p>😃 😃 😃 x and :)x and x:)</p>
+.
+aliases with non-letter neighbors
+.
+währe :) und :D
+.
+<p>währe 😃 und 😄</p>
+.
+the full emoticon set with boundaries
+.
+:-) 8-) B-) x-) X-) o:-) 0:-) ]:-) >:-( </3 <\3
+.
+<p>😃 😎 😎 😆 😆 😇 😇 😈 😠 💔 &lt;\3</p>
+.
+unknown and numeric fontawesome names
+.
+:fa-notanicon: and :fa-500px: and :fa-accusoft:
+.
+<p>:fa-notanicon: and <i class="fa-brands fa-500px" aria-hidden="true"></i> and <i class="fa-brands fa-accusoft" aria-hidden="true"></i></p>
+.

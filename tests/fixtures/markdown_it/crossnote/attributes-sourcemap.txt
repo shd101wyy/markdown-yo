@@ -1,0 +1,26 @@
+{"opts":{"breaks":false,"linkify":false,"sourceMap":true},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--source-map","--emoji","--wikilink","--tag","--math"],"note":"attributes with the source map on: data-source-line lands after them"}
+
+heading attributes after data-source-line? no, before
+.
+# H {#id}
+.
+<h1 id="id" data-source-line="1">H </h1>
+.
+several keys
+.
+# H {#id .cls k=1}
+.
+<h1 id="id" class="cls" k="1" data-source-line="1">H </h1>
+.
+link attributes
+.
+[a](u){#id}
+.
+<p data-source-line="1"><a href="u" id="id">a</a></p>
+.
+image attributes stay inline
+.
+![i](u){width=50}
+.
+<p data-source-line="1"><img src="u" alt="i" width="50"></p>
+.

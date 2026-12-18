@@ -7,6 +7,7 @@ pragma(Pragma.AllowUnsafe);
 { BlockState } :: import("./state.yo");
 { block_heading } :: import("./heading.yo");
 { block_fence } :: import("./fence.yo");
+{ check_colon_fence } :: import("./colon-fence.yo");
 { block_hr } :: import("./hr.yo");
 { block_blockquote } :: import("./blockquote.yo");
 { block_list } :: import("./list.yo");
@@ -14,6 +15,7 @@ pragma(Pragma.AllowUnsafe);
 { block_table } :: import("./table.yo");
 { skip_deflist_marker } :: import("./deflist.yo");
 { block_abbr } :: import("./abbr.yo");
+{ check_footnote_def } :: import("./footnote.yo");
 { GlobalAllocator } :: import("std/allocator");
 { calloc } :: GlobalAllocator;
 
@@ -75,6 +77,18 @@ _try_block_terminate :: (fn(state : *BlockState, line : i32, end_line : i32) -> 
     return(true);
   });
 
+  // Footnote definition — markdown-it's footnote_def block rule sits before
+  // 'reference' with 'paragraph' in its alt chain, so it terminates a
+  // paragraph and claims its line for the footnote block
+  if(state.*.options.*.enable_footnote, {
+    (fn_ls : i32) = i32(0);
+    (fn_le : i32) = i32(0);
+    (fn_cs : i32) = i32(0);
+    if(check_footnote_def(state, line, addr_of(fn_ls), addr_of(fn_le), addr_of(fn_cs)), {
+      return(true);
+    });
+  });
+
   // Table — must check first because header line can start with any character
   if(state.*.options.*.enable_table && block_table(state, line, end_line, true), {
     return(true);
@@ -91,6 +105,11 @@ _try_block_terminate :: (fn(state : *BlockState, line : i32, end_line : i32) -> 
   (first_ch : i32) = i32((state.*.src_ptr.add(usize(first_pos))).*);
   if(!_could_start_block(first_ch), {
     return(false);
+  });
+
+  // Colon fence (:::)
+  if(state.*.options.*.enable_colon_fence && check_colon_fence(state, line), {
+    return(true);
   });
 
   // Fence
@@ -148,6 +167,11 @@ _try_list_terminate :: (fn(state : *BlockState, line : i32, end_line : i32) -> b
     return(false);
   });
 
+  // Colon fence (:::) — the rule's alt chain includes 'list', though inside a
+  // list the level check keeps it from ever matching
+  if(state.*.options.*.enable_colon_fence && check_colon_fence(state, line), {
+    return(true);
+  });
   if(block_fence(state, line, end_line, true), {
     return(true);
   });

@@ -1,0 +1,66 @@
+{"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--tag","--math"],"note":"extra definition list cases fixed for parity: per-dd tightness (markdown-it-deflist 4.0.0 markTightParagraph), skipMarker rules"}
+
+empty definition
+.
+Term
+:
+.
+<dl>
+<dt>Term</dt>
+<dd></dd>
+</dl>
+.
+definition with a blockquote
+.
+Term
+: > quote
+.
+<dl>
+<dt>Term</dt>
+<dd>
+<blockquote>
+<p>quote</p>
+</blockquote>
+</dd>
+</dl>
+.
+definition with a paragraph and a horizontal rule
+.
+Term
+: text
+
+  ---
+.
+<dl>
+<dt>Term</dt>
+<dd>
+<p>text</p>
+<hr>
+</dd>
+</dl>
+.
+definition with inline html
+.
+Term
+: <b>bold</b> text
+.
+<dl>
+<dt>Term</dt>
+<dd><b>bold</b> text</dd>
+</dl>
+.
+two tight terms separated by a blank line
+.
+Term
+: a
+
+Term2
+: b
+.
+<dl>
+<dt>Term</dt>
+<dd>a</dd>
+<dt>Term2</dt>
+<dd>b</dd>
+</dl>
+.

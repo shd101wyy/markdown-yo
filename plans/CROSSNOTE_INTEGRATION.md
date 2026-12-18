@@ -1,5 +1,11 @@
 # Crossnote Integration Plan
 
+> **Status (2026-12-18): the markdown-yo side has landed.** markdown-yo reproduces the HTML of crossnote's markdown-it instance byte for byte — markdown-it 15, its plugins footnote, sub, sup, deflist, abbr, mark and emoji, and every rule under crossnote's `src/custom-markdown-it-features/` — behind one option per crossnote switch. `tests/fixtures/markdown_it/crossnote/` pins it with 646 cases in 39 suites, recorded from crossnote's own renderer (`node scripts/run_crossnote_fixture_tests.js`). The option list is in the README, under *crossnote parity*, and so is the short list of what still differs from crossnote (*Known differences*).
+>
+> **Not done: the crossnote side** (Phase 5, step 4). crossnote already selects markdown-yo (`markdownParser: 'markdown-yo'`, `buildMarkdownYoOptions`, `buildMarkdownYoBinaryArgs` in `src/notebook/index.ts`), but that mapping does not pass `breaks`, `linkify`, `tag`, the code-fence role, attributes, `:::` fences, embedding or SVG data URIs yet, and its CLI flag builder has no `--breaks`.
+>
+> Two things this plan got wrong, since corrected in place: it listed linkify as already supported (it was not — `--linkify` is a port of linkify-it 6 with crossnote's `REBuilder` subclass), and it put code-fence attributes, curly-bracket attributes and HTML5 embeds on the post-render side. In crossnote those are markdown-it plugins: they run at parse time, so the parser does them.
+
 ## Goal
 
 Add markdown_yo as the **third parser option** in [crossnote](https://github.com/shd101wyy/crossnote) alongside markdown-it and Pandoc. To achieve this, markdown_yo must support the features crossnote relies on from markdown-it.
@@ -30,21 +36,14 @@ parseMD()
 
 ## Current State: What markdown_yo supports
 
-### ✅ Already supported
+Everything crossnote's markdown-it instance does, behind its option (the defaults below are markdown-yo's; crossnote's own are listed in the README's *crossnote parity* section):
 
-- CommonMark core (98.7% spec compliance, 815/826 tests)
-- GFM tables (with alignment)
-- GFM strikethrough (`~~text~~`)
-- Typographer (smart quotes, dashes, ©, ®, ™, ±, …)
-- Linkify (auto-detect URLs)
-- Raw HTML pass-through (with XSS sanitization)
-- Line breaks mode (`\n` → `<br>`)
-- XHTML output mode
-- Fenced code blocks with language tags
-
-### ❌ Not yet supported (needed by crossnote)
-
-See gap analysis below.
+- CommonMark core (98.7% spec compliance, 815/826 tests), GFM tables, GFM strikethrough
+- `html`, `breaks`, `xhtmlOut`, `langPrefix` — the markdown-it options crossnote sets; links validated as markdown-it validates them (a `data:` address is an image only for `gif`, `png`, `jpeg` and `webp`)
+- Typographer (`--typographer`), linkify (`--linkify`: linkify-it 6.1.0 as crossnote configures it, and markdown-it 15's two passes, the inline `://` rule and the core rule)
+- markdown-it's plugins, as crossnote configures them: footnote, sub, sup, deflist, abbr, mark, emoji (with crossnote's Font Awesome names)
+- crossnote's own rules: admonition, callout, code fences (`--code-block-role`, with block-info parsing), `:::` fences, critic markup, `{…}` attributes (a port of `src/lib/block-attributes/`), HTML5 embed, `![@embedding](…)`, wikilink, math with configurable delimiters, source map, `#tags`, and the SVG data-URI `validateLink` wrapper (`--svg-data-uri`)
+- Every output is checked against fixtures recorded from crossnote's renderer: `tests/fixtures/markdown_it/crossnote/`
 
 ## Feature Gap Analysis
 
@@ -83,15 +82,19 @@ These work on HTML output and are parser-agnostic:
 | Embedded images/SVGs              | Converts file:// to base64                          | Already works ✅                               |
 | XSS sanitization                  | Strips dangerous HTML                               | Already works ✅                               |
 
-### Features that could go either way
+### Features this plan first put on the post-render side
 
-| Feature                                | Parser approach                        | Post-render approach                 | Recommendation                           |
-| -------------------------------------- | -------------------------------------- | ------------------------------------ | ---------------------------------------- |
-| Code fence attributes (`{#id .class}`) | Parse info string, add data attributes | crossnote already parses info string | **Post-render** — crossnote handles this |
-| Curly bracket attributes (`{#id}`)     | Parse after headings/links/images      | crossnote core rule does this        | **Post-render** — crossnote handles this |
-| HTML5 embed                            | Parse image syntax for video/audio     | crossnote plugin handles this        | **Post-render** — crossnote handles this |
-| Widget                                 | Parse `![@widget](path)`               | crossnote intercepts image render    | **Post-render** — crossnote handles this |
-| Font Awesome emoji                     | Lookup `:fa-*:` patterns               | crossnote can do text replacement    | **Post-render** — crossnote handles this |
+Each of these is a markdown-it plugin in crossnote (`src/custom-markdown-it-features/`): it runs at parse time and its result is in the HTML crossnote's post-render starts from, so the parser does them. All have landed.
+
+| Feature              | crossnote source                        | markdown-yo option                  |
+| -------------------- | --------------------------------------- | ----------------------------------- |
+| Code fence attributes | `code-fences.ts`, `lib/block-info/`     | `codeBlockRole` / `--code-block-role` |
+| Curly bracket attributes | `curly-bracket-attributes.ts`, `lib/block-attributes/` | `attributes` / `--attributes` |
+| HTML5 embed          | `html5-embed.ts`                        | `html5Embed` / `--html5-embed` and its five companions |
+| Embedded markdown    | `widget.ts`: `![@embedding](…)`, the markdown base64 in the URL, rendered by a fresh instance with the source map off | `embedding` / `--embedding`. The `![@widget-name](…)` form around it is commented out in crossnote ("under design"): there is nothing to port |
+| Font Awesome         | `fontawesome.ts`, names merged into the emoji plugin | `emoji` / `--emoji` |
+
+Still crossnote's, after the render: the extended table syntax (`enableExtendedTableSyntax`, `src/markdown-engine/index.ts`), math rendering by KaTeX or MathJax, wikilink target resolution against the notebook, diagram and code-chunk enhancers.
 
 ## Implementation Phases
 
@@ -198,170 +201,54 @@ These work on HTML output and are parser-agnostic:
 
 ### Phase 5: Crossnote Integration
 
-1. **Expanded WASM API**
-   - Current: `wasm_render(ptr, len, flags)` with 3-bit flags
-   - New: Extended flags bitmask or JSON config string
-   - New flags needed:
-     - `source_map` (bit 3)
-     - `enable_footnotes` (bit 4)
-     - `enable_subscript` (bit 5)
-     - `enable_superscript` (bit 6)
-     - `enable_mark` (bit 7)
-     - `enable_math` (bit 8)
-     - `enable_definition_list` (bit 9)
-     - `enable_abbreviation` (bit 10)
-     - `enable_admonition` (bit 11)
-     - `enable_callout` (bit 12)
-     - `enable_wikilink` (bit 13)
-     - `enable_critic_markup` (bit 14)
-     - `enable_emoji` (bit 15)
-   - Alternative: accept JSON config as second string argument
+1. **Expanded WASM API** — landed
+   - `wasm_render(ptr, len, flags)`: one bit per yes-or-no option, bits 0–26 (the list is the header comment of `src/wasm-api.yo`)
+   - `wasm_render_with_config(ptr, len, flags, config_ptr, config_len)`: the options that are not a yes or no, as `name<TAB>value` lines — `lang_prefix`, the five `html5_embed_*` values and the math delimiter pairs
+   - `npm/index.js` builds both from `RenderOptions` (`buildFlags`, `buildConfig`); `npm/index.d.ts` is the typed surface
 
-2. **Native CLI feature flags**
-   - `--enable-footnotes`, `--enable-math`, `--enable-subscript`, etc.
-   - `--disable-footnotes`, `--disable-math`, etc.
-   - `--preset crossnote` — enable all crossnote-compatible features at once
-   - `--math-inline-delimiters '$,$'` — custom math delimiters
+2. **Native CLI feature flags** — landed as `--html`, `--breaks`, `--linkify`, `--subscript`, `--footnote`, `--math-inline-delim OPEN CLOSE`, … (`markdown-yo --help`). No `--enable-…`/`--disable-…` pairs and no `--preset crossnote`: an extension is off until its flag, and the README's *crossnote parity* section gives crossnote's list.
 
-3. **npm package updates**
-   - Expand `RenderOptions` interface in `index.d.ts`
-   - Update `createRenderer()` API to pass JSON config to `wasm_render_with_config`
-   - Bump version
+3. **npm package updates** — landed: `RenderOptions` has a field per option (`docs/WASM.md`)
 
-4. **crossnote integration PR**
-   - Add `useMarkdownYoParser: boolean` to `NotebookConfig` in `types.ts`
-   - Add third branch in `parseMD()` renderer selection
-   - Implement `yoRender()` method using WASM (no native binary — must work in vscode.dev)
-   - Map crossnote config → markdown_yo JSON config
+4. **crossnote integration PR** — partly in crossnote already (`markdownParser: 'markdown-yo'`, a WASM renderer or a native binary, KaTeX post-processing, wikilink href rewriting); what is left of it is listed in the status note at the top of this file
 
 ## WASM API Design (Phase 5)
 
-### Option A: Extended flags bitmask (for simple boolean toggles)
+As recommended below, both landed — with the text config in a line format, not JSON: `wasm_render_with_config` takes `name<TAB>value` lines because the parser has no JSON reader and the wrapper has nothing nested to send. The bit numbers this section first proposed are not the ones that landed; `src/wasm-api.yo`'s header comment is the list.
 
 ```c
-// Existing bits 0-2
-#define FLAG_COMMONMARK    (1 << 0)
-#define FLAG_HTML          (1 << 1)
-#define FLAG_TYPOGRAPHER   (1 << 2)
-
-// New bits 3-15
-#define FLAG_SOURCE_MAP    (1 << 3)
-#define FLAG_FOOTNOTES     (1 << 4)
-#define FLAG_SUBSCRIPT     (1 << 5)
-#define FLAG_SUPERSCRIPT   (1 << 6)
-#define FLAG_MARK          (1 << 7)
-#define FLAG_MATH          (1 << 8)
-#define FLAG_DEFLIST       (1 << 9)
-#define FLAG_ABBR          (1 << 10)
-#define FLAG_ADMONITION    (1 << 11)
-#define FLAG_CALLOUT       (1 << 12)
-#define FLAG_WIKILINK      (1 << 13)
-#define FLAG_CRITIC        (1 << 14)
-#define FLAG_EMOJI         (1 << 15)
+// wasm_render(input_ptr, input_len, flags) -> *(u8)
+// wasm_render_with_config(input_ptr, input_len, flags, config_ptr, config_len) -> *(u8)
 ```
 
-Existing `wasm_render(ptr, len, flags)` continues to work with extended bits. Simple and backward-compatible.
-
-### Option B: JSON config string (for complex config like math delimiters)
-
-```c
-// New export:
-wasm_render_with_config(input_ptr, input_len, config_ptr, config_len) -> *u8
 ```
-
-```json
-{
-  "html": true,
-  "typographer": true,
-  "source_map": true,
-  "footnotes": true,
-  "math": {
-    "inline_delimiters": [["$", "$"]],
-    "block_delimiters": [["$$", "$$"]]
-  },
-  "wikilink": { "file_extension": ".md" }
-}
+lang_prefix	lang-
+math_inline_delim	\(\)
 ```
-
-### Recommendation: Both
-
-- Keep `wasm_render(ptr, len, flags)` for simple use cases (backward compatible)
-- Add `wasm_render_with_config(ptr, len, config_ptr, config_len)` for crossnote integration (custom math delimiters, wikilink config)
-- The JSON config is required because math delimiter customization cannot be expressed as a single bit flag
-- crossnote's JS wrapper (`npm/index.js`) will use `wasm_render_with_config` internally
 
 ## crossnote Integration Design
 
-### Config changes (`src/notebook/types.ts`)
+crossnote has the selection since `v0.2.x` of its own: `markdownParser` is `'markdown-it'` (default), `'markdown-yo'` or `'pandoc'`, `markdownYoBinaryPath` picks the native binary over the WASM module, and `renderMarkdown` in `src/notebook/index.ts` calls `buildMarkdownYoOptions` → the renderer → `postProcessMarkdownYo` (KaTeX on `<span class="mathjax-exps">` and `<div class="mathjax-exps">`, then the wikilink hrefs). `docs/en-US/` there documents it.
 
-```typescript
-interface NotebookConfig {
-  // Existing:
-  usePandocParser: boolean;
+What that mapping does not pass yet, and can now:
 
-  // New:
-  useMarkdownYoParser: boolean; // @default false
-  markdownYoOptions: {
-    // Override defaults when using Yo parser
-    footnotes: boolean; // @default true
-    math: boolean; // @default true
-    subscript: boolean; // @default true
-    superscript: boolean; // @default true
-    mark: boolean; // @default true
-    definitionList: boolean; // @default true
-    abbreviation: boolean; // @default true
-    admonition: boolean; // @default true
-    callout: boolean; // @default true
-    wikilink: boolean; // @default true
-    criticMarkup: boolean; // @default true
-    emoji: boolean; // @default true
-  };
-}
-```
+| crossnote                         | markdown-yo option                         |
+| --------------------------------- | ------------------------------------------ |
+| `breakOnSingleNewLine`            | `breaks`                                   |
+| `enableLinkify`                   | `linkify`                                  |
+| `enableTagSyntax`                 | `tag`                                      |
+| always on (`code-fences.ts`)       | `codeBlockRole`                            |
+| always on (`curly-bracket-attributes.ts`) | `attributes`                       |
+| always on (`colon-fenced-code-blocks.ts`)  | `colonFence`                        |
+| always on (`widget.ts`)            | `embedding`                                |
+| the `validateLink` wrapper        | `svgDataUri`                               |
+| `enableHTML5Embed` and its five companions | `html5Embed`, `html5EmbedUseImageSyntax`, … |
+| `mathInlineDelimiters`, `mathBlockDelimiters` | `mathInlineDelimiters`, `mathBlockDelimiters` |
+| `useGitHubStylePipedLink`         | `wikilinkGithubStyle`                      |
 
-### Renderer selection (`src/markdown-engine/index.ts`)
+`buildMarkdownYoBinaryArgs` needs the matching CLI flags; its comment that `breaks` "is not supported by the native binary CLI" is no longer true.
 
-```typescript
-let html: string;
-if (this.notebook.config.usePandocParser) {
-  html = await this.pandocRender(outputString, args);
-} else if (this.notebook.config.useMarkdownYoParser) {
-  html = await this.yoRender(outputString);
-} else {
-  html = this.notebook.md.render(outputString);
-}
-// Post-render pipeline runs for all three parsers — no changes needed
-```
-
-### Yo renderer implementation (WASM only)
-
-WASM-only is required because crossnote powers VS Code extensions including the web version (vscode.dev), where native binaries cannot run.
-
-```typescript
-private async yoRender(markdown: string): Promise<string> {
-  const md = await createRenderer();
-  return md.render(markdown, {
-    html: true,
-    typographer: this.notebook.config.enableTypographer,
-    sourceMap: true,
-    footnotes: true,
-    math: {
-      inlineDelimiters: this.notebook.config.mathInlineDelimiters,
-      blockDelimiters: this.notebook.config.mathBlockDelimiters,
-    },
-    subscript: true,
-    superscript: true,
-    mark: true,
-    definitionList: true,
-    abbreviation: true,
-    admonition: true,
-    callout: true,
-    wikilink: this.notebook.config.enableWikiLinkSyntax,
-    criticMarkup: this.notebook.config.enableCriticMarkupSyntax,
-    emoji: this.notebook.config.enableEmojiSyntax,
-  });
-}
-```
+The transformer (`transformMarkdown` in `src/markdown-engine/transformer.ts`: `@import`, `<!-- slide -->`, its own rewriting of `:::` blocks and its `{data-source-line="N"}` injection) runs before whichever parser is selected and is not the parser's.
 
 ## Output Compatibility
 

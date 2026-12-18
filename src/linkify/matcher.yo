@@ -1,0 +1,514 @@
+// markdown-yo — linkify matcher (src/linkify/matcher.yo)
+//
+// The port of linkify-it 6.1.0's LinkifyIt: `match`, `matchAtStart` and
+// `test`, over the scanners of re.yo. crossnote's wrapper around `test`
+// (the mayHaveLink pre-check, then a second try with the punctuation and
+// symbols read as spaces) is `wrapped_test`; crossnote's wrapper around
+// `match` (`null` becomes `[]`) needs nothing here — the caller just reads
+// the (possibly empty) list.
+//
+// The candidates come from three streams the JS implementation walks
+// together: the schema prefixes, the fuzzy links and the fuzzy emails. One
+// match is emitted per outer round, the earliest first (a tie goes to the
+// longer match), and each stream is pulled ahead of `pos` exactly as the
+// original pulls its regular expressions.
+pragma(Pragma.AllowUnsafe);
+{ ArrayList } :: import("std/collections/array-list");
+{
+  _LK_HTTP,
+  _LK_HTTPS,
+  _LK_FTP,
+  _LK_RELATIVE,
+  _LK_MAILTO,
+  _LK_FUZZY_LINK,
+  _LK_FUZZY_EMAIL,
+  web_validate_len,
+  relative_validate_len,
+  mailto_validate_len,
+  fuzzy_url_host_port_len,
+  fuzzy_mail_host_len,
+  path_end,
+  mail_name_validator_len,
+  _matches_ci,
+  tld_len,
+  _byte_at,
+  _cp_at,
+  _is_zpcc
+} :: import("./re.yo");
+{ uc_p_or_s } :: import("../data/tlds.yo");
+
+// One found link: which schema matched and where the raw text runs. The
+// schema is one of the _LK_* ids; _LK_FUZZY_LINK is the empty schema (the
+// url gains the `http://` prefix) and _LK_FUZZY_EMAIL gains `mailto:`.
+LinkifyMatch :: struct(
+  schema : i32,
+  index : i32,
+  last_index : i32
+);
+derive(LinkifyMatch, Copy, Clone);
+
+// testSchemaAt: the schema's validator, sticky at pos; the length of what
+// it accepts, or 0.
+_test_schema_at :: (fn(src : *u8, max : i32, schema : i32, pos : i32) -> i32)(
+  cond(
+    (schema == _LK_RELATIVE) => relative_validate_len(src, pos, max),
+    (schema == _LK_MAILTO) => mailto_validate_len(src, pos, max),
+    true => web_validate_len(src, pos, max)
+  )
+);
+
+// The schema alternation `http:|https:|ftp:|//|mailto:` — the first name
+// that matches the text; writes its id and returns its length, or -1.
+_schema_name_at :: (fn(src : *u8, pos : i32, max : i32, out_schema : &mut i32) -> i32)(
+  cond(
+    _matches_ci(src, pos, max, "http:") => {
+      out_schema.* = _LK_HTTP;
+      i32(5)
+    },
+    _matches_ci(src, pos, max, "https:") => {
+      out_schema.* = _LK_HTTPS;
+      i32(6)
+    },
+    _matches_ci(src, pos, max, "ftp:") => {
+      out_schema.* = _LK_FTP;
+      i32(4)
+    },
+    _matches_ci(src, pos, max, "//") => {
+      out_schema.* = _LK_RELATIVE;
+      i32(2)
+    },
+    _matches_ci(src, pos, max, "mailto:") => {
+      out_schema.* = _LK_MAILTO;
+      i32(7)
+    },
+    true => (i32(0) - i32(1))
+  )
+);
+
+// The byte length of the code point at pos (1 for ASCII, 2–4 for UTF-8).
+_cp_byte_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
+  (mut(clen) : i32) = i32(0);
+  _ := _cp_at(src, pos, max, &mut clen);
+  clen
+});
+
+// The character form of get_schema_search's prefix group:
+// `(?!_)(?:[><｜]|ZPCc)`. Returns the prefix length at pos, or -1 (the
+// zero-width `^` of the group only matches at the string start and is the
+// callers' business).
+_schema_prefix_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
+  (mut(clen) : i32) = i32(0);
+  if(pos < max, {
+    (cp : i32) = _cp_at(src, pos, max, &mut clen);
+    if((cp != i32(0x5F)) && ((cp == i32(0x3E)) || ((cp == i32(0x3C)) || ((cp == i32(0xFF5C)) || _is_zpcc(cp)))), {
+      return(_cp_byte_len(src, pos, max));
+    });
+  });
+  i32(0) - i32(1)
+});
+
+// The next `(^|prefix)(schema)` match at or after `from`.
+_find_next_schema :: (fn(src : *u8, max : i32, from : i32, out : &mut LinkifyMatch) -> bool)({
+  (mut(p) : i32) = from;
+  (mut(id) : i32) = i32(0);
+  while(p <= max, {
+    // The zero-width `^` of the prefix group exists only at the very start.
+    if(p == i32(0), {
+      (nl : i32) = _schema_name_at(src, i32(0), max, &mut id);
+      if(nl >= i32(0), {
+        out.* = LinkifyMatch(schema : id, index : i32(0), last_index : nl);
+        return(true);
+      });
+    });
+    (pl : i32) = _schema_prefix_len(src, p, max);
+    if(pl >= i32(0), {
+      (nl : i32) = _schema_name_at(src, p + pl, max, &mut id);
+      if(nl >= i32(0), {
+        out.* = LinkifyMatch(schema : id, index : (p + pl), last_index : (p + pl + nl));
+        return(true);
+      });
+    });
+    // At the end the code point length is 0; step past it all the same.
+    (step : i32) = _cp_byte_len(src, p, max);
+    p = (p + cond((step > i32(0)) => step, true => i32(1)));
+  });
+  false
+});
+
+// `.:/-_@` — the characters the fuzzy prefix may not be.
+_cp_in_fuzzy_blocklist :: (fn(cp : i32) -> bool)(
+  (cp == i32(0x2E)) || ((cp == i32(0x3A)) || ((cp == i32(0x2F)) || ((cp == i32(0x2D)) || ((cp == i32(0x5F)) || (cp == i32(0x40))))))
+);
+
+// `$+<=>^\`|｜` — the symbols the fuzzy prefix may be, and the characters
+// the link's first character may not be.
+_cp_in_fuzzy_symbols :: (fn(cp : i32) -> bool)(
+  (cp == i32(0x24)) || ((cp == i32(0x2B)) || ((cp == i32(0x3C)) || ((cp == i32(0x3D)) || ((cp == i32(0x3E)) || ((cp == i32(0x5E)) || ((cp == i32(0x60)) || ((cp == i32(0x7C)) || (cp == i32(0xFF5C)))))))))
+);
+
+// The character form of get_fuzzy_link_search's prefix group:
+// `(?![.:/\-_@])(?:[$+<=>^\`|｜]|ZPCc)`. Returns the prefix length at pos,
+// or -1.
+_fuzzy_prefix_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
+  (mut(clen) : i32) = i32(0);
+  if(pos < max, {
+    (cp : i32) = _cp_at(src, pos, max, &mut clen);
+    if(!_cp_in_fuzzy_blocklist(cp) && (_cp_in_fuzzy_symbols(cp) || _is_zpcc(cp)), {
+      return(_cp_byte_len(src, pos, max));
+    });
+  });
+  i32(0) - i32(1)
+});
+
+// The fuzzy link that starts exactly at q: the symbol guard, the host and
+// the path. Returns the match end, or -1.
+_fuzzy_link_at :: (fn(src : *u8, max : i32, q : i32) -> i32)({
+  (mut(clen0) : i32) = i32(0);
+  if((q >= max) || _cp_in_fuzzy_symbols(_cp_at(src, q, max, &mut clen0)), {
+    return(i32(0) - i32(1));
+  });
+  (hl : i32) = fuzzy_url_host_port_len(src, q, max);
+  if(hl < i32(0), {
+    return(i32(0) - i32(1));
+  });
+  path_end(src, q + hl, max)
+});
+
+// The next fuzzy link at or after `from`, whose link starts at or after
+// `min_index` (the stream skips the matches the outer round has passed).
+_find_next_fuzzy_link :: (fn(src : *u8, max : i32, from : i32, min_index : i32, out : &mut LinkifyMatch) -> bool)({
+  (mut(p) : i32) = from;
+  while(p <= max, {
+    // The zero-width prefix exists only at the string start.
+    if(p == i32(0), {
+      (end : i32) = _fuzzy_link_at(src, max, i32(0));
+      if((end >= i32(0)) && (i32(0) >= min_index), {
+        out.* = LinkifyMatch(schema : _LK_FUZZY_LINK, index : i32(0), last_index : end);
+        return(true);
+      });
+      if(end >= i32(0), {
+        // Behind the stream: continue after the match, as the regular
+        // expression's lastIndex does.
+        p = end;
+        continue;
+      });
+    });
+    (pl : i32) = _fuzzy_prefix_len(src, p, max);
+    if(pl >= i32(0), {
+      (end : i32) = _fuzzy_link_at(src, max, p + pl);
+      if(end >= i32(0), {
+        if((p + pl) >= min_index, {
+          out.* = LinkifyMatch(schema : _LK_FUZZY_LINK, index : (p + pl), last_index : end);
+          return(true);
+        });
+        p = end;
+        continue;
+      });
+    });
+    // At the end the code point length is 0; step past it all the same.
+    (step : i32) = _cp_byte_len(src, p, max);
+    p = (p + cond((step > i32(0)) => step, true => i32(1)));
+  });
+  false
+});
+
+// The next `@fuzzy_mail_host` whose mail name reaches the `@` from a
+// boundary, at or after `from`.
+_find_next_fuzzy_email :: (fn(src : *u8, max : i32, from : i32, min_index : i32, out : &mut LinkifyMatch) -> bool)({
+  (mut(p) : i32) = from;
+  while(p < max, {
+    if(_byte_at(src, p, max) == i32(0x40), {
+      (hl : i32) = fuzzy_mail_host_len(src, p + i32(1), max);
+      if(hl >= i32(0), {
+        // The name check runs on the up-to-65-character window before the
+        // `@`, exactly as the original slices it.
+        (wstart : i32) = cond(((p - i32(65)) > i32(0)) => (p - i32(65)), true => i32(0));
+        (nl : i32) = mail_name_validator_len(src.add(usize(wstart)), p - wstart);
+        if(nl >= i32(0), {
+          (idx : i32) = (p - nl);
+          if(idx >= min_index, {
+            out.* = LinkifyMatch(schema : _LK_FUZZY_EMAIL, index : idx, last_index : (p + i32(1) + hl));
+            return(true);
+          });
+        });
+        p = (p + i32(1) + hl);
+        continue;
+      });
+    });
+    p = (p + i32(1));
+  });
+  false
+});
+
+// matchAtStart: the fully-formed link at the string's start, or .None.
+match_at_start :: (fn(src : *u8, max : i32) -> Option(LinkifyMatch))({
+  if(max == i32(0), {
+    return(.None);
+  });
+  (mut(id) : i32) = i32(0);
+  // The zero-width `^` prefix, then the character form on backtracking.
+  (nl : i32) = _schema_name_at(src, i32(0), max, &mut id);
+  if(nl >= i32(0), {
+    (len : i32) = _test_schema_at(src, max, id, nl);
+    if(len > i32(0), {
+      return(.Some(LinkifyMatch(schema : id, index : i32(0), last_index : (nl + len))));
+    });
+    return(.None);
+  });
+  (pl : i32) = _schema_prefix_len(src, i32(0), max);
+  if(pl > i32(0), {
+    (nl2 : i32) = _schema_name_at(src, pl, max, &mut id);
+    if(nl2 >= i32(0), {
+      (len2 : i32) = _test_schema_at(src, max, id, pl + nl2);
+      if(len2 > i32(0), {
+        return(.Some(LinkifyMatch(schema : id, index : pl, last_index : (pl + nl2 + len2))));
+      });
+    });
+  });
+  .None
+});
+
+// match: every link of the text, the earliest first. The caller passes a
+// reusable list; it is cleared and filled.
+matcher_match :: (fn(src : *u8, max : i32, out : *ArrayList(LinkifyMatch)) -> unit)({
+  out.*.clear();
+  if(max == i32(0), {
+    return();
+  });
+  (mut(pos) : i32) = i32(0);
+  // Stream state: done flags, held candidates and scan positions.
+  (mut(schema_done) : bool) = false;
+  (mut(schema_scan) : i32) = i32(0);
+  (mut(schema_has) : bool) = false;
+  (mut(schema_prefix) : LinkifyMatch) = LinkifyMatch(schema : i32(0), index : i32(0), last_index : i32(0));
+  (mut(fuzzy_done) : bool) = false;
+  (mut(fuzzy_scan) : i32) = i32(0);
+  (mut(fuzzy_has) : bool) = false;
+  (mut(fuzzy_cand) : LinkifyMatch) = LinkifyMatch(schema : i32(0), index : i32(0), last_index : i32(0));
+  (mut(mail_done) : bool) = false;
+  (mut(mail_scan) : i32) = i32(0);
+  (mut(mail_has) : bool) = false;
+  (mut(mail_cand) : LinkifyMatch) = LinkifyMatch(schema : i32(0), index : i32(0), last_index : i32(0));
+  (mut(next) : LinkifyMatch) = LinkifyMatch(schema : i32(0), index : i32(0), last_index : i32(0));
+  while(true, {
+    (scan_from : i32) = cond(((pos - i32(1)) > i32(0)) => (pos - i32(1)), true => i32(0));
+    // The fuzzy email stream: pulled while its candidate is missing or
+    // behind the stream.
+    if(!mail_done && (!mail_has || (mail_cand.index < pos)), {
+      (from : i32) = cond((mail_scan < scan_from) => scan_from, true => mail_scan);
+      (min_index : i32) = cond(!mail_has => pos, true => cond((mail_cand.index < pos) => pos, true => mail_cand.index));
+      mail_has = false;
+      if(_find_next_fuzzy_email(src, max, from, min_index, &mut next), {
+        mail_cand = next;
+        mail_has = true;
+        mail_scan = next.last_index;
+      }, {
+        mail_done = true;
+      });
+    });
+    // The fuzzy link stream.
+    if(!fuzzy_done && (!fuzzy_has || (fuzzy_cand.index < pos)), {
+      (from : i32) = cond((fuzzy_scan < scan_from) => scan_from, true => fuzzy_scan);
+      (min_index : i32) = cond(!fuzzy_has => pos, true => cond((fuzzy_cand.index < pos) => pos, true => fuzzy_cand.index));
+      fuzzy_has = false;
+      if(_find_next_fuzzy_link(src, max, from, min_index, &mut next), {
+        fuzzy_cand = next;
+        fuzzy_has = true;
+        fuzzy_scan = next.last_index;
+      }, {
+        fuzzy_done = true;
+      });
+    });
+    // The better of the two fuzzy candidates: the earliest, a tie to the
+    // longer match.
+    (mut(best_has) : bool) = mail_has;
+    (mut(best) : LinkifyMatch) = mail_cand;
+    if(fuzzy_has && (!best_has || ((fuzzy_cand.index < best.index) || ((fuzzy_cand.index == best.index) && (fuzzy_cand.last_index > best.last_index)))), {
+      best_has = true;
+      best = fuzzy_cand;
+    });
+    // The schema stream.
+    (mut(schema_cand_has) : bool) = false;
+    (mut(schema_cand) : LinkifyMatch) = LinkifyMatch(schema : i32(0), index : i32(0), last_index : i32(0));
+    if(!schema_done, {
+      while(true, {
+        if(!schema_has, {
+          (from : i32) = cond((schema_scan < scan_from) => scan_from, true => schema_scan);
+          if(_find_next_schema(src, max, from, &mut next), {
+            schema_prefix = next;
+            schema_has = true;
+            schema_scan = next.last_index;
+          }, {
+            schema_done = true;
+            break;
+          });
+        });
+        if(schema_prefix.index < pos, {
+          schema_has = false;
+          continue;
+        });
+        if(best_has && (schema_prefix.index > best.index), {
+          break;
+        });
+        (prefix : LinkifyMatch) = schema_prefix;
+        schema_has = false;
+        (len : i32) = _test_schema_at(src, max, prefix.schema, prefix.last_index);
+        if(len > i32(0), {
+          schema_cand = LinkifyMatch(schema : prefix.schema, index : prefix.index, last_index : (prefix.last_index + len));
+          schema_cand_has = true;
+          break;
+        });
+      });
+    });
+    // Pick the candidate to emit: the schema one, unless a fuzzy one starts
+    // earlier (or at the same place and runs longer).
+    (mut(chosen) : LinkifyMatch) = LinkifyMatch(schema : i32(0), index : i32(0), last_index : i32(0));
+    (mut(has) : bool) = false;
+    if(schema_cand_has, {
+      chosen = schema_cand;
+      has = true;
+    });
+    if(mail_has && (!has || ((mail_cand.index < chosen.index) || ((mail_cand.index == chosen.index) && (mail_cand.last_index > chosen.last_index)))), {
+      chosen = mail_cand;
+      has = true;
+    });
+    if(fuzzy_has && (!has || ((fuzzy_cand.index < chosen.index) || ((fuzzy_cand.index == chosen.index) && (fuzzy_cand.last_index > chosen.last_index)))), {
+      chosen = fuzzy_cand;
+      has = true;
+    });
+    if(!has, {
+      return();
+    });
+    if(mail_has && ((chosen.index == mail_cand.index) && (chosen.last_index == mail_cand.last_index)), {
+      mail_has = false;
+    }, {
+      if(fuzzy_has && ((chosen.index == fuzzy_cand.index) && (chosen.last_index == fuzzy_cand.last_index)), {
+        fuzzy_has = false;
+      });
+    });
+    _ := out.*.push(chosen);
+    pos = chosen.last_index;
+  });
+});
+
+// test, the original linkify-it one: a schema the validators accept, a
+// fuzzy link, or a fuzzy email.
+matcher_test :: (fn(src : *u8, max : i32, scratch : *ArrayList(u8)) -> bool)({
+  if(max == i32(0), {
+    return(false);
+  });
+  (mut(next) : LinkifyMatch) = LinkifyMatch(schema : i32(0), index : i32(0), last_index : i32(0));
+  // The schema prefixes, each validated.
+  (mut(scan) : i32) = i32(0);
+  while(true, {
+    if(!_find_next_schema(src, max, scan, &mut next), {
+      break;
+    });
+    scan = next.last_index;
+    if(_test_schema_at(src, max, next.schema, next.last_index) > i32(0), {
+      return(true);
+    });
+  });
+  // One fuzzy link pass.
+  if(_find_next_fuzzy_link(src, max, i32(0), i32(0), &mut next), {
+    return(true);
+  });
+  // The fuzzy emails, when the text has an `@` at all.
+  (mut(p) : i32) = i32(0);
+  (mut(has_at) : bool) = false;
+  while(p < max, {
+    if(_byte_at(src, p, max) == i32(0x40), {
+      has_at = true;
+      p = max;
+    }, {
+      p = (p + i32(1));
+    });
+  });
+  if(has_at && _find_next_fuzzy_email(src, max, i32(0), i32(0), &mut next), {
+    return(true);
+  });
+  false
+});
+
+// crossnote's wrapped test: the mayHaveLink pre-check, then the plain test,
+// then the text with every punctuation and symbol character that is not
+// `.`, `@`, `:` or `/` read as a space (so an address behind a `_` or a `|`
+// of a not-yet-split delimiter run is still seen — the links themselves are
+// always taken from the text as written).
+wrapped_test :: (fn(src : *u8, max : i32, scratch : *ArrayList(u8)) -> bool)({
+  if(!may_have_link(src, max), {
+    return(false);
+  });
+  if(matcher_test(src, max, scratch), {
+    return(true);
+  });
+  // The transform: [\p{P}\p{S}] minus `.@:/` becomes a space. uc.micro's P
+  // and S stand in for the full Unicode categories here.
+  scratch.*.clear();
+  (mut(p) : i32) = i32(0);
+  (mut(clen) : i32) = i32(0);
+  while(p < max, {
+    (cp : i32) = _cp_at(src, p, max, &mut clen);
+    if(uc_p_or_s(cp) && !_transform_kept(cp), {
+      _ := scratch.*.push(u8(0x20));
+    }, {
+      (mut(i) : i32) = i32(0);
+      while(i < clen, {
+        _ := scratch.*.push((src.add(usize(p + i))).*);
+        i = (i + i32(1));
+      });
+    });
+    p = (p + clen);
+  });
+  (tlen : i32) = i32(scratch.*.len());
+  (tptr : *u8) = match(
+    scratch.*.ptr(),
+    .Some(t) => t,
+    .None => (*u8)("")
+  );
+  matcher_test(tptr, tlen, scratch)
+});
+
+// The four characters the transform keeps.
+_transform_kept :: (fn(cp : i32) -> bool)(
+  (cp == i32(0x2E)) || ((cp == i32(0x40)) || ((cp == i32(0x3A)) || (cp == i32(0x2F))))
+);
+
+// The mayHaveLink pre-check: `//`, an `@`, a `.tld` of the list followed by
+// no alphanumeric, or one of the schema names — the marks of a text that
+// can hold a link at all.
+may_have_link :: (fn(src : *u8, max : i32) -> bool)({
+  (mut(p) : i32) = i32(0);
+  while(p < max, {
+    (b : i32) = _byte_at(src, p, max);
+    if((b == i32(0x2F)) && (_byte_at(src, p + i32(1), max) == i32(0x2F)), {
+      return(true);
+    });
+    if(b == i32(0x40), {
+      return(true);
+    });
+    if(b == i32(0x2E), {
+      (tl : i32) = tld_len(src, p + i32(1), max);
+      if(tl > i32(0), {
+        (after : i32) = (p + i32(1) + tl);
+        if(after >= max, {
+          return(true);
+        });
+        if(!_is_ascii_alnum(_byte_at(src, after, max)), {
+          return(true);
+        });
+      });
+    });
+    if(_matches_ci(src, p, max, "http:") || (_matches_ci(src, p, max, "https:") || (_matches_ci(src, p, max, "ftp:") || _matches_ci(src, p, max, "mailto:"))), {
+      return(true);
+    });
+    p = (p + i32(1));
+  });
+  false
+});
+
+_is_ascii_alnum :: (fn(b : i32) -> bool)(
+  ((b >= i32(0x30)) && (b <= i32(0x39))) || (((b >= i32(0x41)) && (b <= i32(0x5A))) || ((b >= i32(0x61)) && (b <= i32(0x7A))))
+);
+
+export(LinkifyMatch, matcher_match, matcher_test, wrapped_test, may_have_link, match_at_start);

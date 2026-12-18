@@ -82,21 +82,21 @@ Critic Markup — with special characters
 .
 {++<strong>bold</strong>++}
 .
-<p><ins>&lt;strong&gt;bold&lt;/strong&gt;</ins></p>
+<p><ins><strong>bold</strong></ins></p>
 .
 
 Critic Markup — HTML entities in content
 .
 {++a &amp; b++}
 .
-<p><ins>a &amp;amp; b</ins></p>
+<p><ins>a &amp; b</ins></p>
 .
 
 Critic Markup — substitution with empty old text
 .
 {~~>new~~}
 .
-<p>{<s>&gt;new</s>}</p>
+<p><code>Error: ~> not found.</code></p>
 .
 
 Critic Markup — substitution with empty new text
@@ -152,7 +152,7 @@ Critic Markup — substitution with special chars
 .
 {~~foo & bar~>baz < qux~~}
 .
-<p><del>foo &amp; bar</del><ins>baz &lt; qux</ins></p>
+<p><del>foo & bar</del><ins>baz < qux</ins></p>
 .
 
 Critic Markup — multi-line substitution

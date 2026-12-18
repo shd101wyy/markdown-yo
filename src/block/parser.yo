@@ -12,12 +12,14 @@ import("std/string");
 { HtmlRenderer, _write_i32 } :: import("../renderer.yo");
 { BlockState } :: import("./state.yo");
 { is_space, append_lit } :: import("../common/utils.yo");
+{ String } :: import("std/string");
 
 // Forward declarations of block rules
 { block_heading } :: import("./heading.yo");
 { block_lheading } :: import("./lheading.yo");
 { block_code } :: import("./code.yo");
 { block_fence } :: import("./fence.yo");
+{ find_colon_fence, is_colon_fence_code, colon_div_source_line, render_colon_fence_code } :: import("./colon-fence.yo");
 { block_hr } :: import("./hr.yo");
 { block_blockquote, blockquote_find_end } :: import("./blockquote.yo");
 { check_callout_marker, is_known_callout_type } :: import("./callout.yo");
@@ -26,8 +28,9 @@ import("std/string");
 { block_table } :: import("./table.yo");
 { block_reference } :: import("./reference.yo");
 { block_abbr, prescan_abbr } :: import("./abbr.yo");
+{ block_math } :: import("./math.yo");
 { skip_deflist_marker } :: import("./deflist.yo");
-{ check_admonition_marker } :: import("./admonition.yo");
+{ check_admonition_marker, check_admonition_bang } :: import("./admonition.yo");
 { check_footnote_def } :: import("./footnote.yo");
 { inline_parse_range } :: import("../inline/parser.yo");
 { block_paragraph } :: import("./paragraph.yo");
@@ -77,6 +80,15 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
       // Try each block rule in order
       (mut(matched) : bool) = false;
 
+      // A callout's open marker paragraph continues onto this line: crossnote's
+      // paragraph swallows indented code, an admonition marker, a footnote
+      // definition and a reference definition here (none of them is a
+      // paragraph terminator), so the rules that would steal the line stand
+      // down for it. Read and clear in one go: it applies to one line only.
+      (marker_cont : i32) = state.*._marker_cont_line;
+      state.*._marker_cont_line = (i32(0) - i32(1));
+      (skip_cont : bool) = ((marker_cont >= i32(0)) && (line == marker_cont));
+
       // 0. Abbreviation definition: the prescan already registered it, and the
       // line is skipped before any other rule reads it
       matched = block_abbr(state, line, end_line, false);
@@ -87,8 +99,58 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
       });
 
       // 2. Code (indented)
-      if(!matched, {
+      if(!matched && !skip_cont, {
         matched = block_code(state, line, end_line, false);
+      });
+
+      // 2b. Colon fence — :::name … ::: (crossnote's colon-fenced-code-blocks)
+      if(!matched && state.*.options.*.enable_colon_fence, {
+        (cf_marker_len : i32) = i32(0);
+        (cf_info_start : i32) = i32(0);
+        (cf_info_end : i32) = i32(0);
+        (cf_next_line : i32) = i32(0);
+        (mut(cf_have_end) : bool) = false;
+        if(find_colon_fence(
+          state,
+          line,
+          end_line,
+          addr_of(cf_marker_len),
+          addr_of(cf_info_start),
+          addr_of(cf_info_end),
+          addr_of(cf_next_line),
+          addr_of(cf_have_end)
+        ), {
+          (mut(cf_info_list) : ArrayList(u8)) = ArrayList(u8).with_capacity(usize(cf_info_end - cf_info_start));
+          cf_info_list.extend_from_ptr(state.*.src_ptr.add(usize(cf_info_start)), usize(cf_info_end - cf_info_start));
+          (mut(cf_info) : String) = String.from_bytes(cf_info_list);
+          if(is_colon_fence_code(&cf_info), {
+            // Code/diagram fence path — a single token whose content is the
+            // inner text (no further markdown parsing)
+            render_colon_fence_code(state, line, &cf_info, cf_info_start, line + i32(1), cf_next_line);
+          }, {
+            // Fenced-div path — open, the inner lines parsed as block
+            // markdown, close. Save and restore the parse state the same way
+            // the blockquote rule does so unclosed fences end cleanly.
+            (cf_source_line : String) = colon_div_source_line(&cf_info);
+            state.*.renderer.*.set_source_line(line);
+            state.*.renderer.*.colon_div_open(&cf_info, &cf_source_line, cf_source_line.len() > usize(0));
+            state.*.level = (state.*.level + i32(1));
+            (cf_old_parent : ParentType) = state.*.parent_type;
+            (cf_old_line_max : i32) = state.*.line_max;
+            state.*.parent_type = .ColonDiv;
+            state.*.line_max = cf_next_line;
+            recur(state, line + i32(1), cf_next_line);
+            state.*.parent_type = cf_old_parent;
+            state.*.line_max = cf_old_line_max;
+            state.*.renderer.*.colon_div_close();
+            state.*.level = (state.*.level - i32(1));
+          });
+          state.*.line = cond(
+            cf_have_end => (cf_next_line + i32(1)),
+            true => cf_next_line
+          );
+          matched = true;
+        });
       });
 
       // 3. Fence (``` / ~~~)
@@ -96,64 +158,148 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
         matched = block_fence(state, line, end_line, false);
       });
 
-      // 3b. Admonition — !!! / ??? / ???+ type title, with 4-space indented body
-      if(!matched && state.*.options.*.enable_admonition, {
+      // 3b. Admonition — !!! type [title] (crossnote) / ??? type [title]
+      // (markdown-yo's own collapsible form), with 4-space indented body
+      if(!matched && !skip_cont && state.*.options.*.enable_admonition, {
         if((state.ts(line) - state.*.blk_indent) < i32(4), {
-          (adm_type_start : i32) = i32(0);
-          (adm_type_end : i32) = i32(0);
-          (adm_title_start : i32) = i32(0);
-          (adm_title_end : i32) = i32(0);
-          (adm_collapsible : i32) = i32(0);
-          if(check_admonition_marker(
-            state,
-            line,
-            addr_of(adm_type_start),
-            addr_of(adm_type_end),
-            addr_of(adm_title_start),
-            addr_of(adm_title_end),
-            addr_of(adm_collapsible)
-          ), {
-            // ── Begin inline admonition handling ──
-            (adm_old_parent : ParentType) = state.*.parent_type;
-            (adm_old_line_max : i32) = state.*.line_max;
-            (adm_old_blk_indent : i32) = state.*.blk_indent;
+          (adm_pos : i32) = (state.bm(line) + state.ts(line));
+          (adm_first : u8) = cond(
+            (adm_pos < state.em(line)) => (state.*.src_ptr.add(usize(adm_pos))).*,
+            true => u8(0)
+          );
+          if(adm_first == u8(0x21), {
+            // ── crossnote's `!!! type title` — the title is inline content ──
+            (adm_type_start : i32) = i32(0);
+            (adm_type_end : i32) = i32(0);
+            (adm_title_start : i32) = i32(0);
+            (adm_title_end : i32) = i32(0);
+            if(check_admonition_bang(
+              state,
+              line,
+              addr_of(adm_type_start),
+              addr_of(adm_type_end),
+              addr_of(adm_title_start),
+              addr_of(adm_title_end)
+            ), {
+              (adm_old_parent : ParentType) = state.*.parent_type;
+              (adm_old_line_max : i32) = state.*.line_max;
+              (adm_old_blk_indent : i32) = state.*.blk_indent;
 
-            state.*.blk_indent = (state.*.blk_indent + i32(4));
+              state.*.blk_indent = (state.*.blk_indent + i32(4));
 
-            // Find end: first non-empty line with sCount < blkIndent
-            (mut(adm_next) : i32) = (line + i32(1));
-            (mut(adm_found_end) : bool) = false;
-            while((adm_next < end_line) && !adm_found_end, {
-              if(state.*.is_empty(adm_next), {
-                adm_next = (adm_next + i32(1));
-              }, {
-                if(state.sc(adm_next) < state.*.blk_indent, {
-                  adm_found_end = true;
-                }, {
+              // Find end: first non-empty line with sCount < blkIndent
+              (mut(adm_next) : i32) = (line + i32(1));
+              (mut(adm_found_end) : bool) = false;
+              while((adm_next < end_line) && !adm_found_end, {
+                if(state.*.is_empty(adm_next), {
                   adm_next = (adm_next + i32(1));
+                }, {
+                  if(state.sc(adm_next) < state.*.blk_indent, {
+                    adm_found_end = true;
+                  }, {
+                    adm_next = (adm_next + i32(1));
+                  });
                 });
               });
+
+              state.*.parent_type = .Admonition;
+              state.*.line_max = adm_next;
+
+              state.*.renderer.*.set_source_line(line);
+              state.*.renderer.*.admonition_div_open(adm_type_start, adm_type_end);
+              state.*.level = (state.*.level + i32(1));
+
+              // `""` as the title suppresses the whole title block
+              (adm_quoted_empty : bool) = (
+                ((adm_title_end - adm_title_start) == i32(2)) &&
+                  ((state.*.src_ptr.add(usize(adm_title_start))).* == u8(0x22))
+                  &&
+                    ((state.*.src_ptr.add(usize(adm_title_end - i32(1)))).* == u8(0x22))
+              );
+              if(!adm_quoted_empty, {
+                state.*.renderer.*.set_source_line(line);
+                state.*.renderer.*.admonition_title_open();
+                if(adm_title_start < adm_title_end, {
+                  inline_parse_range(addr_of(state.*._inline_state), state.*.src_ptr, adm_title_start, adm_title_end);
+                }, {
+                  state.*.renderer.*.admonition_default_title(adm_type_start, adm_type_end);
+                });
+                state.*.renderer.*.admonition_title_close();
+              });
+
+              // Recursive parse of admonition body
+              recur(state, line + i32(1), adm_next);
+
+              // Emit close tag
+              state.*.renderer.*.admonition_close(i32(0));
+              state.*.level = (state.*.level - i32(1));
+
+              state.*.parent_type = adm_old_parent;
+              state.*.line_max = adm_old_line_max;
+              state.*.line = adm_next;
+              state.*.blk_indent = adm_old_blk_indent;
+              matched = true;
             });
+          }, {
+            // ── markdown-yo's own `???` / `???+` collapsible admonition ──
+            (adm_type_start : i32) = i32(0);
+            (adm_type_end : i32) = i32(0);
+            (adm_title_start : i32) = i32(0);
+            (adm_title_end : i32) = i32(0);
+            (adm_collapsible : i32) = i32(0);
+            if(check_admonition_marker(
+              state,
+              line,
+              addr_of(adm_type_start),
+              addr_of(adm_type_end),
+              addr_of(adm_title_start),
+              addr_of(adm_title_end),
+              addr_of(adm_collapsible)
+            ), {
+              (adm_old_parent : ParentType) = state.*.parent_type;
+              (adm_old_line_max : i32) = state.*.line_max;
+              (adm_old_blk_indent : i32) = state.*.blk_indent;
 
-            state.*.parent_type = .Admonition;
-            state.*.line_max = adm_next;
+              state.*.blk_indent = (state.*.blk_indent + i32(4));
 
-            // Emit open tag with type and title
-            state.*.renderer.*.set_source_line(line);
-            state.*.renderer.*.admonition_open(adm_type_start, adm_type_end, adm_title_start, adm_title_end, adm_collapsible);
+              // Find end: first non-empty line with sCount < blkIndent
+              (mut(adm_next) : i32) = (line + i32(1));
+              (mut(adm_found_end) : bool) = false;
+              while((adm_next < end_line) && !adm_found_end, {
+                if(state.*.is_empty(adm_next), {
+                  adm_next = (adm_next + i32(1));
+                }, {
+                  if(state.sc(adm_next) < state.*.blk_indent, {
+                    adm_found_end = true;
+                  }, {
+                    adm_next = (adm_next + i32(1));
+                  });
+                });
+              });
 
-            // Recursive parse of admonition body
-            recur(state, line + i32(1), adm_next);
+              state.*.parent_type = .Admonition;
+              state.*.line_max = adm_next;
 
-            // Emit close tag
-            state.*.renderer.*.admonition_close(adm_collapsible);
+              // Emit open tag with type and title
+              state.*.renderer.*.set_source_line(line);
+              state.*.renderer.*.admonition_open(adm_type_start, adm_type_end, adm_title_start, adm_title_end, adm_collapsible);
+              // markdown-it's state.level counts the open nesting tokens; the
+              // colon fence rule reads it to stay a top-level construct
+              state.*.level = (state.*.level + i32(1));
 
-            state.*.parent_type = adm_old_parent;
-            state.*.line_max = adm_old_line_max;
-            state.*.line = adm_next;
-            state.*.blk_indent = adm_old_blk_indent;
-            matched = true;
-            // ── End inline admonition handling ──
+              // Recursive parse of admonition body
+              recur(state, line + i32(1), adm_next);
+
+              // Emit close tag
+              state.*.renderer.*.admonition_close(adm_collapsible);
+              state.*.level = (state.*.level - i32(1));
+
+              state.*.parent_type = adm_old_parent;
+              state.*.line_max = adm_old_line_max;
+              state.*.line = adm_next;
+              state.*.blk_indent = adm_old_blk_indent;
+              matched = true;
+            });
           });
         });
       });
@@ -194,6 +340,8 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
           (co_title_end : i32) = i32(0);
           (co_foldable : i32) = i32(0);
           (mut(co_content_start) : i32) = line;
+          // whether the marker paragraph survives as the body's first `<p>`
+          (mut(co_survived) : bool) = false;
           if(state.*.options.*.enable_callout && (line < bq_end), {
             if(check_callout_marker(
               state,
@@ -206,24 +354,97 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
             ), {
               // Validate type against known callout types
               if(is_known_callout_type(state.*.src_ptr, co_type_start, co_type_end), {
-                is_callout = true;
-                // Skip the [!type] line from content parsing
-                co_content_start = (line + i32(1));
-                // If the next line is empty, also skip it (paragraph break after callout marker)
-                if((co_content_start < bq_end) && state.*.is_empty(co_content_start), {
-                  co_content_start = (co_content_start + i32(1));
+                // A setext underline after the marker line makes the marker
+                // paragraph heading text (lheading runs before the paragraph
+                // rule in markdown-it) — a plain blockquote then
+                if(!block_lheading(state, line, bq_end, true), {
+                  is_callout = true;
+                  // Classify the marker paragraph the way markdown-it's token
+                  // stream sees it: the `[!type]` line opens the blockquote's
+                  // first paragraph. A terminator rule at the next line closes
+                  // it after the marker alone (the paragraph then renders
+                  // hidden); text there continues it, and the surviving
+                  // paragraph's first `<p>` maps to the marker line.
+                  (co_first : i32) = (line + i32(1));
+                  if((co_first < bq_end) && !state.*.is_empty(co_first) && (state.sc(co_first) >= i32(0)), {
+                    if((state.sc(co_first) - state.*.blk_indent) > i32(3), {
+                      // Deeply indented lines continue the paragraph
+                      co_survived = true;
+                      co_content_start = co_first;
+                      state.*._marker_cont_line = co_first;
+                      state.*._callout_para_line = co_first;
+                    }, {
+                      (mut(co_terminated) : bool) = _try_block_terminate(state, co_first, bq_end);
+                      if(!co_terminated && state.*.options.*.enable_footnote, {
+                        (f_ls : i32) = i32(0);
+                        (f_le : i32) = i32(0);
+                        (f_cs : i32) = i32(0);
+                        if(check_footnote_def(state, co_first, addr_of(f_ls), addr_of(f_le), addr_of(f_cs)), {
+                          co_terminated = true;
+                        });
+                      });
+                      if(!co_terminated, {
+                        co_survived = true;
+                        co_content_start = co_first;
+                        state.*._marker_cont_line = co_first;
+                        state.*._callout_para_line = co_first;
+                      });
+                    });
+                  });
+                  if(!co_survived, {
+                    // If the next line is empty, also skip it (paragraph break after callout marker)
+                    co_content_start = (line + i32(1));
+                    if((co_content_start < bq_end) && state.*.is_empty(co_content_start), {
+                      co_content_start = (co_content_start + i32(1));
+                    });
+                  });
                 });
               });
             });
           });
 
           if(is_callout, {
-            state.*.renderer.*.set_source_line(line);
-            state.*.renderer.*.callout_open(co_type_start, co_type_end, co_title_start, co_title_end, co_foldable);
+            // The callout tags are raw strings (no renderToken): no kludge in
+            // front of them
+            state.*.renderer.*.marker_para_clear();
+            state.*.renderer.*.callout_div_open(co_type_start, co_type_end, co_foldable);
+            // The marker-paragraph state the body's first block reads
+            if(co_survived, {
+              state.*.renderer.*.set_callout_first_para(line);
+            }, {
+              state.*.renderer.*.set_callout_hidden_para();
+            });
+            state.*.renderer.*.callout_title_open(co_foldable);
+            if(co_title_start < co_title_end, {
+              // crossnote inline-parses the whole marker paragraph with the
+              // document env first, so footnote references in the marker line
+              // register (the section lists them) even though the rendered
+              // title drops them; replay the marker line's inline content for
+              // its registrations and throw the output away
+              // (when the marker paragraph continues on the next line, its
+              // inline parse starts at the marker line and does that itself)
+              if(state.*.options.*.enable_footnote && !co_survived, {
+                (reg_start : i32) = (state.bm(line) + state.ts(line));
+                (reg_end : i32) = state.em(line);
+                (save_len : usize) = state.*.renderer.*.buf.len();
+                inline_parse_range(addr_of(state.*._inline_state), state.*.src_ptr, reg_start, reg_end);
+                state.*.renderer.*.buf.truncate(save_len);
+              });
+              // crossnote renders the title through md.renderInline with
+              // `env.footnotes` dropped: a `[^label]` there stays literal
+              state.*._inline_state.no_footnotes = true;
+              inline_parse_range(addr_of(state.*._inline_state), state.*.src_ptr, co_title_start, co_title_end);
+              state.*._inline_state.no_footnotes = false;
+            }, {
+              state.*.renderer.*.callout_default_title(co_type_start, co_type_end);
+            });
+            state.*.renderer.*.callout_title_close(co_foldable);
           }, {
-            state.*.renderer.*.set_source_line(line);
             state.*.renderer.*.open_blockquote();
           });
+          // markdown-it's state.level counts the open nesting tokens; the
+          // colon fence rule reads it to stay a top-level construct
+          state.*.level = (state.*.level + i32(1));
           state.*.parent_type = .Blockquote;
           state.*.line_max = bq_end;
           state.*.blk_indent = i32(0);
@@ -242,6 +463,7 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
           }, {
             state.*.renderer.*.close_blockquote();
           });
+          state.*.level = (state.*.level - i32(1));
           state.*.line_max = old_line_max;
           state.*.parent_type = old_parent_type;
           state.*.line = inner_end;
@@ -316,6 +538,7 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
           }, {
             state.*.renderer.*.open_unordered_list();
           });
+          state.*.level = (state.*.level + i32(1));
 
           // Record buffer position AFTER the list open tag
           // so mark_tight_paragraphs scans only list item contents (depth 0 = direct children)
@@ -365,7 +588,9 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
             (item_indent : i32) = (item_initial + item_indent_after_marker);
 
             // Open list item
+            state.*.renderer.*.set_source_line(list_next);
             state.*.renderer.*.open_list_item();
+            state.*.level = (state.*.level + i32(1));
 
             // Save state
             (item_old_tight : bool) = state.*.tight;
@@ -410,6 +635,7 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
 
             // Close list item
             state.*.renderer.*.close_list_item();
+            state.*.level = (state.*.level - i32(1));
 
             list_next = state.*.line;
 
@@ -465,6 +691,7 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
           }, {
             state.*.renderer.*.close_unordered_list();
           });
+          state.*.level = (state.*.level - i32(1));
 
           state.*.line = list_next;
           state.*.parent_type = list_old_parent;
@@ -480,7 +707,7 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
       });
 
       // 7b. Footnote definition — skip lines (content already stored in prescan)
-      if(!matched && state.*.options.*.enable_footnote, {
+      if(!matched && !skip_cont && state.*.options.*.enable_footnote, {
         (fn_ls : i32) = i32(0);
         (fn_le : i32) = i32(0);
         (fn_cs : i32) = i32(0);
@@ -497,7 +724,7 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
       });
 
       // 8. Reference
-      if(!matched, {
+      if(!matched && !skip_cont, {
         matched = block_reference(state, line, end_line, false);
       });
 
@@ -511,6 +738,13 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
         matched = block_heading(state, line, end_line, false);
       });
 
+      // 9b. Math block — before the setext rule so an `=` line inside a
+      // `$$` block cannot split it into a heading and a paragraph
+      // (crossnote registers math_block before lheading)
+      if(!matched && state.*.options.*.enable_math, {
+        matched = block_math(state, line, end_line, false);
+      });
+
       // 10. Setext heading (lheading)
       if(!matched, {
         matched = block_lheading(state, line, end_line, false);
@@ -521,33 +755,41 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
         // Start detection: current line is a potential term, next line has `:` marker
         (mut(dl_next_line) : i32) = (line + i32(1));
         if(dl_next_line < end_line, {
+          // A blank line between the term and its definition makes the
+          // definition loose (markdown-it-deflist's termIsTight)
+          (mut(dl_skipped_empty) : bool) = false;
           if(state.*.is_empty(dl_next_line), {
             dl_next_line = (dl_next_line + i32(1));
+            dl_skipped_empty = true;
           });
           if(dl_next_line < end_line, {
             if(state.sc(dl_next_line) >= state.*.blk_indent, {
               (mut(dl_content_start) : i32) = skip_deflist_marker(state, dl_next_line);
               if(dl_content_start >= i32(0), {
                 // ── Begin inline deflist handling ──
-                (mut(dl_tight) : bool) = true;
+                (mut(dl_term_tight) : bool) = !dl_skipped_empty;
+                // crossnote's dd_open token carries the map [nextLine, …],
+                // and after a group transition nextLine still points at the
+                // new group's dt line — the first dd of a later group shares
+                // the dt's source line
+                (mut(dl_dd_new_group) : bool) = false;
                 (mut(dl_dt_line) : i32) = line;
                 (mut(dl_dd_line) : i32) = dl_next_line;
 
                 // Open <dl>
                 state.*.renderer.*.set_source_line(line);
                 state.*.renderer.*.dl_open();
-                (dl_buf_start : usize) = state.*.renderer.*.buf_pos();
+                state.*.level = (state.*.level + i32(1));
 
                 (dl_old_parent : ParentType) = state.*.parent_type;
                 state.*.parent_type = .DefList;
 
                 (mut(dl_done) : bool) = false;
                 while(!dl_done, {
-                  (mut(dl_prev_empty_end) : bool) = false;
-
                   // Emit <dt> with inline content of the term line
                   state.*.renderer.*.set_source_line(dl_dt_line);
                   state.*.renderer.*.dt_open();
+                  state.*.level = (state.*.level + i32(1));
                   (dt_bm : i32) = state.bm(dl_dt_line);
                   (dt_ts : i32) = state.ts(dl_dt_line);
                   (dt_em : i32) = state.em(dl_dt_line);
@@ -559,12 +801,20 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
                   });
                   inline_parse_range(addr_of(state.*._inline_state), state.*.src_ptr, dt_content_start, dt_content_end);
                   state.*.renderer.*.dt_close();
+                  state.*.level = (state.*.level - i32(1));
 
                   // Inner loop: consume all <dd> definitions for this term
                   (mut(dd_done) : bool) = false;
                   while(!dd_done, {
-                    state.*.renderer.*.set_source_line(dl_dd_line);
+                    if(dl_dd_new_group, {
+                      state.*.renderer.*.set_source_line(dl_dt_line);
+                      dl_dd_new_group = false;
+                    }, {
+                      state.*.renderer.*.set_source_line(dl_dd_line);
+                    });
+                    (dd_buf_start : usize) = state.*.renderer.*.buf_pos();
                     state.*.renderer.*.dd_open();
+                    state.*.level = (state.*.level + i32(1));
 
                     // Calculate content offset — skip spaces after marker pos
                     (mut(dd_pos) : i32) = dl_content_start;
@@ -607,12 +857,6 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
                     // Recursive block_tokenize for definition content
                     recur(state, dl_dd_line, end_line);
 
-                    // Detect tight/loose
-                    if(!state.*.tight || dl_prev_empty_end, {
-                      dl_tight = false;
-                    });
-                    dl_prev_empty_end = (((state.*.line - dl_dd_line) > i32(1)) && state.*.is_empty(state.*.line - i32(1)));
-
                     // Restore state
                     state.set_ts(dl_dd_line, dd_old_tshift);
                     state.set_sc(dl_dd_line, dd_old_scount);
@@ -622,6 +866,17 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
                     state.*.dd_indent = dd_old_dd_indent;
 
                     state.*.renderer.*.dd_close();
+                    state.*.level = (state.*.level - i32(1));
+
+                    // A tight definition whose content is a single paragraph
+                    // hides its <p> tags (markdown-it-deflist's
+                    // markTightParagraph); anything else renders loose.
+                    if(dl_term_tight, {
+                      (dd_buf_end : usize) = state.*.renderer.*.buf_pos();
+                      if(state.*.renderer.*.dd_single_paragraph(dd_buf_start, dd_buf_end), {
+                        state.*.renderer.*.mark_tight_paragraphs_range(dd_buf_start, dd_buf_end);
+                      });
+                    });
 
                     dl_next_line = state.*.line;
 
@@ -658,6 +913,7 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
                     if(state.*.is_empty(dl_dt_line), {
                       dl_done = true;
                     });
+                    dl_dd_new_group = true;
                   });
                   if(!dl_done, {
                     if(state.sc(dl_dt_line) < state.*.blk_indent, {
@@ -672,8 +928,10 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
                     });
                   });
                   if(!dl_done, {
+                    dl_term_tight = true;
                     if(state.*.is_empty(dl_dd_line), {
                       dl_dd_line = (dl_dd_line + i32(1));
+                      dl_term_tight = false;
                     });
                     if(dl_dd_line >= end_line, {
                       dl_done = true;
@@ -694,13 +952,9 @@ block_tokenize :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> 
 
                 // Close </dl>
                 state.*.renderer.*.dl_close();
+                state.*.level = (state.*.level - i32(1));
                 state.*.line = dl_next_line;
                 state.*.parent_type = dl_old_parent;
-
-                // If tight, remove <p> tags from definition content
-                if(dl_tight, {
-                  state.*.renderer.*.mark_tight_paragraphs(dl_buf_start);
-                });
 
                 matched = true;
                 // ── End inline deflist handling ──
@@ -823,7 +1077,21 @@ _prescan_references :: (fn(state : *BlockState) -> unit)({
             line = (line + i32(1));
           });
         }, {
-          // Not in a paragraph: try reference rule
+          // Not in a paragraph: a footnote definition line claims the block
+          // before the reference rule does (markdown-it's footnote_def block
+          // rule sits before 'reference'), so it is not a link reference —
+          // and a callout title, whose footnotes are dropped, must not resolve
+          // `[^label]` there as a link either
+          if(state.*.options.*.enable_footnote, {
+            (fn_def_idx : i32) = state.*.renderer.*.fn_def_at_line(line);
+            if(fn_def_idx >= i32(0), {
+              (defs_ptr : *FootnoteDef) = state.*.renderer.*.fn_defs.ptr().unwrap();
+              (fn_def : *FootnoteDef) = defs_ptr.add(usize(fn_def_idx));
+              in_paragraph = false;
+              line = fn_def.*.line_end;
+              continue;
+            });
+          });
           (old_line : i32) = state.*.line;
           state.*.line = line;
           (matched : bool) = block_reference(state, line, max, false);
@@ -847,6 +1115,72 @@ _prescan_references :: (fn(state : *BlockState) -> unit)({
   });
   // Reset line for the main parse
   state.*.line = i32(0);
+});
+
+// Whether the footnote definition's content starting at from_pos opens a
+// block other than a paragraph (fence, blockquote, list, hr, heading — or
+// holds nothing at all). Such content cannot take a lazy outdented line.
+_fn_content_opens_block :: (fn(state : *BlockState, line : i32, from_pos : i32) -> bool)({
+  (em : i32) = state.em(line);
+  if(from_pos >= em, {
+    return(true);
+  });
+  (c : i32) = i32((state.*.src_ptr.add(usize(from_pos))).*);
+  (next : i32) = cond(
+    ((from_pos + i32(1)) < em) => i32((state.*.src_ptr.add(usize(from_pos + i32(1)))).*),
+    true => i32(0)
+  );
+  cond(
+    // Empty content
+    (from_pos >= em) => true,
+    // Fence: 3+ backticks or tildes
+    ((c == i32(0x60)) || (c == i32(0x7E))) => {
+      (mut(n) : i32) = i32(1);
+      (mut(p) : i32) = (from_pos + i32(1));
+      while((p < em) && (i32((state.*.src_ptr.add(usize(p))).*) == c), {
+        n = (n + i32(1));
+        p = (p + i32(1));
+      });
+      n >= i32(3)
+    },
+    // Blockquote
+    (c == i32(0x3E)) => true,
+    // ATX heading: #'s then space/tab/end of line
+    (c == i32(0x23)) => {
+      (mut(n) : i32) = i32(1);
+      (mut(p) : i32) = (from_pos + i32(1));
+      while((p < em) && (i32((state.*.src_ptr.add(usize(p))).*) == i32(0x23)), {
+        n = (n + i32(1));
+        p = (p + i32(1));
+      });
+      (p >= em) || (i32((state.*.src_ptr.add(usize(p))).*) == i32(0x20)) || (i32((state.*.src_ptr.add(usize(p))).*) == i32(0x09))
+    },
+    // Bullet list marker (space/tab/end after) or hr run (--- *** ___)
+    ((c == i32(0x2D)) || ((c == i32(0x2B)) || (c == i32(0x2A)))) => {
+      (next == i32(0x20)) || ((next == i32(0x09)) || (next == i32(0)))
+    },
+    // Underscore hr (___); a single _ starts emphasis text
+    (c == i32(0x5F)) => (next == i32(0x5F)),
+    // Ordered list: digits, then . or ), then space/tab/end
+    ((c >= i32(0x30)) && (c <= i32(0x39))) => {
+      (mut(p) : i32) = from_pos;
+      while((p < em) && ((i32((state.*.src_ptr.add(usize(p))).*) >= i32(0x30)) && (i32((state.*.src_ptr.add(usize(p))).*) <= i32(0x39))), {
+        p = (p + i32(1));
+      });
+      cond(
+        (p >= em) => false,
+        ((i32((state.*.src_ptr.add(usize(p))).*) == i32(0x2E)) || (i32((state.*.src_ptr.add(usize(p))).*) == i32(0x29))) => {
+          (after : i32) = cond(
+            ((p + i32(1)) < em) => i32((state.*.src_ptr.add(usize(p + i32(1)))).*),
+            true => i32(0)
+          );
+          (after == i32(0x20)) || ((after == i32(0x09)) || (after == i32(0)))
+        },
+        true => false
+      )
+    },
+    true => false
+  )
 });
 
 // Pre-scan all lines for footnote definitions [^label]: content
@@ -889,17 +1223,30 @@ _prescan_footnotes :: (fn(state : *BlockState) -> unit)({
           (adj_ts : i32) = (pos - pos_after_colon);
           (adj_sc : i32) = (offset - initial);
 
-          // Find end of footnote block: continuation lines indented by 4+ or empty
+          // Find end of footnote block: lines indented by 4+ (empty lines
+          // between them allowed), plus the lazy continuation of an open
+          // paragraph onto an outdented line — markdown-it's paragraph rule
+          // consumes non-terminator lines at any indent.
           (mut(fn_end) : i32) = (line + i32(1));
+          (mut(fn_in_para) : bool) = !_fn_content_opens_block(state, line, pos);
           (mut(fn_scan_done) : bool) = false;
           while((fn_end < max) && !fn_scan_done, {
             if(state.*.is_empty(fn_end), {
+              fn_in_para = false;
               fn_end = (fn_end + i32(1));
             }, {
               if(state.sc(fn_end) >= i32(4), {
+                fn_in_para = !_fn_content_opens_block(state, fn_end, state.bm(fn_end) + state.ts(fn_end));
                 fn_end = (fn_end + i32(1));
               }, {
-                fn_scan_done = true;
+                // Outdented line: a lazy paragraph continuation keeps the
+                // definition open; a block start or a non-paragraph tail
+                // ends it
+                if(fn_in_para && !_try_block_terminate(state, fn_end, max), {
+                  fn_end = (fn_end + i32(1));
+                }, {
+                  fn_scan_done = true;
+                });
               });
             });
           });
@@ -942,8 +1289,11 @@ _render_footnote_section :: (fn(state : *BlockState) -> unit)({
   r.*.fn_in_section = true;
 
   (mut(fn_idx) : usize) = usize(0);
-  (fn_total : usize) = r.*.fn_ref_order.len();
-  while(fn_idx < fn_total, {
+  // The list grows while it renders: a footnote's content may reference a
+  // further definition (markdown-it-footnote's footnote_tail walks env
+  // .footnotes.list, which the inline pass kept appending to), so the bound
+  // is re-read every iteration.
+  while(fn_idx < r.*.fn_ref_order.len(), {
     (fn_num : i32) = (i32(fn_idx) + i32(1)); // 1-based
     (order_val : i32) = r.*.fn_ref_order(fn_idx);
 
@@ -985,8 +1335,11 @@ _render_footnote_section :: (fn(state : *BlockState) -> unit)({
       state.*.parent_type = .Root;
       state.*.line_max = fn_line_end;
 
-      // Parse footnote content
+      // Parse footnote content — inside markdown-it's footnote_reference_open
+      // token, so the nesting level is one deeper than the footnote section's
+      state.*.level = (state.*.level + i32(1));
       block_tokenize(state, fn_line_start, fn_line_end);
+      state.*.level = (state.*.level - i32(1));
 
       // Restore state
       (state.*._bm.add(usize(fn_line_start))).* = old_bm;
@@ -1034,27 +1387,26 @@ _render_footnote_section :: (fn(state : *BlockState) -> unit)({
       sub = (sub + i32(1));
     });
 
-    // Find last "</p>\n" in [content_buf_start, content_buf_end)
+    // The anchors live inside the last block when that block is a paragraph
+    // (markdown-it-footnote pops a trailing paragraph_close and re-pushes it
+    // after the anchors); after any other last block they follow it, kept
+    // apart by the anchor's own leading space.
     (backref_len : usize) = backref_buf.len();
     if(backref_len > usize(0), {
-      // Scan backwards for "</p>\n"  (4 bytes: 3C 2F 70 3E 0A)
-      (mut(scan) : usize) = content_buf_end;
-      (mut(found_p_close) : bool) = false;
+      // The content ends with "</p>\n" (5 bytes: 3C 2F 70 3E 0A)?
+      (mut(ends_with_p_close) : bool) = false;
       (mut(insert_pos) : usize) = usize(0);
-      while((scan > content_buf_start) && !found_p_close, {
-        scan = (scan - usize(1));
-        // Check if buf[scan..scan+5] == "</p>\n"
-        if((scan + usize(4)) <= content_buf_end, {
-          (bp : *u8) = match(r.*.buf.ptr(), .Some(p) => p, .None => (*u8)(""));
-          if(((bp.add(scan)).* == u8(0x3C)) && ((bp.add(scan + usize(1))).* == u8(0x2F))
-          && (((bp.add(scan + usize(2))).* == u8(0x70)) && ((bp.add(scan + usize(3))).* == u8(0x3E))), {
-            insert_pos = scan;
-            found_p_close = true;
-          });
+      if(content_buf_end >= (content_buf_start + usize(5)), {
+        (bp : *u8) = match(r.*.buf.ptr(), .Some(p) => p, .None => (*u8)(""));
+        (p_at : usize) = (content_buf_end - usize(5));
+        if(((bp.add(p_at)).* == u8(0x3C)) && ((bp.add(p_at + usize(1))).* == u8(0x2F))
+        && (((bp.add(p_at + usize(2))).* == u8(0x70)) && (((bp.add(p_at + usize(3))).* == u8(0x3E)) && ((bp.add(p_at + usize(4))).* == u8(0x0A)))), {
+          ends_with_p_close = true;
+          insert_pos = p_at;
         });
       });
 
-      if(found_p_close, {
+      if(ends_with_p_close, {
         // Insert backref_buf at insert_pos (before "</p>\n")
         // Grow buffer by backref_len bytes
         (tail_len : usize) = (content_buf_end - insert_pos);
@@ -1081,6 +1433,15 @@ _render_footnote_section :: (fn(state : *BlockState) -> unit)({
           },
           .None => ()
         );
+      }, {
+        // Not a paragraph tail — the anchors follow the last block directly
+        match(
+          backref_buf.ptr(),
+          .Some(src) => {
+            r.*.buf.extend_from_ptr(src, backref_len);
+          },
+          .None => ()
+        );
       });
     });
 
@@ -1094,14 +1455,16 @@ _render_footnote_section :: (fn(state : *BlockState) -> unit)({
 
 // Entry point: parse entire source as blocks
 block_parse :: (fn(state : *BlockState) -> unit)({
-  // Phase 1: Pre-scan for link reference definitions
-  _prescan_references(state);
-  // Phase 1b: Pre-scan for abbreviation definitions
-  prescan_abbr(state);
-  // Phase 1c: Pre-scan for footnote definitions
+  // Phase 1: Pre-scan for footnote definitions — before the reference
+  // prescan, since markdown-it's footnote_def block rule claims
+  // `[^label]: ...` lines before the reference rule sees them
   if(state.*.options.*.enable_footnote, {
     _prescan_footnotes(state);
   });
+  // Phase 1b: Pre-scan for link reference definitions
+  _prescan_references(state);
+  // Phase 1c: Pre-scan for abbreviation definitions
+  prescan_abbr(state);
   // Phase 2: Parse blocks and render
   block_tokenize(state, i32(0), state.*.line_max);
   // Phase 3: Render footnote section at end of document

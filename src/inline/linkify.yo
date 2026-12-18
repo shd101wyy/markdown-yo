@@ -1,0 +1,567 @@
+// markdown-yo — Linkify (options.linkify)
+//
+// The two passes of markdown-it's linkify, over the linkify-it port in
+// src/linkify/:
+//
+// - the inline rule (src/rules_inline/linkify.ts): fires at a literal `://`,
+//   reads the scheme back out of the pending text (at most ten characters of
+//   it), asks matchAtStart for the fully-formed link and splices an
+//   open/text/close triple into the pending stream;
+// - the core rule (src/rules_core/linkify.mjs): runs on the finished token
+//   list of one inline block, walks it backwards, skips the spans of links
+//   and of `<a>` html tags, and replaces every text token that holds an
+//   address with segments and open/text/close triples.
+//
+// crossnote enables this for every render (`enableLinkify` defaults to true)
+// and wraps `test` so that a text is also asked about with its punctuation
+// and symbols read as spaces — that wrapped test is what both passes gate on.
+pragma(Pragma.AllowUnsafe);
+{ String } :: import("std/string");
+{ ArrayList } :: import("std/collections/array-list");
+{ InlineState, InlineToken } :: import("./state.yo");
+{ InlineType, Delimiter, EmphasisPair, LinkMarker } :: import("../types.yo");
+{ LinkifyMatch, matcher_match, wrapped_test, match_at_start } :: import("../linkify/matcher.yo");
+{ _LK_FUZZY_LINK, _LK_FUZZY_EMAIL } :: import("../linkify/re.yo");
+{ validate_link_url } :: import("./link.yo");
+{ normalize_link_text } :: import("../common/normalize-link.yo");
+{ string_bytes } :: import("../common/utils.yo");
+
+// ---------------------------------------------------------------------------
+// Small byte helpers
+// ---------------------------------------------------------------------------
+
+_lk_is_ascii_alpha :: (fn(b : i32) -> bool)(
+  ((b >= i32(0x41)) && (b <= i32(0x5A))) || ((b >= i32(0x61)) && (b <= i32(0x7A)))
+);
+
+// isSchemeChar of the inline rule: `[a-zA-Z0-9+.-]`.
+_lk_is_scheme_char :: (fn(b : i32) -> bool)(
+  _lk_is_ascii_alpha(b) || (((b >= i32(0x30)) && (b <= i32(0x39))) || ((b == i32(0x2B)) || ((b == i32(0x2D)) || (b == i32(0x2E)))))
+);
+
+// One ASCII whitespace byte of the `\s` class: space, tab, or a line ending.
+_lk_is_js_space :: (fn(b : i32) -> bool)(
+  (b == i32(0x20)) || ((b == i32(0x09)) || ((b == i32(0x0A)) || ((b == i32(0x0B)) || ((b == i32(0x0C)) || (b == i32(0x0D))))))
+);
+
+// isLinkOpen: `<a` followed by a space or `>`, case-insensitive.
+_lk_is_link_open :: (fn(src : *u8, start : i32, end_pos : i32) -> bool)({
+  if((end_pos - start) < i32(3), {
+    return(false);
+  });
+  (b0 : i32) = i32((src.add(usize(start))).*);
+  (b1 : i32) = i32((src.add(usize(start + i32(1)))).*);
+  (b2 : i32) = i32((src.add(usize(start + i32(2)))).*);
+  (b0 == i32(0x3C)) && (((b1 == i32(0x61)) || (b1 == i32(0x41))) && ((b2 == i32(0x3E)) || _lk_is_js_space(b2)))
+});
+
+// isLinkClose: `</a\s*>`, case-insensitive.
+_lk_is_link_close :: (fn(src : *u8, start : i32, end_pos : i32) -> bool)({
+  (len : i32) = (end_pos - start);
+  if(len < i32(4), {
+    return(false);
+  });
+  if((i32((src.add(usize(start))).*) != i32(0x3C)) || (i32((src.add(usize(start + i32(1)))).*) != i32(0x2F)), {
+    return(false);
+  });
+  (b2 : i32) = i32((src.add(usize(start + i32(2)))).*);
+  if((b2 != i32(0x61)) && (b2 != i32(0x41)), {
+    return(false);
+  });
+  (mut(p) : i32) = (start + i32(3));
+  while((p < end_pos) && _lk_is_js_space(i32((src.add(usize(p))).*)), {
+    p = (p + i32(1));
+  });
+  (p < end_pos) && (i32((src.add(usize(p))).*) == i32(0x3E))
+});
+
+// markdown-it's linkLevel at the current position: an active `[` of a link
+// (not an image) still waiting for its `]` — the image rule never raises the
+// level — and every `<a …>` html tag whose `</a>` has not been seen (the
+// html_inline rule raises and lowers it).
+_lk_link_level :: (fn(state : *InlineState) -> i32)({
+  (mut(level) : i32) = i32(0);
+  (mut(mi) : usize) = usize(0);
+  while(mi < state.*.link_markers.len(), {
+    (mk : LinkMarker) = state.*.link_markers(mi);
+    if(mk.active && !mk.is_image, {
+      level = (level + i32(1));
+    });
+    mi = (mi + usize(1));
+  });
+  (tok_count : i32) = i32(state.*.tokens.len());
+  (mut(ti) : i32) = i32(0);
+  while(ti < tok_count, {
+    (tok : InlineToken) = state.*.tokens(usize(ti));
+    if(i32(tok.type_name) == i32(InlineType.HtmlInline), {
+      if(_lk_is_link_open(state.*.src_ptr, tok.start, tok.end), {
+        level = (level + i32(1));
+      });
+      if(_lk_is_link_close(state.*.src_ptr, tok.start, tok.end), {
+        level = (level - i32(1));
+      });
+    });
+    ti = (ti + i32(1));
+  });
+  level
+});
+
+// Whether the raw text starts with `mailto:` (any case) — the test md runs
+// before re-prefixing a fuzzy email's url and display text.
+_lk_starts_with_mailto :: (fn(src : *u8, len : i32) -> bool)({
+  if(len < i32(7), {
+    return(false);
+  });
+  (w : *u8) = (*u8)("mailto:");
+  (mut(i) : i32) = i32(0);
+  while(i < i32(7), {
+    (b : i32) = i32((src.add(usize(i))).*);
+    (wv : i32) = i32((w.add(usize(i))).*);
+    (lb : i32) = cond(((b >= i32(0x41)) && (b <= i32(0x5A))) => (b | i32(0x20)), true => b);
+    if(lb != wv, {
+      return(false);
+    });
+    i = (i + i32(1));
+  });
+  true
+});
+
+// normalizeLinkText over prefixed bytes (the fuzzy matches ask for
+// `http://…` / `mailto:…` before the decode), then the one leading prefix
+// stripped again. md does exactly this for a match without a schema.
+_lk_display_text :: (fn(prefix_len : i32, ptr : *u8, len : i32) -> String)({
+  (display : String) = normalize_link_text(str.from_raw_parts(ptr, usize(len)));
+  if(prefix_len > i32(0), {
+    (mut(bytes) : ArrayList(u8)) = string_bytes(&display);
+    (mut(rest) : ArrayList(u8)) = ArrayList(u8).with_capacity(bytes.len());
+    (mut(k) : usize) = usize(prefix_len);
+    while(k < bytes.len(), {
+      _ := rest.push(bytes(k));
+      k = (k + usize(1));
+    });
+    String.from_bytes(rest)
+  }, {
+    display
+  })
+});
+
+// ---------------------------------------------------------------------------
+// The inline rule (fires at `://`)
+// ---------------------------------------------------------------------------
+
+inline_linkify :: (fn(state : *InlineState) -> bool)({
+  if(!state.*.options.*.linkify, {
+    return(false);
+  });
+  if(_lk_link_level(state) > i32(0), {
+    return(false);
+  });
+  (pos : i32) = state.*.pos;
+  (max : i32) = state.*.pos_max;
+  if((pos + i32(3)) > max, {
+    return(false);
+  });
+  (src : *u8) = state.*.src_ptr;
+  if((i32((src.add(usize(pos))).*) != i32(0x3A)) || (i32((src.add(usize(pos + i32(1)))).*) != i32(0x2F)) || (i32((src.add(usize(pos + i32(2)))).*) != i32(0x2F)), {
+    return(false);
+  });
+
+  // The scheme is read back out of the pending text, at most ten characters
+  // of it (that is why `\https://…` is no link: the escape rule flushed the
+  // pending at the backslash, and only `ttps` remains).
+  (pending_len : i32) = (state.*.pending_end - state.*.pending_start);
+  (mut(win) : i32) = cond((pending_len < i32(10)) => pending_len, true => i32(10));
+  if(win > pos, {
+    win = pos;
+  });
+  (proto_min : i32) = (pos - win);
+  (mut(proto_start) : i32) = pos;
+  while((proto_start > proto_min) && _lk_is_scheme_char(i32((src.add(usize(proto_start - i32(1)))).*)), {
+    proto_start = (proto_start - i32(1));
+  });
+  if((proto_start == pos) || !_lk_is_ascii_alpha(i32((src.add(usize(proto_start))).*)), {
+    return(false);
+  });
+  (proto_length : i32) = (pos - proto_start);
+
+  (m_opt : Option(LinkifyMatch)) = match_at_start(src.add(usize(proto_start)), max - proto_start);
+  (mut(m) : LinkifyMatch) = LinkifyMatch(schema : i32(0), index : i32(0), last_index : i32(0));
+  match(
+    m_opt,
+    .Some(mm) => {
+      m = mm;
+    },
+    .None => {
+      return(false);
+    }
+  );
+
+  (url_start : i32) = (proto_start + m.index);
+  (mut(url_end) : i32) = (proto_start + m.last_index);
+  if(((url_end - url_start) <= proto_length) || (url_end > max), {
+    return(false);
+  });
+  // Trailing asterisks are not part of the link.
+  while((url_end > url_start) && (i32((src.add(usize(url_end - i32(1)))).*) == i32(0x2A)), {
+    url_end = (url_end - i32(1));
+  });
+  (url_len : i32) = (url_end - url_start);
+  if(url_len <= proto_length, {
+    return(false);
+  });
+
+  if(!validate_link_url(src, url_start, url_end, addr_of(state.*._validate_buf), state.*.options.*.allow_svg_data_uri), {
+    return(false);
+  });
+
+  // The scheme characters are taken back out of the pending text, then the
+  // pending is flushed and the link triple pushed.
+  state.*.pending_end = (state.*.pending_end - proto_length);
+  state.*.push_pending();
+
+  (mut(href_buf) : ArrayList(u8)) = ArrayList(u8).with_capacity(usize(url_len));
+  href_buf.extend_from_ptr(src.add(usize(url_start)), usize(url_len));
+  (href : String) = String.from_bytes(href_buf);
+  (href_idx : i32) = state.*.store_string(&href);
+  _ := state.*.tokens.push(
+    InlineToken(
+      type_name : .LinkOpen,
+      start : url_start,
+      end : url_end,
+      nesting : i32(1),
+      level : state.*.level,
+      info_start : url_start,
+      info_end : url_end,
+      title_start : i32(0),
+      title_end : i32(0),
+      markup_char : u8(0),
+      markup_len : u8(0),
+      block : false,
+      hidden : false,
+      content_idx : (i32(0) - i32(1)),
+      href_idx : href_idx,
+      title_idx : (i32(0) - i32(1))
+    )
+  );
+
+  (display : String) = normalize_link_text(str.from_raw_parts(src.add(usize(url_start)), usize(url_len)));
+  (content_idx : i32) = state.*.store_string(&display);
+  _ := state.*.tokens.push(
+    InlineToken(
+      type_name : .Text,
+      start : i32(0),
+      end : i32(0),
+      nesting : i32(0),
+      level : (state.*.level + i32(1)),
+      info_start : i32(0),
+      info_end : i32(0),
+      title_start : i32(0),
+      title_end : i32(0),
+      markup_char : u8(0),
+      markup_len : u8(0),
+      block : false,
+      hidden : false,
+      content_idx : content_idx,
+      href_idx : (i32(0) - i32(1)),
+      title_idx : (i32(0) - i32(1))
+    )
+  );
+
+  _ := state.*.tokens.push(InlineToken.simple(.LinkClose, i32(0) - i32(1), state.*.level));
+
+  state.*.pos = url_end;
+  state.*.pending_start = state.*.pos;
+  state.*.pending_end = state.*.pos;
+  true
+});
+
+// ---------------------------------------------------------------------------
+// The core rule (one walk over the finished token list)
+// ---------------------------------------------------------------------------
+
+// Shift every token index above `after` by `delta` — the delimiter stack (and
+// the pairs resolved inside link scopes) still refer to the tokens the splice
+// moved.
+_lk_shift_indices :: (fn(state : *InlineState, after : i32, delta : i32) -> unit)({
+  (mut(i) : usize) = usize(0);
+  while(i < state.*.delimiters.len(), {
+    (d : Delimiter) = state.*.delimiters(i);
+    if(d.token_idx > after, {
+      addr_of(state.*.delimiters(i)).* = Delimiter(
+        marker : d.marker,
+        length : d.length,
+        token_idx : (d.token_idx + delta),
+        end : d.end,
+        jump : d.jump,
+        open : d.open,
+        close : d.close
+      );
+    });
+    i = (i + usize(1));
+  });
+  (mut(pi) : usize) = usize(0);
+  while(pi < state.*.prev_delimiters.len(), {
+    (inner : *ArrayList(Delimiter)) = addr_of(state.*.prev_delimiters(pi));
+    (mut(j) : usize) = usize(0);
+    while(j < inner.*.len(), {
+      (d2 : Delimiter) = inner.*(j);
+      if(d2.token_idx > after, {
+        addr_of(inner.*(j)).* = Delimiter(
+          marker : d2.marker,
+          length : d2.length,
+          token_idx : (d2.token_idx + delta),
+          end : d2.end,
+          jump : d2.jump,
+          open : d2.open,
+          close : d2.close
+        );
+      });
+      j = (j + usize(1));
+    });
+    pi = (pi + usize(1));
+  });
+  (mut(ri) : usize) = usize(0);
+  while(ri < state.*.resolved_pairs.len(), {
+    (ep : EmphasisPair) = state.*.resolved_pairs(ri);
+    (mut(opener) : i32) = ep.opener_tok;
+    (mut(closer) : i32) = ep.closer_tok;
+    if(ep.opener_tok > after, {
+      opener = (ep.opener_tok + delta);
+    });
+    if(ep.closer_tok > after, {
+      closer = (ep.closer_tok + delta);
+    });
+    if((opener != ep.opener_tok) || (closer != ep.closer_tok), {
+      addr_of(state.*.resolved_pairs(ri)).* = EmphasisPair(
+        opener_tok : opener,
+        closer_tok : closer,
+        consume : ep.consume,
+        pair_type : ep.pair_type
+      );
+    });
+    ri = (ri + usize(1));
+  });
+});
+
+// One new text token carrying the bytes [start, end) of the token's text:
+// a source range when the text is the source itself, a stored string
+// otherwise.
+_lk_text_token :: (fn(state : *InlineState, c_ptr : *u8, plain : bool, base : i32, start : i32, end : i32, level : i32) -> InlineToken)({
+  if(plain, {
+    InlineToken.text(base + start, base + end, level)
+  }, {
+    (mut(bytes) : ArrayList(u8)) = ArrayList(u8).with_capacity(usize(end - start));
+    bytes.extend_from_ptr(c_ptr.add(usize(start)), usize(end - start));
+    (seg_str : String) = String.from_bytes(bytes);
+    (sidx : i32) = state.*.store_string(&seg_str);
+    InlineToken(
+      type_name : .Text,
+      start : i32(0),
+      end : i32(0),
+      nesting : i32(0),
+      level : level,
+      info_start : i32(0),
+      info_end : i32(0),
+      title_start : i32(0),
+      title_end : i32(0),
+      markup_char : u8(0),
+      markup_len : u8(0),
+      block : false,
+      hidden : false,
+      content_idx : sidx,
+      href_idx : (i32(0) - i32(1)),
+      title_idx : (i32(0) - i32(1))
+    )
+  })
+});
+
+// The prefixed url of one match into _lk_href and its display text; stores
+// both and reports whether the link survives validate_link_url.
+_lk_build_link :: (fn(state : *InlineState, c_ptr : *u8, m : LinkifyMatch, href_idx_out : &mut i32, display_idx_out : &mut i32) -> bool)({
+  (raw_ptr : *u8) = c_ptr.add(usize(m.index));
+  (raw_len : i32) = (m.last_index - m.index);
+  // The url the href is built from: the raw match, with the `http://` /
+  // `mailto:` prefix of the fuzzy matches (the mailto one only when the raw
+  // text does not start with it — linkify-it's own normalize).
+  (mut(prefix_len) : i32) = i32(0);
+  state.*._lk_href.clear();
+  if(m.schema == _LK_FUZZY_LINK, {
+    _ := state.*._lk_href.extend_from_ptr((*u8)("http://"), usize(7));
+    _ := state.*._lk_href.extend_from_ptr(raw_ptr, usize(raw_len));
+    prefix_len = i32(7);
+  }, {
+    if((m.schema == _LK_FUZZY_EMAIL) && !_lk_starts_with_mailto(raw_ptr, raw_len), {
+      _ := state.*._lk_href.extend_from_ptr((*u8)("mailto:"), usize(7));
+      _ := state.*._lk_href.extend_from_ptr(raw_ptr, usize(raw_len));
+      prefix_len = i32(7);
+    }, {
+      _ := state.*._lk_href.extend_from_ptr(raw_ptr, usize(raw_len));
+    });
+  });
+  (href_ptr : *u8) = match(
+    state.*._lk_href.ptr(),
+    .Some(p) => p,
+    .None => (*u8)("")
+  );
+  (href_len : i32) = i32(state.*._lk_href.len());
+  if(!validate_link_url(href_ptr, i32(0), href_len, addr_of(state.*._validate_buf), state.*.options.*.allow_svg_data_uri), {
+    return(false);
+  });
+  (mut(href_copy) : ArrayList(u8)) = ArrayList(u8).with_capacity(usize(href_len));
+  href_copy.extend_from_ptr(href_ptr, usize(href_len));
+  (href : String) = String.from_bytes(href_copy);
+  href_idx_out.* = state.*.store_string(&href);
+
+  // The display text: the raw match percent-decoded; a fuzzy match asks with
+  // its prefix in and strips it back off.
+  if(prefix_len > i32(0), {
+    (mut(prefixed) : ArrayList(u8)) = ArrayList(u8).with_capacity(usize(raw_len + 8));
+    prefixed.extend_from_ptr(href_ptr, usize(prefix_len));
+    prefixed.extend_from_ptr(raw_ptr, usize(raw_len));
+    (pp : *u8) = match(prefixed.ptr(), .Some(p) => p, .None => (*u8)(""));
+    (prefixed_display : String) = _lk_display_text(prefix_len, pp, i32(prefixed.len()));
+    display_idx_out.* = state.*.store_string(&prefixed_display);
+  }, {
+    (raw_display : String) = normalize_link_text(str.from_raw_parts(raw_ptr, usize(raw_len)));
+    display_idx_out.* = state.*.store_string(&raw_display);
+  });
+  true
+});
+
+core_linkify :: (fn(state : *InlineState) -> unit)({
+  if(!state.*.options.*.linkify, {
+    return();
+  });
+  (max : i32) = state.*.pos_max;
+  if(max == i32(0), {
+    return();
+  });
+  (src : *u8) = state.*.src_ptr;
+  // The block-level gate: the wrapped test over the whole inline text.
+  if(!wrapped_test(src, max, addr_of(state.*._lk_scratch)), {
+    return();
+  });
+
+  (mut(html_link_level) : i32) = i32(0);
+  (mut(i) : i32) = (i32(state.*.tokens.len()) - i32(1));
+  while(i >= i32(0), {
+    (tok : InlineToken) = state.*.tokens(usize(i));
+    (t : i32) = i32(tok.type_name);
+
+    if(t == i32(InlineType.LinkClose), {
+      // The span of a link is never linkified: walk to its opener (the whole
+      // span between them is passed over, exactly as md's walk does).
+      i = (i - i32(1));
+      while((i >= i32(0)) && (i32(state.*.tokens(usize(i)).type_name) != i32(InlineType.LinkOpen)), {
+        i = (i - i32(1));
+      });
+    }, {
+      if(t == i32(InlineType.HtmlInline), {
+        if(_lk_is_link_open(src, tok.start, tok.end) && (html_link_level > i32(0)), {
+          html_link_level = (html_link_level - i32(1));
+        });
+        if(_lk_is_link_close(src, tok.start, tok.end), {
+          html_link_level = (html_link_level + i32(1));
+        });
+      });
+      if((html_link_level == i32(0)) && (t == i32(InlineType.Text)), {
+        // The token's text: the source range, or a stored string.
+        (mut(c_ptr) : *u8) = src.add(usize(tok.start));
+        (mut(c_len) : i32) = (tok.end - tok.start);
+        (mut(plain) : bool) = true;
+        if(tok.content_idx >= i32(0), {
+          c_ptr = state.*.stored_ptr(tok.content_idx);
+          c_len = state.*.stored_len(tok.content_idx);
+          plain = false;
+        });
+        if((c_len > i32(0)) && wrapped_test(c_ptr, c_len, addr_of(state.*._lk_scratch)), {
+          matcher_match(c_ptr, c_len, addr_of(state.*._lk_matches));
+          (ms_len : i32) = i32(state.*._lk_matches.len());
+          (mut(first) : i32) = i32(0);
+          if((ms_len > i32(0)) && (state.*._lk_matches(usize(0)).index == i32(0)) && (i > i32(0)), {
+            if(i32(state.*.tokens(usize(i - i32(1))).type_name) == i32(InlineType.TextSpecial), {
+              first = i32(1);
+            });
+          });
+          (mut(new_tokens) : ArrayList(InlineToken)) = ArrayList(InlineToken).new();
+          (mut(last_pos) : i32) = i32(0);
+          (mut(ln) : i32) = first;
+          while(ln < ms_len, {
+            (m : LinkifyMatch) = state.*._lk_matches(usize(ln));
+            (mut(href_idx) : i32) = i32(0);
+            (mut(display_idx) : i32) = i32(0);
+            if(_lk_build_link(state, c_ptr, m, &mut href_idx, &mut display_idx), {
+              if(m.index > last_pos, {
+                _ := new_tokens.push(_lk_text_token(state, c_ptr, plain, tok.start, last_pos, m.index, tok.level));
+              });
+              _ := new_tokens.push(
+                InlineToken(
+                  type_name : .LinkOpen,
+                  start : m.index,
+                  end : m.last_index,
+                  nesting : i32(1),
+                  level : tok.level,
+                  info_start : m.index,
+                  info_end : m.last_index,
+                  title_start : i32(0),
+                  title_end : i32(0),
+                  markup_char : u8(0),
+                  markup_len : u8(0),
+                  block : false,
+                  hidden : false,
+                  content_idx : (i32(0) - i32(1)),
+                  href_idx : href_idx,
+                  title_idx : (i32(0) - i32(1))
+                )
+              );
+              _ := new_tokens.push(
+                InlineToken(
+                  type_name : .Text,
+                  start : i32(0),
+                  end : i32(0),
+                  nesting : i32(0),
+                  level : (tok.level + i32(1)),
+                  info_start : i32(0),
+                  info_end : i32(0),
+                  title_start : i32(0),
+                  title_end : i32(0),
+                  markup_char : u8(0),
+                  markup_len : u8(0),
+                  block : false,
+                  hidden : false,
+                  content_idx : display_idx,
+                  href_idx : (i32(0) - i32(1)),
+                  title_idx : (i32(0) - i32(1))
+                )
+              );
+              _ := new_tokens.push(InlineToken.simple(.LinkClose, i32(0) - i32(1), tok.level));
+              last_pos = m.last_index;
+            });
+            ln = (ln + i32(1));
+          });
+          if(last_pos < c_len, {
+            _ := new_tokens.push(_lk_text_token(state, c_ptr, plain, tok.start, last_pos, c_len, tok.level));
+          });
+
+          // Replace tokens[i] with new_tokens (never empty: the trailing
+          // segment holds the whole text when no link survives).
+          (n : i32) = i32(new_tokens.len());
+          if(n > i32(0), {
+            addr_of(state.*.tokens(usize(i))).* = new_tokens(usize(0));
+            (mut(k) : i32) = i32(1);
+            while(k < n, {
+              _ := state.*.tokens.insert(usize(i + k), new_tokens(usize(k)));
+              k = (k + i32(1));
+            });
+            if(n > i32(1), {
+              _lk_shift_indices(state, i, n - i32(1));
+            });
+          });
+        });
+      });
+    });
+    i = (i - i32(1));
+  });
+});
+
+export(inline_linkify, core_linkify);

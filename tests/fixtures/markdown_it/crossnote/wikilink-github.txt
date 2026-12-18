@@ -1,0 +1,26 @@
+{"cfg":{"enableWikiLinkSyntax":true,"useGitHubStylePipedLink":true},"opts":{"breaks":false,"linkify":false},"yo":["--html","--wikilink","--wikilink-github-style"],"note":"crossnote's wikilink rule with useGitHubStylePipedLink: [[text | link]] — the display is the first side, the target the second; the href is resolved against the notebook (the parser owns the syntax and the display text only)"}
+
+escaped opener
+.
+\[[x | y]]
+.
+<p>[[x | y]]</p>
+.
+code span
+.
+`[[a | b]]`
+.
+<p><code>[[a | b]]</code></p>
+.
+empty content
+.
+[[]]
+.
+<p>[[]]</p>
+.
+unterminated
+.
+[[a | b
+.
+<p>[[a | b</p>
+.

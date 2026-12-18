@@ -1,100 +1,369 @@
-// Wikilink inline rule
-// Parses [[target]] or [[target|display text]] into a Wikilink token.
+// Wikilink inline rule — crossnote's custom-markdown-it-features/wikilink.ts
 //
-// Output: <a href="target">display</a>
-// - If no |, display = target
-// - Cannot span multiple lines
-// - Empty [[ ]] is not a wikilink
+// Parses [[target]] or [[target|display]] into a Wikilink token. The ]]
+// scan skips \-escaped characters and runs to the end of the block content
+// (a newline does not stop it), exactly like crossnote's rule. Empty
+// content ([[]]) is not a wikilink.
+//
+// The display text is crossnote's notebook.processWikilink (the alias side
+// of the | split, trimmed) plus the renderer's formatWikilinkDisplay when
+// the user gave no alias ("Note#Heading^block" → "Note > Heading > ^block",
+// empty parts dropped). `useGitHubStylePipedLink` reads [[text | link]]
+// GitHub's way: the display is then the first side. The alias is used as
+// written (never formatted).
+//
+// The href is the raw target as written — the link side of the | split,
+// trimmed — and resolving it against the notebook is the host's job
+// (crossnote's notebook post-processes <a href="…" class="wikilink">).
 pragma(Pragma.AllowUnsafe);
-import("std/string");
-
+{ String } :: import("std/string");
+{ ArrayList } :: import("std/collections/array-list");
 { InlineToken, InlineState } :: import("./state.yo");
 { InlineType } :: import("../types.yo");
+
+// The number of bytes of the String.prototype.trim whitespace character at
+// `i`, or 0 when the byte there is not whitespace. The set is JavaScript's
+// WhiteSpace plus LineTerminator: 0x09–0x0D, space, U+00A0, U+1680,
+// U+2000–U+200A, U+2028, U+2029, U+202F, U+205F, U+3000 and U+FEFF.
+_trim_ws_len :: (fn(src : *u8, i : i32, max : i32) -> i32)({
+  (b : u8) = (src.add(usize(i))).*;
+  cond(
+    ((b >= u8(0x09)) && (b <= u8(0x0D))) => i32(1),
+    (b == u8(0x20)) => i32(1),
+    // U+00A0 NBSP
+    ((b == u8(0xC2)) && ((i + i32(1)) < max) && ((src.add(usize(i + i32(1)))).* == u8(0xA0))) => i32(2),
+    // U+1680 OGHAM SPACE MARK
+    ((b == u8(0xE1)) && ((i + i32(2)) < max) && ((src.add(usize(i + i32(1)))).* == u8(0xA2)) && ((src.add(usize(i + i32(2)))).* == u8(0x80))) => i32(3),
+    // U+2000–U+200A EN QUAD through HAIR SPACE, U+2028, U+2029, U+202F
+    (
+      (b == u8(0xE2)) && ((i + i32(2)) < max) && ((src.add(usize(i + i32(1)))).* == u8(0x80)) && (
+        (((src.add(usize(i + i32(2)))).* >= u8(0x80)) && ((src.add(usize(i + i32(2)))).* <= u8(0x8A)))
+        || ((src.add(usize(i + i32(2)))).* == u8(0xA8))
+        || ((src.add(usize(i + i32(2)))).* == u8(0xA9))
+        || ((src.add(usize(i + i32(2)))).* == u8(0xAF))
+      )
+    ) => i32(3),
+    // U+205F MEDIUM MATHEMATICAL SPACE
+    ((b == u8(0xE2)) && ((i + i32(2)) < max) && ((src.add(usize(i + i32(1)))).* == u8(0x81)) && ((src.add(usize(i + i32(2)))).* == u8(0x9F))) => i32(3),
+    // U+3000 IDEOGRAPHIC SPACE
+    ((b == u8(0xE3)) && ((i + i32(2)) < max) && ((src.add(usize(i + i32(1)))).* == u8(0x80)) && ((src.add(usize(i + i32(2)))).* == u8(0x80))) => i32(3),
+    // U+FEFF ZERO WIDTH NO-BREAK SPACE
+    ((b == u8(0xEF)) && ((i + i32(2)) < max) && ((src.add(usize(i + i32(1)))).* == u8(0xBB)) && ((src.add(usize(i + i32(2)))).* == u8(0xBF))) => i32(3),
+    true => i32(0)
+  )
+});
+
+// The first position of [start, end) that is not JavaScript whitespace.
+// Walks whole code points, never a bare byte.
+_trimmed_start :: (fn(src : *u8, start : i32, end : i32) -> i32)({
+  (mut(s) : i32) = start;
+  while((s < end) && (_trim_ws_len(src, s, end) > i32(0)), {
+    s = (s + _trim_ws_len(src, s, end));
+  });
+  s
+});
+
+// The end of [start, end) without its trailing JavaScript whitespace
+_trimmed_end :: (fn(src : *u8, start : i32, end : i32) -> i32)({
+  (mut(e) : i32) = end;
+  (mut(trim_tail) : bool) = true;
+  while(trim_tail && (e > start), {
+    // The first byte of the last code point in [start, e)
+    (mut(p) : i32) = (e - i32(1));
+    while((p > start) && ((i32((src.add(usize(p))).*) & i32(0xC0)) == i32(0x80)), {
+      p = (p - i32(1));
+    });
+    if(_trim_ws_len(src, p, end) > i32(0), {
+      e = p;
+    }, {
+      trim_tail = false;
+    });
+  });
+  e
+});
+
+// Trim JavaScript whitespace off both ends of [start, end) and append the
+// rest to out.
+_append_trimmed :: (fn(src : *u8, start : i32, end : i32, out : *ArrayList(u8)) -> unit)({
+  (s : i32) = _trimmed_start(src, start, end);
+  (e : i32) = _trimmed_end(src, s, end);
+  if(e > s, {
+    out.*.extend_from_ptr(src.add(usize(s)), usize(e - s));
+  });
+});
+
+// crossnote's formatWikilinkDisplay: split a target into its note, heading
+// and block-ref parts in source order and join the non-empty ones with
+// " > ". The '#' is dropped from its part, the '^' kept.
+//
+//   "Note#Heading^abc" -> "Note > Heading > ^abc"
+//   "#Heading"         -> "Heading"      (self-link)
+//   "^abc"             -> "^abc"         (self-link)
+format_wikilink_display_bytes :: (fn(raw_ptr : *u8, raw_len : i32, out : *ArrayList(u8)) -> unit)({
+  (mut(hash_idx) : i32) = (i32(0) - i32(1));
+  (mut(block_idx) : i32) = (i32(0) - i32(1));
+  (mut(i) : i32) = i32(0);
+  while(i < raw_len, {
+    (b : u8) = (raw_ptr.add(usize(i))).*;
+    if((hash_idx < i32(0)) && (b == u8(0x23)), {
+      hash_idx = i;
+    });
+    if((block_idx < i32(0)) && (b == u8(0x5E)), {
+      block_idx = i;
+    });
+    i = (i + i32(1));
+  });
+
+  // The parts, as source ranges
+  (mut(p1s) : i32) = i32(0);
+  (mut(p1e) : i32) = raw_len;
+  (mut(p2s) : i32) = (i32(0) - i32(1));
+  (mut(p2e) : i32) = (i32(0) - i32(1));
+  (mut(p3s) : i32) = (i32(0) - i32(1));
+  (mut(p3e) : i32) = (i32(0) - i32(1));
+  if((hash_idx < i32(0)) && (block_idx < i32(0)), {
+    // No part split
+  }, if(hash_idx < i32(0), {
+    // ^block only — the '^' stays with its part
+    p1e = block_idx;
+    p2s = block_idx;
+    p2e = raw_len;
+  }, if(block_idx < i32(0), {
+    // # only — the '#' is dropped
+    p1e = hash_idx;
+    p2s = (hash_idx + i32(1));
+    p2e = raw_len;
+  }, if(block_idx < hash_idx, {
+    // reverse order: Note^abc#Heading
+    p1e = block_idx;
+    p2s = block_idx;
+    p2e = hash_idx;
+    p3s = (hash_idx + i32(1));
+    p3e = raw_len;
+  }, {
+    // Note#Heading^block
+    p1e = hash_idx;
+    p2s = (hash_idx + i32(1));
+    p2e = block_idx;
+    p3s = block_idx;
+    p3e = raw_len;
+  }))));
+
+  (mut(first) : bool) = true;
+  (mut(pi) : i32) = i32(0);
+  while(pi < i32(3), {
+    (mut(s) : i32) = (i32(0) - i32(1));
+    (mut(e) : i32) = (i32(0) - i32(1));
+    cond(
+      (pi == i32(0)) => {
+        s = p1s;
+        e = p1e;
+      },
+      (pi == i32(1)) => {
+        s = p2s;
+        e = p2e;
+      },
+      true => {
+        s = p3s;
+        e = p3e;
+      }
+    );
+    if((s >= i32(0)) && (e > s), {
+      if(!first, {
+        _ := out.*.push(u8(0x20));
+        _ := out.*.push(u8(0x3E));
+        _ := out.*.push(u8(0x20));
+      });
+      out.*.extend_from_ptr(raw_ptr.add(usize(s)), usize(e - s));
+      first = false;
+    });
+    pi = (pi + i32(1));
+  });
+});
+
+// The display text of a wikilink: crossnote's notebook.processWikilink picks
+// the side of the | split (the first when the style is GitHub's, otherwise
+// the second — the split is on every |, so [[a|b|c]] shows "b") and trims
+// it; the renderer formats it Obsidian-style only when the user gave no
+// alias. Returns true when the content held a `|`.
+wikilink_display_bytes :: (fn(content_ptr : *u8, content_len : i32, github_style : bool, out : *ArrayList(u8)) -> bool)({
+  (mut(pipe1) : i32) = (i32(0) - i32(1));
+  (mut(pipe2) : i32) = (i32(0) - i32(1));
+  (mut(i) : i32) = i32(0);
+  while(i < content_len, {
+    if((content_ptr.add(usize(i))).* == u8(0x7C), {
+      if(pipe1 < i32(0), {
+        pipe1 = i;
+      }, if(pipe2 < i32(0), {
+        pipe2 = i;
+      }));
+    });
+    i = (i + i32(1));
+  });
+
+  // The side processWikilink reads
+  (mut(s) : i32) = i32(0);
+  (mut(e) : i32) = content_len;
+  if(pipe1 >= i32(0), {
+    if(github_style, {
+      e = pipe1;
+    }, {
+      s = (pipe1 + i32(1));
+      if(pipe2 >= i32(0), {
+        e = pipe2;
+      });
+    });
+  });
+
+  (trimmed : ArrayList(u8)) = ArrayList(u8).new();
+  _append_trimmed(content_ptr, s, e, addr_of(trimmed));
+
+  if(pipe1 < i32(0), {
+    // No alias: the trimmed content, formatted Obsidian-style
+    (t_ptr : *u8) = match(trimmed.ptr(), .Some(p) => p, .None => (*u8)(""));
+    format_wikilink_display_bytes(t_ptr, i32(trimmed.len()), out);
+    return(false);
+  });
+
+  out.*.extend_from_ptr(match(trimmed.ptr(), .Some(p) => p, .None => (*u8)("")), trimmed.len());
+  true
+});
+
+// String wrappers — the unit tests pin these against crossnote's functions.
+wikilink_display_text :: (fn(content : &String, github_style : bool) -> String)({
+  (mut(out) : ArrayList(u8)) = ArrayList(u8).new();
+  (ptr : *u8) = match(content.*.ptr(), .Some(p) => p, .None => (*u8)(""));
+  _ := wikilink_display_bytes(ptr, i32(content.*.len()), github_style, addr_of(out));
+  String.from_bytes(out)
+});
+
+format_wikilink_display :: (fn(raw : &String) -> String)({
+  (mut(out) : ArrayList(u8)) = ArrayList(u8).new();
+  (ptr : *u8) = match(raw.*.ptr(), .Some(p) => p, .None => (*u8)(""));
+  format_wikilink_display_bytes(ptr, i32(raw.*.len()), addr_of(out));
+  String.from_bytes(out)
+});
 
 inline_wikilink :: (fn(state : *InlineState) -> bool)({
   (src : *u8) = state.*.src_ptr;
   max := state.*.pos_max;
   pos := state.*.pos;
 
-  // Need at least [[ + one char + ]]  →  5 chars
-  if((pos + i32(5)) > max, return(false));
-
   // Must start with [[
   if(i32((src.add(usize(pos))).*) != i32(0x5B), return(false));
   if(i32((src.add(usize(pos + i32(1)))).*) != i32(0x5B), return(false));
 
-  // Scan for ]] tracking | position
+  // Scan for ]] — a backslash escapes the next character, a newline does
+  // not stop the scan (crossnote's rule runs to the end of state.src)
+  (mut(end) : i32) = (i32(0) - i32(1));
   (mut(pipe_pos) : i32) = (i32(0) - i32(1));
+  (mut(pipe2_pos) : i32) = (i32(0) - i32(1));
   (mut(scan) : i32) = (pos + i32(2));
 
-  while(runtime(true), {
-    if(scan >= max, {
-      return(false);
-    });
+  while((scan < max) && (end < i32(0)), {
     (ch : i32) = i32((src.add(usize(scan))).*);
 
-    // Newline terminates search
-    if(ch == i32(0x0A), {
-      return(false);
+    if(ch == i32(0x5C), {
+      // \ escapes the next character
+      scan = (scan + i32(2));
+    }, {
+      if((ch == i32(0x5D)) && (((scan + i32(1)) < max) && (i32((src.add(usize(scan + i32(1)))).*) == i32(0x5D))), {
+        end = scan;
+      }, {
+        if(ch == i32(0x7C), {
+          cond(
+            (pipe_pos < i32(0)) => {
+              pipe_pos = scan;
+            },
+            (pipe2_pos < i32(0)) => {
+              pipe2_pos = scan;
+            },
+            true => ()
+          );
+        });
+        scan = (scan + i32(1));
+      });
     });
-
-    // Found ]]
-    if((ch == i32(0x5D)) && (((scan + i32(1)) < max) && (i32((src.add(usize(scan + i32(1)))).*) == i32(0x5D))), {
-      break;
-    });
-
-    // Track first | for display separator
-    if((ch == i32(0x7C)) && (pipe_pos == (i32(0) - i32(1))), {
-      pipe_pos = scan;
-    });
-
-    scan = (scan + i32(1));
   });
 
-  // scan now points at first ]
-  content_start := (pos + i32(2));
-  content_end := scan;
+  if(end < i32(0), {
+    return(false);
+  });
 
-  // Empty content is not a wikilink
+  content_start := (pos + i32(2));
+  content_end := end;
+
+  // Empty content ([[]]) is not a wikilink
   if(content_start >= content_end, return(false));
 
-  // Determine href and display ranges
-  (href_start : i32) = content_start;
-  (mut(href_end) : i32) = content_end;
-  (mut(display_start) : i32) = content_start;
-  (display_end : i32) = content_end;
-
-  if(pipe_pos != (i32(0) - i32(1)), {
-    href_end = pipe_pos;
-    display_start = (pipe_pos + i32(1));
+  // The display text: crossnote's processWikilink + formatWikilinkDisplay.
+  // When the transform changed nothing the token keeps the source range;
+  // otherwise the display's bytes are stored.
+  (mut(title_idx) : i32) = (i32(0) - i32(1));
+  (mut(title_start) : i32) = content_start;
+  (mut(title_end) : i32) = content_end;
+  (content_len : i32) = (content_end - content_start);
+  (mut(display) : ArrayList(u8)) = ArrayList(u8).new();
+  _ := wikilink_display_bytes(src.add(usize(content_start)), content_len, state.*.options.*.wikilink_github_style, addr_of(display));
+  (mut(same) : bool) = (i32(display.len()) == content_len);
+  (mut(di) : i32) = i32(0);
+  while(same && (di < content_len), {
+    if(display(usize(di)) != (src.add(usize(content_start + di))).*, {
+      same = false;
+    });
+    di = (di + i32(1));
   });
+  if(!same, {
+    (display_str : String) = String.from_bytes(display);
+    title_idx = state.*.store_string(&display_str);
+  });
+
+  // The target as written: crossnote's processWikilink splits the content
+  // on every | and reads the link off the first side, or off the second
+  // when the style is GitHub's ([[a|b|c]]: the link is a, or b), trimmed
+  // as it reads it. Resolving the address against the notebook stays with
+  // the host (crossnote's markdown-yo post-processing).
+  (side_start : i32) = cond(
+    (state.*.options.*.wikilink_github_style && (pipe_pos >= i32(0))) => (pipe_pos + i32(1)),
+    true => content_start
+  );
+  (side_end : i32) = cond(
+    (pipe_pos < i32(0)) => content_end,
+    state.*.options.*.wikilink_github_style => cond(
+      (pipe2_pos >= i32(0)) => pipe2_pos,
+      true => content_end
+    ),
+    true => pipe_pos
+  );
+  (href_start : i32) = _trimmed_start(src, side_start, side_end);
+  (href_end : i32) = _trimmed_end(src, href_start, side_end);
 
   // Create a single Wikilink token storing href in info and display in title
   state.*.push_pending();
   tok := InlineToken(
     type_name : .Wikilink,
     start : pos,
-    end : (scan + i32(2)),
+    end : (end + i32(2)),
     nesting : i32(0),
     level : state.*.level,
     info_start : href_start,
     info_end : href_end,
-    title_start : display_start,
-    title_end : display_end,
+    title_start : title_start,
+    title_end : title_end,
     markup_char : u8(0x5B),
     markup_len : u8(2),
     block : false,
     hidden : false,
     content_idx : (i32(0) - i32(1)),
     href_idx : (i32(0) - i32(1)),
-    title_idx : (i32(0) - i32(1))
+    title_idx : title_idx
   );
 
   _ := state.*.tokens.push(tok);
-  state.*.pos = (scan + i32(2));
+  state.*.pos = (end + i32(2));
   state.*.pending_start = state.*.pos;
   state.*.pending_end = state.*.pos;
   return(true);
 });
 
-export(inline_wikilink);
+export(inline_wikilink, wikilink_display_text, format_wikilink_display);

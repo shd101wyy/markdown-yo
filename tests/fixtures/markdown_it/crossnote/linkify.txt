@@ -1,0 +1,522 @@
+{"opts":{"breaks":false,"linkify":true},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--linkify","--emoji","--wikilink","--tag","--math"],"note":"crossnote's linkify: markdown-it 15 with linkify-it 6 as crossnote configures it"}
+
+http link
+.
+see http://example.com now
+.
+<p>see <a href="http://example.com">http://example.com</a> now</p>
+.
+https link
+.
+see https://example.com now
+.
+<p>see <a href="https://example.com">https://example.com</a> now</p>
+.
+ftp link
+.
+see ftp://ftp.example.com/file.txt now
+.
+<p>see <a href="ftp://ftp.example.com/file.txt">ftp://ftp.example.com/file.txt</a> now</p>
+.
+uppercase scheme and host
+.
+HTTP://EXAMPLE.COM
+.
+<p><a href="HTTP://EXAMPLE.COM">HTTP://EXAMPLE.COM</a></p>
+.
+mailto link
+.
+write mailto:john.doe@example.com today
+.
+<p>write <a href="mailto:john.doe@example.com">mailto:john.doe@example.com</a> today</p>
+.
+mailto uppercase keeps raw text
+.
+MAILTO:john@example.com
+.
+<p><a href="MAILTO:john@example.com">MAILTO:john@example.com</a></p>
+.
+relative protocol link
+.
+//example.com
+.
+<p><a href="//example.com">//example.com</a></p>
+.
+relative protocol with localhost and port
+.
+//localhost:3000/x
+.
+<p><a href="//localhost:3000/x">//localhost:3000/x</a></p>
+.
+relative protocol after a CJK character
+.
+中文//example.com
+.
+<p>中文//example.com</p>
+.
+relative protocol with a port
+.
+//example.com:8080/path
+.
+<p><a href="//example.com:8080/path">//example.com:8080/path</a></p>
+.
+relative protocol not at a boundary
+.
+a//example.com
+.
+<p>a//example.com</p>
+.
+https link with query and fragment
+.
+https://example.com/p?q=1&other=2#anchor
+.
+<p><a href="https://example.com/p?q=1&amp;other=2#anchor">https://example.com/p?q=1&amp;other=2#anchor</a></p>
+.
+link inside a sentence
+.
+Read https://example.com/docs, or later.
+.
+<p>Read <a href="https://example.com/docs">https://example.com/docs</a>, or later.</p>
+.
+trailing period cut
+.
+go to example.com.
+.
+<p>go to <a href="http://example.com">example.com</a>.</p>
+.
+trailing comma cut
+.
+go to example.com,
+.
+<p>go to <a href="http://example.com">example.com</a>,</p>
+.
+unbalanced closing paren cut
+.
+(see https://example.com/path)
+.
+<p>(see <a href="https://example.com/path">https://example.com/path</a>)</p>
+.
+balanced parens kept
+.
+(see https://example.com/path_(nested))
+.
+<p>(see <a href="https://example.com/path_(nested)">https://example.com/path_(nested)</a>)</p>
+.
+trailing semicolon cut, inner one kept
+.
+see http://example.com/x;a;b
+.
+<p>see <a href="http://example.com/x;a;b">http://example.com/x;a;b</a></p>
+.
+trailing underscore cut
+.
+see http://example.com/x_
+.
+<p>see <a href="http://example.com/x_">http://example.com/x_</a></p>
+.
+ellipsis dots cut
+.
+wait for it... http://example.com... yes
+.
+<p>wait for it... <a href="http://example.com">http://example.com</a>... yes</p>
+.
+link ends at whitespace
+.
+a http://example.com	b
+.
+<p>a <a href="http://example.com">http://example.com</a>	b</p>
+.
+entity nbsp ends the link
+.
+see http://example.com&nbsp;x now
+.
+<p>see <a href="http://example.com">http://example.com</a> x now</p>
+.
+fuzzy link needs a tld
+.
+go to www.example.org now
+.
+<p>go to <a href="http://www.example.org">www.example.org</a> now</p>
+.
+fuzzy link with a port
+.
+go to example.com:8080/path now
+.
+<p>go to <a href="http://example.com:8080/path">example.com:8080/path</a> now</p>
+.
+fuzzy link many labels
+.
+a.b.c.example.info
+.
+<p><a href="http://a.b.c.example.info">a.b.c.example.info</a></p>
+.
+fuzzy link keeps its trailing slash path
+.
+go to www.example.org/path now
+.
+<p>go to <a href="http://www.example.org/path">www.example.org/path</a> now</p>
+.
+fuzzy link co.uk
+.
+go to example.co.uk/path?a=1 now
+.
+<p>go to <a href="http://example.co.uk/path?a=1">example.co.uk/path?a=1</a> now</p>
+.
+fuzzy xn-- host
+.
+go to xn--80ak6aa92e.com now
+.
+<p>go to <a href="http://xn--80ak6aa92e.com">аррӏе.com</a> now</p>
+.
+fuzzy xn-- host uppercase
+.
+go to XN--80AK6AA92E.COM now
+.
+<p>go to <a href="http://XN--80AK6AA92E.COM">XN--80AK6AA92E.COM</a> now</p>
+.
+fuzzy link with cyrillic tld
+.
+go to пример.рф now
+.
+<p>go to <a href="http://xn--e1afmkfd.xn--p1ai">пример.рф</a> now</p>
+.
+no tld, no link
+.
+go to localhost now
+.
+<p>go to localhost now</p>
+.
+single label, no link
+.
+go to example now
+.
+<p>go to example now</p>
+.
+unknown tld, no link
+.
+go to example.notatld now
+.
+<p>go to example.notatld now</p>
+.
+fuzzy link inside emphasis
+.
+_example.com_
+.
+<p><em><a href="http://example.com">example.com</a></em></p>
+.
+fuzzy link inside strong
+.
+**see www.example.org now**
+.
+<p><strong>see <a href="http://www.example.org">www.example.org</a> now</strong></p>
+.
+fuzzy link inside mark
+.
+==example.com==
+.
+<p><mark><a href="http://example.com">example.com</a></mark></p>
+.
+fuzzy link inside strikethrough
+.
+~~example.com~~
+.
+<p><s><a href="http://example.com">example.com</a></s></p>
+.
+fuzzy link inside subscript
+.
+~example.com~
+.
+<p><sub><a href="http://example.com">example.com</a></sub></p>
+.
+fuzzy link inside superscript
+.
+^example.com^
+.
+<p><sup><a href="http://example.com">example.com</a></sup></p>
+.
+fuzzy link inside emphasis next to cjk
+.
+中文www.example.org中文
+.
+<p>中文www.example.org中文</p>
+.
+fuzzy link in a table cell
+.
+| a | b |
+|---|---|
+| www.example.org | http://example.com |
+.
+<table>
+<thead>
+<tr>
+<th>a</th>
+<th>b</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="http://www.example.org">www.example.org</a></td>
+<td><a href="http://example.com">http://example.com</a></td>
+</tr>
+</tbody>
+</table>
+.
+fuzzy link in a heading
+.
+# see www.example.org now
+.
+<h1>see <a href="http://www.example.org">www.example.org</a> now</h1>
+.
+fuzzy link in a list
+.
+- www.example.org
+- http://example.com
+.
+<ul>
+<li><a href="http://www.example.org">www.example.org</a></li>
+<li><a href="http://example.com">http://example.com</a></li>
+</ul>
+.
+fuzzy link in a blockquote
+.
+> quote www.example.org here
+.
+<blockquote>
+<p>quote <a href="http://www.example.org">www.example.org</a> here</p>
+</blockquote>
+.
+email link
+.
+write test@example.com today
+.
+<p>write <a href="mailto:test@example.com">test@example.com</a> today</p>
+.
+email with subdomain
+.
+write test@sub.example.com today
+.
+<p>write <a href="mailto:test@sub.example.com">test@sub.example.com</a> today</p>
+.
+email with ipv4 host
+.
+write foo@127.0.0.1 today
+.
+<p>write <a href="mailto:foo@127.0.0.1">foo@127.0.0.1</a> today</p>
+.
+email with quotes kept
+.
+'john@example.com'
+.
+<p>'john@example.com'</p>
+.
+email quoted sentence
+.
+"bob@example.com" was here
+.
+<p>&quot;<a href="mailto:bob@example.com">bob@example.com</a>&quot; was here</p>
+.
+email in parens
+.
+(alice@example.com)
+.
+<p>(<a href="mailto:alice@example.com">alice@example.com</a>)</p>
+.
+package version is not a link
+.
+crossnote@0.9.44
+.
+<p>crossnote@0.9.44</p>
+.
+lodash version is not a link
+.
+lodash@4.17.20
+.
+<p>lodash@4.17.20</p>
+.
+email with dotted tld-less host is not a link
+.
+a@b.c
+.
+<p>a@b.c</p>
+.
+mailto with the address as written
+.
+write mailto:test@example.com today
+.
+<p>write <a href="mailto:test@example.com">mailto:test@example.com</a> today</p>
+.
+email inside emphasis
+.
+_test@example.com_
+.
+<p><em><a href="mailto:test@example.com">test@example.com</a></em></p>
+.
+email at the very end
+.
+mail me at test@example.com
+.
+<p>mail me at <a href="mailto:test@example.com">test@example.com</a></p>
+.
+email next to cjk
+.
+中文test@example.com中文
+.
+<p>中文test@example.com中文</p>
+.
+no link in a link label
+.
+[www.example.org](https://example.com)
+.
+<p><a href="https://example.com">www.example.org</a></p>
+.
+no link in a code span
+.
+`www.example.org`
+.
+<p><code>www.example.org</code></p>
+.
+no link in an autolink
+.
+<https://example.com>
+.
+<p><a href="https://example.com">https://example.com</a></p>
+.
+no link inside inline html anchor
+.
+<a href="https://example.com">www.example.org</a>
+.
+<p><a href="https://example.com">www.example.org</a></p>
+.
+no link in a fenced code block
+.
+```
+www.example.org
+```
+.
+<pre data-role="codeBlock" data-info="" data-parsed-info="{&quot;language&quot;:&quot;&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;&quot;}}" >www.example.org
+</pre>
+\ No newline at end of output
+.
+no link in an indented code block
+.
+    www.example.org
+.
+<pre><code>www.example.org
+</code></pre>
+.
+link after an autolink
+.
+<http://one.example.com> www.two.example.org
+.
+<p><a href="http://one.example.com">http://one.example.com</a> <a href="http://www.two.example.org">www.two.example.org</a></p>
+.
+link after an escape
+.
+\https://example.com
+.
+<p>\https://example.com</p>
+.
+link after a closed html anchor
+.
+</a>[text](https://example.com)
+.
+<p></a><a href="https://example.com">text</a></p>
+.
+text that looks like a link but is not
+.
+a.b.c
+.
+<p>a.b.c</p>
+.
+not a link, no dot
+.
+hello world
+.
+<p>hello world</p>
+.
+not a link, colon without slashes
+.
+see:example.com
+.
+<p>see:example.com</p>
+.
+two links in one paragraph
+.
+see https://one.example.com and http://two.example.org.
+.
+<p>see <a href="https://one.example.com">https://one.example.com</a> and <a href="http://two.example.org">http://two.example.org</a>.</p>
+.
+three links of every kind
+.
+http://a.example.com www.b.example.org c@example.com
+.
+<p><a href="http://a.example.com">http://a.example.com</a> <a href="http://www.b.example.org">www.b.example.org</a> <a href="mailto:c@example.com">c@example.com</a></p>
+.
+link adjacent to emphasis markers
+.
+*see*http://example.com*now*
+.
+<p><em>see</em><a href="http://example.com">http://example.com</a><em>now</em></p>
+.
+link split by an emphasis inside the url text
+.
+http://example.org/foo._bar_-_baz
+.
+<p><a href="http://example.org/foo._bar_-_baz">http://example.org/foo._bar_-_baz</a></p>
+.
+long pdf url with dots and underscores
+.
+https://www.sell.fi/sites/default/files/elainlaakarilehti/tieteelliset_artikkelit/kahkonen_t._et_al.canine_pancreatitis-_review.pdf
+.
+<p><a href="https://www.sell.fi/sites/default/files/elainlaakarilehti/tieteelliset_artikkelit/kahkonen_t._et_al.canine_pancreatitis-_review.pdf">https://www.sell.fi/sites/default/files/elainlaakarilehti/tieteelliset_artikkelit/kahkonen_t._et_al.canine_pancreatitis-_review.pdf</a></p>
+.
+link with a path in brackets
+.
+https://example.com/wiki/page_(disambiguation)
+.
+<p><a href="https://example.com/wiki/page_(disambiguation)">https://example.com/wiki/page_(disambiguation)</a></p>
+.
+link with a quoted string in the path
+.
+https://example.com/put/"quoted"/here
+.
+<p><a href="https://example.com/put/%22quoted%22/here">https://example.com/put/&quot;quoted&quot;/here</a></p>
+.
+link cut at a full stop after a single-letter tld host
+.
+see ftp://x.
+.
+<p>see <a href="ftp://x">ftp://x</a>.</p>
+.
+port out of range cut at colon
+.
+go to example.com:99999 now
+.
+<p>go to example.com:99999 now</p>
+.
+empty port is no link
+.
+go to example.com: now
+.
+<p>go to <a href="http://example.com">example.com</a>: now</p>
+.
+link with a trailing asterisk cut
+.
+see http://example.com/path*
+.
+<p>see <a href="http://example.com/path">http://example.com/path</a>*</p>
+.
+link with two trailing asterisks cut
+.
+see http://example.com/path**
+.
+<p>see <a href="http://example.com/path">http://example.com/path</a>**</p>
+.
+softbreak between words still linkifies the second
+.
+text
+http://example.com
+.
+<p>text
+<a href="http://example.com">http://example.com</a></p>
+.

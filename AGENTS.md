@@ -54,6 +54,7 @@ yo build                               # native binary → yo-out/<target>/bin/m
 yo build wasm_exe                      # WebAssembly build (needs emsdk)
 yo test ./tests --parallel 1           # unit tests
 node scripts/run_fixture_tests.js      # markdown-it compatibility fixtures
+node scripts/run_crossnote_fixture_tests.js   # crossnote's markdown-it setup, recorded
 node benchmark/run.js                  # benchmark (run benchmark/generate_samples.js first)
 yo fmt --check ./src ./tests ./build.yo
 ```
@@ -91,4 +92,4 @@ workflow run would have tried to re-create v0.0.6.
 - Use `str` slices (not `String`) for referencing source content
 - Use value-type structs for parser state and inline tokens
 - Reuse buffers: clear ArrayList instead of creating new ones
-- Match markdown-it's output byte-for-byte
+- Match markdown-it's output byte-for-byte; behind each crossnote option, crossnote's markdown-it setup's (`tests/fixtures/markdown_it/crossnote/` holds what its renderer printed)

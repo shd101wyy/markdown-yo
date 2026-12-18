@@ -1,0 +1,682 @@
+{"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--tag","--math"],"note":"crossnote's callout: > [!type] with optional +/- and title; 27 types with default titles; all always-on features enabled as in crossnote"}
+
+basic
+.
+> [!note]
+> This is a callout.
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">Note</div>
+<p>This is a callout.</p>
+</div>
+.
+all types
+.
+> [!note]
+> a
+
+> [!summary]
+> a
+
+> [!abstract]
+> a
+
+> [!tldr]
+> a
+
+> [!info]
+> a
+
+> [!todo]
+> a
+
+> [!hint]
+> a
+
+> [!tip]
+> a
+
+> [!important]
+> a
+
+> [!check]
+> a
+
+> [!done]
+> a
+
+> [!success]
+> a
+
+> [!help]
+> a
+
+> [!question]
+> a
+
+> [!faq]
+> a
+
+> [!attention]
+> a
+
+> [!caution]
+> a
+
+> [!warning]
+> a
+
+> [!fail]
+> a
+
+> [!failure]
+> a
+
+> [!missing]
+> a
+
+> [!danger]
+> a
+
+> [!error]
+> a
+
+> [!bug]
+> a
+
+> [!example]
+> a
+
+> [!cite]
+> a
+
+> [!quote]
+> a
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">Note</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="summary">
+<div class="callout-title">Summary</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="abstract">
+<div class="callout-title">Abstract</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="tldr">
+<div class="callout-title">TL;DR</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="info">
+<div class="callout-title">Info</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="todo">
+<div class="callout-title">Todo</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="hint">
+<div class="callout-title">Hint</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="tip">
+<div class="callout-title">Tip</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="important">
+<div class="callout-title">Important</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="check">
+<div class="callout-title">Check</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="done">
+<div class="callout-title">Done</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="success">
+<div class="callout-title">Success</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="help">
+<div class="callout-title">Help</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="question">
+<div class="callout-title">Question</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="faq">
+<div class="callout-title">FAQ</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="attention">
+<div class="callout-title">Attention</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="caution">
+<div class="callout-title">Caution</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="warning">
+<div class="callout-title">Warning</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="fail">
+<div class="callout-title">Fail</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="failure">
+<div class="callout-title">Failure</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="missing">
+<div class="callout-title">Missing</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="danger">
+<div class="callout-title">Danger</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="error">
+<div class="callout-title">Error</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="bug">
+<div class="callout-title">Bug</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="example">
+<div class="callout-title">Example</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="cite">
+<div class="callout-title">Cite</div>
+<p>a</p>
+</div>
+<div class="callout" data-callout="quote">
+<div class="callout-title">Quote</div>
+<p>a</p>
+</div>
+.
+unknown type is a blockquote
+.
+> [!unknown]
+> text
+.
+<blockquote>
+<p>[!unknown]
+text</p>
+</blockquote>
+.
+type is lowercased
+.
+> [!NOTE]
+> text
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">Note</div>
+<p>text</p>
+</div>
+.
+custom title
+.
+> [!note] My title
+> text
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">My title</div>
+<p>text</p>
+</div>
+.
+title with markup
+.
+> [!note] **Bold** _em_ `code`
+> text
+.
+<div class="callout" data-callout="note">
+<div class="callout-title"><strong>Bold</strong> <em>em</em> <code>code</code></div>
+<p>text</p>
+</div>
+.
+title with html
+.
+> [!note] a <b>b</b> & c
+> text
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">a <b>b</b> &amp; c</div>
+<p>text</p>
+</div>
+.
+marker only no content
+.
+> [!note]
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">Note</div>
+</div>
+.
+marker only with title
+.
+> [!note] Just a title
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">Just a title</div>
+</div>
+.
+foldable open
+.
+> [!note]+
+> text
+.
+<details class="callout" data-callout="note" open>
+<summary class="callout-title">Note</summary>
+<p>text</p>
+</details>
+.
+foldable closed
+.
+> [!note]-
+> text
+.
+<details class="callout" data-callout="note">
+<summary class="callout-title">Note</summary>
+<p>text</p>
+</details>
+.
+foldable with title
+.
+> [!warning]- Collapsed **title**
+> text
+.
+<details class="callout" data-callout="warning">
+<summary class="callout-title">Collapsed <strong>title</strong></summary>
+<p>text</p>
+</details>
+.
+marker not on first line
+.
+> text
+> [!note]
+.
+<blockquote>
+<p>text
+[!note]</p>
+</blockquote>
+.
+marker not at start
+.
+> x [!note]
+.
+<blockquote>
+<p>x [!note]</p>
+</blockquote>
+.
+marker with extra space inside
+.
+> [! note]
+.
+<blockquote>
+<p>[! note]</p>
+</blockquote>
+.
+marker case for foldable chars
+.
+> [!note] +
+> text
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">+</div>
+<p>text</p>
+</div>
+.
+nested blockquote inside callout
+.
+> [!note]
+> outer
+> > inner quote
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">Note</div>
+<p>outer</p>
+<blockquote>
+<p>inner quote</p>
+</blockquote>
+</div>
+.
+list inside callout
+.
+> [!note]
+> - a
+> - b
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">Note</div>
+
+<ul>
+<li>a</li>
+<li>b</li>
+</ul>
+</div>
+.
+code inside callout
+.
+> [!note]
+> ```js
+> x
+> ```
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">Note</div>
+<pre data-role="codeBlock" data-info="js" data-parsed-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" >x
+</pre></div>
+.
+empty content paragraphs are dropped
+.
+> [!note]
+>
+> text
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">Note</div>
+
+<p>text</p>
+</div>
+.
+callout in list
+.
+- item
+
+  > [!note]
+  > nested
+.
+<ul>
+<li>
+<p>item</p>
+<div class="callout" data-callout="note">
+<div class="callout-title">Note</div>
+<p>nested</p>
+</div>
+</li>
+</ul>
+.
+two paragraphs
+.
+> [!note]
+> first
+>
+> second
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">Note</div>
+<p>first</p>
+<p>second</p>
+</div>
+.
+title containing link
+.
+> [!note] See [docs](http://a.b)
+> text
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">See <a href="http://a.b">docs</a></div>
+<p>text</p>
+</div>
+.
+title containing footnote marker stays literal
+.
+> [!note] Title[^1]
+> text
+
+[^1]: footnote
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">Title[^1]</div>
+<p>text</p>
+</div>
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p>footnote <a href="#fnref1" class="footnote-backref">↩︎</a></p>
+</li>
+</ol>
+</section>
+.
+digits in type
+.
+> [!note2]
+> text
+.
+<blockquote>
+<p>[!note2]
+text</p>
+</blockquote>
+.
+plus plus is not foldable
+.
+> [!note]++
+> text
+.
+<blockquote>
+<p>[!note]++
+text</p>
+</blockquote>
+.
+multi-line title
+.
+> [!note] line one
+> line two
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">line one</div>
+<p>line two</p>
+</div>
+.
+lazy continuation body
+.
+> [!note]
+> text
+lazy line
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">Note</div>
+<p>text
+lazy line</p>
+</div>
+.
+callout then paragraph
+.
+> [!note]
+> text
+
+after
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">Note</div>
+<p>text</p>
+</div>
+<p>after</p>
+.
+nested callouts
+.
+> [!note]
+> > [!tip]
+> > inner
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">Note</div>
+<div class="callout" data-callout="tip">
+<div class="callout-title">Tip</div>
+<p>inner</p>
+</div>
+</div>
+.
+callout at end of file
+.
+> [!note]
+> text
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">Note</div>
+<p>text</p>
+</div>
+.
+setext underline makes the marker line heading text
+.
+> [!note]
+> ---
+.
+<blockquote>
+<h2>[!note]</h2>
+</blockquote>
+.
+admonition marker joins the marker paragraph
+.
+> [!note]
+> !!! tip
+>     body
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">Note</div>
+<p>!!! tip
+body</p>
+</div>
+.
+indented continuation joins the marker paragraph
+.
+> [!note]
+>     four
+> text
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">Note</div>
+<p>four
+text</p>
+</div>
+.
+emphasis opened on the marker line
+.
+> [!note] **bold
+> text** body
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">**bold</div>
+<p>text</strong> body</p>
+</div>
+.
+emphasis opened on the marker line, one star
+.
+> [!note] *a
+> b* c
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">*a</div>
+<p>b</em> c</p>
+</div>
+.
+code span across the marker line hides the paragraph
+.
+> [!note] `code
+> span` x
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">`code</div>
+</div>
+.
+code span across the marker line before a list
+.
+> [!note] `code
+> span`
+> - item
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">`code</div>
+
+<ul>
+<li>item</li>
+</ul>
+</div>
+.
+footnote reference on the marker line registers
+.
+> [!note] [^1]
+> x [^1]
+
+[^1]: note
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">[^1]</div>
+<p>x <sup class="footnote-ref"><a href="#fn1" id="fnref1:1">[1:1]</a></sup></p>
+</div>
+<hr class="footnotes-sep">
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p>note <a href="#fnref1" class="footnote-backref">↩︎</a> <a href="#fnref1:1" class="footnote-backref">↩︎</a></p>
+</li>
+</ol>
+</section>
+.
+link title across the marker line
+.
+> [!note] a
+> b [link](http://x "t
+> y")
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">a</div>
+<p>b <a href="http://x" title="t
+y">link</a></p>
+</div>
+.
+backslash hard break on the marker line
+.
+> [!note] a\
+> b
+.
+<div class="callout" data-callout="note">
+<div class="callout-title">a\</div>
+<p>b</p>
+</div>
+.
+link on the marker line
+.
+> [!note] [x](http://a)
+> b [y](http://b)
+.
+<div class="callout" data-callout="note">
+<div class="callout-title"><a href="http://a">x</a></div>
+<p>b <a href="http://b">y</a></p>
+</div>
+.
+empty blockquote
+.
+>
+.
+<blockquote>
+</blockquote>
+.
+nested empty blockquotes
+.
+> > >
+.
+<blockquote>
+<blockquote>
+<blockquote>
+</blockquote>
+</blockquote>
+</blockquote>
+.
+empty blockquote with a paragraph after it
+.
+>
+
+text
+.
+<blockquote>
+</blockquote>
+<p>text</p>
+.

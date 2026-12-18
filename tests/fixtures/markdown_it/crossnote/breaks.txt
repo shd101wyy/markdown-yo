@@ -1,0 +1,76 @@
+{"opts":{"breaks":true,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--breaks","--emoji","--wikilink","--tag","--math"],"note":"crossnote's breakOnSingleNewLine (its default): a newline in a paragraph is <br>"}
+
+single newline becomes br
+.
+one
+two
+three
+.
+<p>one<br>
+two<br>
+three</p>
+.
+newline inside list item
+.
+- a
+  b
+- c
+.
+<ul>
+<li>a<br>
+b</li>
+<li>c</li>
+</ul>
+.
+newline in blockquote
+.
+> a
+> b
+.
+<blockquote>
+<p>a<br>
+b</p>
+</blockquote>
+.
+newline in table cell
+.
+| a | b |
+|---|---|
+| x
+y | z |
+.
+<table>
+<thead>
+<tr>
+<th>a</th>
+<th>b</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>x</td>
+<td></td>
+</tr>
+<tr>
+<td>y</td>
+<td>z</td>
+</tr>
+</tbody>
+</table>
+.
+newline around emphasis
+.
+**bold
+text**
+.
+<p><strong>bold<br>
+text</strong></p>
+.
+hardbreak still br
+.
+a  
+b
+.
+<p>a<br>
+b</p>
+.

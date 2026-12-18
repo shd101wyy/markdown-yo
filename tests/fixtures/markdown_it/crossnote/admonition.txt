@@ -1,0 +1,603 @@
+{"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--tag","--math"],"note":"crossnote's admonition: only the ! marker, 27 types, title inline-parsed; all always-on features enabled as in crossnote"}
+
+basic
+.
+!!! note
+    Content here.
+.
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Content here.</p>
+</div>
+.
+all types
+.
+!!! note
+    a
+
+!!! summary
+    a
+
+!!! abstract
+    a
+
+!!! tldr
+    a
+
+!!! info
+    a
+
+!!! todo
+    a
+
+!!! tip
+    a
+
+!!! hint
+    a
+
+!!! success
+    a
+
+!!! check
+    a
+
+!!! done
+    a
+
+!!! question
+    a
+
+!!! help
+    a
+
+!!! faq
+    a
+
+!!! warning
+    a
+
+!!! attention
+    a
+
+!!! caution
+    a
+
+!!! failure
+    a
+
+!!! fail
+    a
+
+!!! missing
+    a
+
+!!! danger
+    a
+
+!!! error
+    a
+
+!!! bug
+    a
+
+!!! example
+    a
+
+!!! snippet
+    a
+
+!!! quote
+    a
+
+!!! cite
+    a
+.
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>a</p>
+</div>
+<div class="admonition summary">
+<p class="admonition-title">Summary</p>
+<p>a</p>
+</div>
+<div class="admonition abstract">
+<p class="admonition-title">Abstract</p>
+<p>a</p>
+</div>
+<div class="admonition tldr">
+<p class="admonition-title">Tldr</p>
+<p>a</p>
+</div>
+<div class="admonition info">
+<p class="admonition-title">Info</p>
+<p>a</p>
+</div>
+<div class="admonition todo">
+<p class="admonition-title">Todo</p>
+<p>a</p>
+</div>
+<div class="admonition tip">
+<p class="admonition-title">Tip</p>
+<p>a</p>
+</div>
+<div class="admonition hint">
+<p class="admonition-title">Hint</p>
+<p>a</p>
+</div>
+<div class="admonition success">
+<p class="admonition-title">Success</p>
+<p>a</p>
+</div>
+<div class="admonition check">
+<p class="admonition-title">Check</p>
+<p>a</p>
+</div>
+<div class="admonition done">
+<p class="admonition-title">Done</p>
+<p>a</p>
+</div>
+<div class="admonition question">
+<p class="admonition-title">Question</p>
+<p>a</p>
+</div>
+<div class="admonition help">
+<p class="admonition-title">Help</p>
+<p>a</p>
+</div>
+<div class="admonition faq">
+<p class="admonition-title">Faq</p>
+<p>a</p>
+</div>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>a</p>
+</div>
+<div class="admonition attention">
+<p class="admonition-title">Attention</p>
+<p>a</p>
+</div>
+<div class="admonition caution">
+<p class="admonition-title">Caution</p>
+<p>a</p>
+</div>
+<div class="admonition failure">
+<p class="admonition-title">Failure</p>
+<p>a</p>
+</div>
+<div class="admonition fail">
+<p class="admonition-title">Fail</p>
+<p>a</p>
+</div>
+<div class="admonition missing">
+<p class="admonition-title">Missing</p>
+<p>a</p>
+</div>
+<div class="admonition danger">
+<p class="admonition-title">Danger</p>
+<p>a</p>
+</div>
+<div class="admonition error">
+<p class="admonition-title">Error</p>
+<p>a</p>
+</div>
+<div class="admonition bug">
+<p class="admonition-title">Bug</p>
+<p>a</p>
+</div>
+<div class="admonition example">
+<p class="admonition-title">Example</p>
+<p>a</p>
+</div>
+<div class="admonition snippet">
+<p class="admonition-title">Snippet</p>
+<p>a</p>
+</div>
+<div class="admonition quote">
+<p class="admonition-title">Quote</p>
+<p>a</p>
+</div>
+<div class="admonition cite">
+<p class="admonition-title">Cite</p>
+<p>a</p>
+</div>
+.
+unknown type becomes note
+.
+!!! notatype
+    Content.
+.
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Content.</p>
+</div>
+.
+uppercase type is lowercased
+.
+!!! WARNING
+    Content.
+.
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Content.</p>
+</div>
+.
+custom title
+.
+!!! warning "Be careful"
+    Body.
+.
+<div class="admonition warning">
+<p class="admonition-title">&quot;Be careful&quot;</p>
+<p>Body.</p>
+</div>
+.
+empty title
+.
+!!! warning ""
+    Body.
+.
+<div class="admonition warning">
+<p>Body.</p>
+</div>
+.
+title with markup
+.
+!!! tip "**Bold** _em_ `code` [link](http://a.b)"
+    Body.
+.
+<div class="admonition tip">
+<p class="admonition-title">&quot;<strong>Bold</strong> <em>em</em> <code>code</code> <a href="http://a.b">link</a>&quot;</p>
+<p>Body.</p>
+</div>
+.
+title with html
+.
+!!! tip "a <b>b</b> & c"
+    Body.
+.
+<div class="admonition tip">
+<p class="admonition-title">&quot;a <b>b</b> &amp; c&quot;</p>
+<p>Body.</p>
+</div>
+.
+unquoted title
+.
+!!! note This is the title
+    Body.
+.
+<div class="admonition note">
+<p class="admonition-title">This is the title</p>
+<p>Body.</p>
+</div>
+.
+unquoted title with markup
+.
+!!! note **Bold title**
+    Body.
+.
+<div class="admonition note">
+<p class="admonition-title"><strong>Bold title</strong></p>
+<p>Body.</p>
+</div>
+.
+longer marker
+.
+!!!! note
+    Body.
+.
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Body.</p>
+</div>
+.
+four spaces body then unindented ends it
+.
+!!! note
+    first
+
+second
+.
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>first</p>
+</div>
+<p>second</p>
+.
+body with multiple blocks
+.
+!!! note "Title"
+    Paragraph one.
+
+    - list
+    - items
+
+    > quote
+
+    ```js
+    code
+    ```
+.
+<div class="admonition note">
+<p class="admonition-title">&quot;Title&quot;</p>
+<p>Paragraph one.</p>
+<ul>
+<li>list</li>
+<li>items</li>
+</ul>
+<blockquote>
+<p>quote</p>
+</blockquote>
+<pre data-role="codeBlock" data-info="js" data-parsed-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" >code
+</pre></div>
+.
+empty body
+.
+!!! note
+.
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+</div>
+.
+two admonitions
+.
+!!! note
+    a
+
+!!! tip
+    b
+.
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>a</p>
+</div>
+<div class="admonition tip">
+<p class="admonition-title">Tip</p>
+<p>b</p>
+</div>
+.
+admonition in list is not an admonition
+.
+- item
+
+  !!! note
+      content
+.
+<ul>
+<li>
+<p>item</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>content</p>
+</div>
+</li>
+</ul>
+.
+admonition in blockquote is not an admonition
+.
+> !!! note
+>     content
+.
+<blockquote>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>content</p>
+</div>
+</blockquote>
+.
+indented admonition is not one
+.
+    !!! note
+        code
+.
+<pre><code>!!! note
+    code
+</code></pre>
+.
+body less indented than four
+.
+!!! note
+   three spaces
+.
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+</div>
+<p>three spaces</p>
+.
+body indented eight
+.
+!!! note
+        eight spaces
+.
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<pre><code>eight spaces
+</code></pre>
+</div>
+.
+body with blank lines
+.
+!!! note
+    a
+
+    b
+.
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>a</p>
+<p>b</p>
+</div>
+.
+body lazy continuation
+.
+!!! note
+    a
+ b
+.
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>a</p>
+</div>
+<p>b</p>
+.
+admonition then paragraph without blank
+.
+!!! note
+    a
+after
+.
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>a</p>
+</div>
+<p>after</p>
+.
+mixed case types
+.
+!!! Note
+    a
+
+!!! NOTE
+    a
+
+!!! NoTe
+    a
+.
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>a</p>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>a</p>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>a</p>
+</div>
+.
+title in quotes with spaces
+.
+!!! note "Two words here"
+    Body.
+.
+<div class="admonition note">
+<p class="admonition-title">&quot;Two words here&quot;</p>
+<p>Body.</p>
+</div>
+.
+multi-word type with hyphens
+.
+!!! my-type-here
+    Body.
+.
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>Body.</p>
+</div>
+.
+body with heading
+.
+!!! note
+    # Inside heading
+
+    text
+.
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<h1>Inside heading</h1>
+<p>text</p>
+</div>
+.
+table in body
+.
+!!! note
+    | a | b |
+    |---|---|
+    | 1 | 2 |
+.
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<table>
+<thead>
+<tr>
+<th>a</th>
+<th>b</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>2</td>
+</tr>
+</tbody>
+</table>
+</div>
+.
+nested admonition
+.
+!!! note Outer
+    !!! tip Inner
+        Nested.
+
+    Back to outer.
+.
+<div class="admonition note">
+<p class="admonition-title">Outer</p>
+<div class="admonition tip">
+<p class="admonition-title">Inner</p>
+<p>Nested.</p>
+</div>
+<p>Back to outer.</p>
+</div>
+.
+list directly after marker line
+.
+!!! note
+    - a
+    - b
+.
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<ul>
+<li>a</li>
+<li>b</li>
+</ul>
+</div>
+.
+blank first line in body
+.
+!!! note
+
+    a
+
+    b
+.
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>a</p>
+<p>b</p>
+</div>
+.
+fence in body
+.
+!!! note
+    ```js
+    x
+    ```
+.
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<pre data-role="codeBlock" data-info="js" data-parsed-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" >x
+</pre></div>
+.
+admonition marker never interrupts a paragraph
+.
+para
+!!! note
+    body
+.
+<p>para
+!!! note
+body</p>
+.

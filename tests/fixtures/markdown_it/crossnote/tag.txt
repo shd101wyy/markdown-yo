@@ -1,0 +1,158 @@
+{"cfg":{"enableTagSyntax":true},"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--tag","--math"],"note":"crossnote's inline #tag plugin"}
+
+basic
+.
+Hello #world tag here.
+.
+<p>Hello <a class="tag" data-tag="world" href="tag://world">#world</a> tag here.</p>
+.
+nested tag
+.
+#parent/child and #a/b/c
+.
+<p><a class="tag" data-tag="parent/child" href="tag://parent%2Fchild">#parent/child</a> and <a class="tag" data-tag="a/b/c" href="tag://a%2Fb%2Fc">#a/b/c</a></p>
+.
+tag with dash underscore and digits
+.
+#tag-name #tag_name #tag123 #123tag
+.
+<p><a class="tag" data-tag="tag-name" href="tag://tag-name">#tag-name</a> <a class="tag" data-tag="tag_name" href="tag://tag_name">#tag_name</a> <a class="tag" data-tag="tag123" href="tag://tag123">#tag123</a> <a class="tag" data-tag="123tag" href="tag://123tag">#123tag</a></p>
+.
+only digits is not a tag
+.
+#123 and # and #.
+.
+<p>#123 and # and #.</p>
+.
+preceded by word char is not a tag
+.
+word#tag and x#y
+.
+<p>word#tag and x#y</p>
+.
+url fragment is not a tag
+.
+http://example.com/#section and [a](http://b.c/#d)
+.
+<p>http://example.com/#section and <a href="http://b.c/#d">a</a></p>
+.
+entity is not a tag
+.
+&#123; and &#x1F600;
+.
+<p>{ and 😀</p>
+.
+backslash and query
+.
+\#tag and ?#tag
+.
+<p>#tag and ?#tag</p>
+.
+tag in heading
+.
+# Heading #tag
+.
+<h1>Heading <a class="tag" data-tag="tag" href="tag://tag">#tag</a></h1>
+.
+tag at line start
+.
+#tag at start
+.
+<p><a class="tag" data-tag="tag" href="tag://tag">#tag</a> at start</p>
+.
+tag with punctuation after
+.
+#tag, #tag. #tag! #tag; (#tag) [#tag] #tag:
+.
+<p><a class="tag" data-tag="tag" href="tag://tag">#tag</a>, <a class="tag" data-tag="tag" href="tag://tag">#tag</a>. <a class="tag" data-tag="tag" href="tag://tag">#tag</a>! <a class="tag" data-tag="tag" href="tag://tag">#tag</a>; (<a class="tag" data-tag="tag" href="tag://tag">#tag</a>) [<a class="tag" data-tag="tag" href="tag://tag">#tag</a>] <a class="tag" data-tag="tag" href="tag://tag">#tag</a>:</p>
+.
+tag inside attribute block is skipped
+.
+# Heading {#myid}
+
+# Heading {#myid data-source-line="1"}
+.
+<h1 id="myid">Heading </h1>
+<h1 id="myid" data-source-line="1">Heading </h1>
+.
+tag in link text is skipped
+.
+[#irssi](http://example.com) and [text #tag](http://a.b)
+.
+<p><a href="http://example.com">#irssi</a> and <a href="http://a.b">text #tag</a></p>
+.
+tag in image alt is skipped
+.
+![alt #tag](img.png)
+.
+<p><img src="img.png" alt="alt "></p>
+.
+tag in code
+.
+`#tag` and `# x`
+
+    #tag
+.
+<p><code>#tag</code> and <code># x</code></p>
+<pre><code>#tag
+</code></pre>
+.
+tags in list
+.
+- #one
+- #two
+.
+<ul>
+<li><a class="tag" data-tag="one" href="tag://one">#one</a></li>
+<li><a class="tag" data-tag="two" href="tag://two">#two</a></li>
+</ul>
+.
+tag in table
+.
+| a |
+|---|
+| #tag |
+.
+<table>
+<thead>
+<tr>
+<th>a</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a class="tag" data-tag="tag" href="tag://tag">#tag</a></td>
+</tr>
+</tbody>
+</table>
+.
+tag with unicode after
+.
+#tag日本 and 日本#tag
+.
+<p><a class="tag" data-tag="tag" href="tag://tag">#tag</a>日本 and 日本<a class="tag" data-tag="tag" href="tag://tag">#tag</a></p>
+.
+tag with uppercase
+.
+#Tag and #TAG
+.
+<p><a class="tag" data-tag="Tag" href="tag://Tag">#Tag</a> and <a class="tag" data-tag="TAG" href="tag://TAG">#TAG</a></p>
+.
+multiple tags in a line
+.
+#a #b #c
+.
+<p><a class="tag" data-tag="a" href="tag://a">#a</a> <a class="tag" data-tag="b" href="tag://b">#b</a> <a class="tag" data-tag="c" href="tag://c">#c</a></p>
+.
+empty tag content
+.
+# tag with space
+.
+<h1>tag with space</h1>
+.
+tag at end of line
+.
+text #end
+.
+<p>text <a class="tag" data-tag="end" href="tag://end">#end</a></p>
+.

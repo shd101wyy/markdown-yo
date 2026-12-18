@@ -1,0 +1,120 @@
+{"cfg":{"enableCriticMarkupSyntax":true},"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--critic","--tag","--math"],"note":"crossnote's critic markup: content is emitted raw, never inline-parsed or escaped"}
+
+deletion
+.
+{--deleted text--}
+.
+<p><del>deleted text</del></p>
+.
+insertion
+.
+{++inserted text++}
+.
+<p><ins>inserted text</ins></p>
+.
+substitution
+.
+{~~old~>new~~}
+.
+<p><del>old</del><ins>new</ins></p>
+.
+highlight
+.
+{==highlighted==}
+.
+<p><mark>highlighted</mark></p>
+.
+comment
+.
+{>>a comment<<}
+.
+<p><span style="display:none">a comment</span></p>
+.
+substitution without arrow
+.
+{~~old~~}
+.
+<p><code>Error: ~> not found.</code></p>
+.
+multiple in one line
+.
+{--a--} {++b++} {==c==} {>>d<<} {~~e~>f++}
+.
+<p><del>a</del> <ins>b</ins> <mark>c</mark> <span style="display:none">d</span> {~~e~&gt;f++}</p>
+.
+unterminated
+.
+{--not closed and {++also not
+.
+<p>{--not closed and {++also not</p>
+.
+unknown tag
+.
+{!!not critic!!} {{-- not critic --}}
+.
+<p>{!!not critic!!} {<del> not critic </del>}</p>
+.
+markup inside
+.
+{--**bold** _em_ `code`--}
+.
+<p><del>**bold** _em_ `code`</del></p>
+.
+html inside
+.
+{++<b>bold</b> & "quotes"++}
+.
+<p><ins><b>bold</b> & "quotes"</ins></p>
+.
+critic in heading
+.
+# Title {++added++}
+.
+<h1>Title <ins>added</ins></h1>
+.
+critic in list
+.
+- {--old--} item
+- {++new++} item
+.
+<ul>
+<li><del>old</del> item</li>
+<li><ins>new</ins> item</li>
+</ul>
+.
+critic inside link text
+.
+[{--old--} text](http://a.b)
+.
+<p><a href="http://a.b"><del>old</del> text</a></p>
+.
+critic next to text
+.
+a{--b--}c{++d++}e
+.
+<p>a<del>b</del>c<ins>d</ins>e</p>
+.
+empty
+.
+{----} {++++} {~~~~} {====} {>><<}
+.
+<p>{----} {++++} {~~~~} {====} {&gt;&gt;&lt;&lt;}</p>
+.
+substitution with two arrows
+.
+{~~a~>b~>c~~}
+.
+<p><code>Error: ~> not found.</code></p>
+.
+highlight vs mark
+.
+{==critic==} ==mark==
+.
+<p><mark>critic</mark> <mark>mark</mark></p>
+.
+critic off
+.
+{--del--} {++ins++}
+.
+<p><del>del</del> <ins>ins</ins></p>
+.

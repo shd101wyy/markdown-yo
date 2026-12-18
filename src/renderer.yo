@@ -7,9 +7,24 @@ pragma(Pragma.AllowUnsafe);
 { ArrayList } :: import("std/collections/array-list");
 { memmove } :: import("std/libc/string");
 { Options, TableAlign, AbbrEntry, FootnoteDef } :: import("./types.yo");
-{ escape_html_buf, escape_html_string, append_raw_buf, append_lit, append_string } :: import("./common/utils.yo");
+{ escape_html_buf, escape_html_string, escape_html_escaper_buf, escape_html_escaper_string, append_raw_buf, append_lit, append_string, is_white_space, is_punct_char } :: import("./common/utils.yo");
 { decode_named_entity } :: import("./common/entities.yo");
 { lookup_emoji } :: import("./data/emoji-data.yo");
+{ append_mathjax_exps_text } :: import("./common/math.yo");
+{ BlockInfo, parse_block_info, normalize_block_info, block_info_json, split_ws_classes } :: import("./common/block-info.yo");
+{ AttrValue, BlockAttributes, new_block_attributes, attrs_find, attr_value_to_string, js_trimmed } :: import("./common/block-attributes.yo");
+{ is_fontawesome, is_fontawesome_brand } :: import("./data/fontawesome-data.yo");
+{ lookup_emoji_shortcut, EMOJI_SHORTCUT_MAX_LEN } :: import("./data/emoji-shortcuts.yo");
+
+// One protected byte range of the output buffer. It is declared here, above
+// every function that copies a `BufSpan`: `derive` is order-dependent in the
+// pinned Yo, and a function defined above it cannot copy one (E0901)
+// (shd101wyy/Yo#2528).
+BufSpan :: struct(
+  start : i32,
+  len : i32
+);
+derive(BufSpan, Copy, Clone);
 
 // In-place move: copy `count` bytes from s+src_off to s+dst_off (skip when equal)
 _memmove_inline :: (fn(s : *u8, dst_off : usize, src_off : usize, count : usize) -> unit)(
@@ -41,6 +56,242 @@ _scan_tag_end :: (fn(s : *u8, pos : usize, limit : usize) -> usize)({
   usize(0)
 });
 
+// Classify an opening tag name for dd_single_paragraph, byte-compared from
+// `pos` (just after '<'). Long names first so <p> never shadows <pre>.
+// Writes kind (0 none, 1 paragraph, 2 depth-tracked container, 3 other block
+// candidate) and the tag-name length.
+_dd_open_kind :: (fn(s : *u8, pos : usize, limit : usize, kind_out : *i32, name_out : *usize) -> unit)({
+  (avail : usize) = (limit - pos);
+  (mut(name) : usize) = usize(0);
+  (mut(k) : i32) = i32(0);
+  cond(
+    ((avail >= usize(10)) && _bytes_at(s, pos, "blockquote")) => {
+      name = usize(10);
+      k = i32(2);
+    },
+    ((avail >= usize(5)) && _bytes_at(s, pos, "table")) => {
+      name = usize(5);
+      k = i32(2);
+    },
+    ((avail >= usize(3)) && _bytes_at(s, pos, "pre")) => {
+      name = usize(3);
+      k = i32(2);
+    },
+    ((avail >= usize(3)) && _bytes_at(s, pos, "div")) => {
+      name = usize(3);
+      k = i32(2);
+    },
+    ((avail >= usize(2)) && _bytes_at(s, pos, "ol")) => {
+      name = usize(2);
+      k = i32(2);
+    },
+    ((avail >= usize(2)) && _bytes_at(s, pos, "ul")) => {
+      name = usize(2);
+      k = i32(2);
+    },
+    ((avail >= usize(2)) && _bytes_at(s, pos, "dl")) => {
+      name = usize(2);
+      k = i32(2);
+    },
+    ((avail >= usize(1)) && _bytes_at(s, pos, "p")) => {
+      name = usize(1);
+      k = i32(1);
+    },
+    ((avail >= usize(2)) && ((s.add(pos)).* == u8(0x68)) && ((s.add(pos + usize(1))).* >= u8(0x31)) && ((s.add(pos + usize(1))).* <= u8(0x36))) => {
+      name = usize(2);
+      k = i32(3);
+    },
+    ((avail >= usize(2)) && _bytes_at(s, pos, "hr")) => {
+      name = usize(2);
+      k = i32(3);
+    },
+    true => ()
+  );
+  kind_out.* = k;
+  name_out.* = name;
+});
+
+// Length of the exact closing tag "</name>" at `pos` (which is just after
+// '</'), or 0 when the name does not match one of the depth-tracked
+// containers. Closing tags carry no attributes; the length covers name + '>'.
+_dd_close_len :: (fn(s : *u8, pos : usize, limit : usize, len_out : *usize) -> unit)({
+  (avail : usize) = (limit - pos);
+  (mut(name) : usize) = usize(0);
+  cond(
+    ((avail >= usize(11)) && _bytes_at(s, pos, "blockquote") && ((s.add(pos + usize(10))).* == u8(0x3E))) => {
+      name = usize(11);
+    },
+    ((avail >= usize(6)) && _bytes_at(s, pos, "table") && ((s.add(pos + usize(5))).* == u8(0x3E))) => {
+      name = usize(6);
+    },
+    ((avail >= usize(4)) && _bytes_at(s, pos, "pre") && ((s.add(pos + usize(3))).* == u8(0x3E))) => {
+      name = usize(4);
+    },
+    ((avail >= usize(4)) && _bytes_at(s, pos, "div") && ((s.add(pos + usize(3))).* == u8(0x3E))) => {
+      name = usize(4);
+    },
+    ((avail >= usize(3)) && _bytes_at(s, pos, "ol") && ((s.add(pos + usize(2))).* == u8(0x3E))) => {
+      name = usize(3);
+    },
+    ((avail >= usize(3)) && _bytes_at(s, pos, "ul") && ((s.add(pos + usize(2))).* == u8(0x3E))) => {
+      name = usize(3);
+    },
+    ((avail >= usize(3)) && _bytes_at(s, pos, "dl") && ((s.add(pos + usize(2))).* == u8(0x3E))) => {
+      name = usize(3);
+    },
+    true => ()
+  );
+  len_out.* = name;
+});
+
+// Byte-string compare against a literal ASCII name; false when shorter.
+_bytes_at :: (fn(s : *u8, pos : usize, name : &str) -> bool)({
+  (mut(i) : usize) = usize(0);
+  (mut(ok) : bool) = true;
+  (n : usize) = name.len();
+  while((i < n) && ok, {
+    if((s.add(pos + i)).* != name.as_bytes()(i), {
+      ok = false;
+    });
+    i = (i + usize(1));
+  });
+  ok
+});
+
+// UTF-8 code-point length from a lead byte; 1 for stray continuation bytes
+_cp_len_from_lead :: (fn(b : u8) -> i32)(
+  cond(
+    (b < u8(0x80)) => i32(1),
+    (b < u8(0xC0)) => i32(1),
+    (b < u8(0xE0)) => i32(2),
+    (b < u8(0xF0)) => i32(3),
+    (b < u8(0xF8)) => i32(4),
+    true => i32(1)
+  )
+);
+
+// Decode the code point starting at pos (pos < limit assumed)
+_decode_cp_forward :: (fn(s : *u8, pos : usize, limit : usize) -> i32)({
+  (b : u8) = (s.add(pos)).*;
+  (n : i32) = _cp_len_from_lead(b);
+  (mut(cp) : i32) = i32(
+    cond(
+      (b < u8(0xC0)) => (b & u8(0x7F)),
+      (b < u8(0xE0)) => (b & u8(0x1F)),
+      (b < u8(0xF0)) => (b & u8(0x0F)),
+      true => (b & u8(0x07))
+    )
+  );
+  (mut(i) : i32) = i32(1);
+  while(i < n, {
+    (at : usize) = (pos + usize(i));
+    if(at >= limit, {
+      i = n;
+    }, {
+      (cb : u8) = (s.add(at)).*;
+      if((cb & u8(0xC0)) != u8(0x80), {
+        i = n;
+      }, {
+        cp = ((cp * i32(64)) + i32(cb & u8(0x3F)));
+        i = (i + i32(1));
+      });
+    });
+  });
+  cp
+});
+
+// Decode the code point ending just before pos
+_decode_cp_backward :: (fn(s : *u8, pos : usize) -> i32)({
+  (mut(p) : usize) = (pos - usize(1));
+  while((p > usize(0)) && (((s.add(p)).* & u8(0xC0)) == u8(0x80)), {
+    p = (p - usize(1));
+  });
+  _decode_cp_forward(s, p, pos)
+});
+
+// markdown-it-emoji's ZPCc class (unicode Separator, Punctuation, control):
+// a shortcut must lean on one of these on both sides. is_punct_char is a
+// little wider than unicode P (it also reads math and symbol blocks as
+// punctuation), which only shows on text next to arrows or symbols.
+_is_emoji_boundary :: (fn(cp : i32) -> bool)(
+  is_white_space(cp) || (is_punct_char(cp) || ((cp < i32(0x20)) || (cp == i32(0x7F))))
+);
+
+// Can a byte begin an emoticon alias? The alias first characters of
+// markdown-it-emoji's shortcuts table.
+_could_start_shortcut :: (fn(ch : u8) -> bool)(
+  (ch == u8(0x27)) || ((ch == u8(0x2c)) || ((ch == u8(0x30)) || ((ch == u8(0x38)) || ((ch == u8(0x3a)) || ((ch == u8(0x3b)) || ((ch == u8(0x3c)) || ((ch == u8(0x3e)) || ((ch == u8(0x42)) || ((ch == u8(0x4f)) || ((ch == u8(0x58)) || ((ch == u8(0x5d)) || ((ch == u8(0x6f)) || (ch == u8(0x78))))))))))))))
+);
+
+// Render [start, end) replacing emoticon shortcuts with their emoji
+// characters — the text-token rewrite of markdown-it-emoji's core rule.
+// At each position the longest alias wins, like the plugin's
+// sorted-and-reversed regexp alternation; an alias must lean on a
+// separator/punctuation/control byte on both sides.
+_emit_text_with_shortcuts :: (fn(self : *HtmlRenderer, start : i32, end : i32) -> unit)({
+  if(end <= start, {
+    self.*.text_plain(start, end);
+    return();
+  });
+  (src : *u8) = self.*.src_ptr;
+  (mut(cur) : i32) = start;
+  (mut(seg_start) : i32) = start;
+  while(cur < end, {
+    (ch : u8) = (src.add(usize(cur))).*;
+    (mut(matched_len) : i32) = i32(0);
+    if(_could_start_shortcut(ch), {
+      (mut(l) : i32) = EMOJI_SHORTCUT_MAX_LEN;
+      while((l >= i32(2)) && (matched_len == i32(0)), {
+        if((cur + l) <= end, {
+          self.*.entity_buf.clear();
+          if(lookup_emoji_shortcut(src.add(usize(cur)), l, addr_of(self.*.entity_buf)), {
+            (before_ok : bool) = cond(
+              (cur == start) => true,
+              true => _is_emoji_boundary(_decode_cp_backward(src, usize(cur)))
+            );
+            (after_ok : bool) = cond(
+              ((cur + l) == end) => true,
+              true => _is_emoji_boundary(_decode_cp_forward(src, usize(cur + l), usize(end)))
+            );
+            if(before_ok && after_ok, {
+              matched_len = l;
+            });
+          });
+        });
+        if(matched_len == i32(0), {
+          l = (l - i32(1));
+        });
+      });
+    });
+    if(matched_len > i32(0), {
+      if(cur > seg_start, {
+        self.*.text_plain(seg_start, cur);
+      });
+      match(
+        self.*.entity_buf.ptr(),
+        .Some(p) => self.*.buf.extend_from_ptr(p, usize(self.*.entity_buf.len())),
+        .None => ()
+      );
+      cur = (cur + matched_len);
+      seg_start = cur;
+    }, {
+      // Skip a whole code point when it is not a match candidate
+      (skip : i32) = _cp_len_from_lead(ch);
+      if(skip > i32(1), {
+        cur = (cur + skip);
+        if(cur > end, {
+          cur = end;
+        });
+      }, {
+        cur = (cur + i32(1));
+      });
+    });
+  });
+  if(cur > seg_start, {
+    self.*.text_plain(seg_start, cur);
+  });
+});
+
 // Check if byte is a word character (alphanumeric or underscore)
 _is_word_char :: (fn(ch : u8) -> bool)(
   (
@@ -53,6 +304,18 @@ _is_word_char :: (fn(ch : u8) -> bool)(
       )
     )
   ) // _
+);
+
+// JavaScript's truthiness of an attribute value: `''`, `false`, `0`, `-0` and
+// `NaN` are falsy, everything else (an array included) is truthy
+_attr_is_truthy :: (fn(v : &AttrValue) -> bool)(
+  match(
+    v,
+    .Bool(b) => b.*,
+    .Num(n) => ((n.* != f64(0.0)) && (n.* == n.*)),
+    .Str(s) => (s.len() > usize(0)),
+    .Arr(_) => true
+  )
 );
 
 // Helper: write i32 as decimal ASCII digits to buffer
@@ -347,6 +610,38 @@ _src_eq_ci :: (fn(src : *u8, start : i32, end : i32, lit : *u8, lit_len : i32) -
   true
 });
 
+// Check whether output bytes [0, wi) end with an open tag `<nn>` or `<nn …>`
+// (two-byte tag name). Used to strip the newline after an empty tight `<li>`
+// or `<dd>`, whether or not the source map added attributes to the tag.
+_buf_ends_with_open_tag :: (fn(s : *u8, wi : usize, n0 : u8, n1 : u8) -> bool)({
+  if(wi < usize(4), {
+    return(false);
+  });
+  if((s.add(wi - usize(1))).* != u8(0x3E), {
+    return(false);
+  });
+  // Walk back to the '<' that opens the tag (data-source-line is the only
+  // attribute these tags grow, well under this bound).
+  (mut(i) : usize) = (wi - usize(1));
+  (mut(steps) : usize) = usize(0);
+  (mut(found) : bool) = false;
+  while((steps < usize(96)) && !found && (i > usize(0)), {
+    i = (i - usize(1));
+    steps = (steps + usize(1));
+    if((s.add(i)).* == u8(0x3C), {
+      found = true;
+    });
+  });
+  if(!found, {
+    return(false);
+  });
+  if(((wi - i) < usize(4)) || ((s.add(i + usize(1))).* != n0) || ((s.add(i + usize(2))).* != n1), {
+    return(false);
+  });
+  (after : u8) = (s.add(i + usize(3))).*;
+  (after == u8(0x3E)) || ((after == u8(0x20)) || (after == u8(0x09)))
+});
+
 // Check if source bytes [start, end) form a known admonition type (case-insensitive).
 _is_known_admonition_type :: (fn(src : *u8, start : i32, end : i32) -> bool)(
   _src_eq_ci(src, start, end, (*u8)("note"), i32(4))
@@ -400,11 +695,7 @@ _is_known_admonition_type :: (fn(src : *u8, start : i32, end : i32) -> bool)(
                                                   _src_eq_ci(src, start, end, (*u8)("snippet"), i32(7))
                                                   || (
                                                     _src_eq_ci(src, start, end, (*u8)("quote"), i32(5))
-                                                    || (
-                                                      _src_eq_ci(src, start, end, (*u8)("cite"), i32(4))
-                                                      ||
-                                                        _src_eq_ci(src, start, end, (*u8)("important"), i32(9))
-                                                    )
+                                                    || _src_eq_ci(src, start, end, (*u8)("cite"), i32(4))
                                                   )
                                                 )
                                               )
@@ -431,6 +722,530 @@ _is_known_admonition_type :: (fn(src : *u8, start : i32, end : i32) -> bool)(
     )
   )
 );
+
+// Remove <p> and </p>\n from the buffer range [from_pos, to_pos) in place.
+// Only removes direct-child paragraphs of list/definition items (at the
+// correct nesting level): tracks nesting depth so paragraphs inside
+// blockquotes/sublists are preserved. Bytes after to_pos are preserved
+// (moved down when the range compacted).
+_compact_tight_range :: (fn(self : *HtmlRenderer, from_pos : usize, to_pos : usize) -> unit)({
+  (src_buf : *ArrayList(u8)) = addr_of(self.*.buf);
+  (total : usize) = src_buf.*.len();
+  (mut(limit) : usize) = cond((to_pos > total) => total, true => to_pos);
+  if(total <= from_pos, {
+    return();
+  });
+
+  (maybe_ptr : Option(*u8)) = src_buf.*.ptr();
+  if(maybe_ptr.is_none(), {
+    return();
+  });
+  (s : *u8) = maybe_ptr.unwrap();
+
+  // In-place compaction: read from `ri`, write to `wi`, both start at from_pos
+  (mut(ri) : usize) = from_pos;
+  (mut(wi) : usize) = from_pos;
+  (mut(depth) : i32) = i32(0);
+  // No span is recorded while the compaction runs, so the count is fixed
+  (mut(d) : usize) = usize(0);
+  (span_count : usize) = self.*.widget_spans.len();
+
+  while(ri < limit, {
+    (ch : u8) = (s.add(ri)).*;
+    (remaining : usize) = (limit - ri);
+
+    // An ![@embedding] widget's span is content: copy it verbatim, the
+    // compaction only rewrites the block parser's own paragraph tags
+    if(span_count > usize(0), {
+      while((d < span_count) && (i32(self.*.widget_spans(d).start) < i32(ri)), {
+        d = (d + usize(1));
+      });
+      if((d < span_count) && (i32(self.*.widget_spans(d).start) == i32(ri)), {
+        (span_len : usize) = usize(self.*.widget_spans(d).len);
+        _memmove_inline(s, wi, ri, span_len);
+        ri = (ri + span_len);
+        wi = (wi + span_len);
+        d = (d + usize(1));
+        continue;
+      });
+    });
+
+    // --- Depth tracking tags (copy in-place) ---
+    if(
+      ch == u8(0x3C),
+      // </blockquote>\n = 14 bytes: 0x3C 2F 62 6C 6F 63 6B 71 75 6F 74 65 3E 0A
+      if((remaining >= usize(14)) &&
+        (
+          ((s.add(ri + usize(1))).* == u8(0x2F)) &&
+            (
+              ((s.add(ri + usize(2))).* == u8(0x62)) &&
+                (
+                  ((s.add(ri + usize(3))).* == u8(0x6C)) &&
+                    (
+                      ((s.add(ri + usize(4))).* == u8(0x6F)) &&
+                        (
+                          ((s.add(ri + usize(5))).* == u8(0x63)) &&
+                            (
+                              ((s.add(ri + usize(6))).* == u8(0x6B)) &&
+                                (
+                                  ((s.add(ri + usize(7))).* == u8(0x71)) &&
+                                    (
+                                      ((s.add(ri + usize(8))).* == u8(0x75)) &&
+                                        (
+                                          ((s.add(ri + usize(9))).* == u8(0x6F)) &&
+                                            (
+                                              ((s.add(ri + usize(10))).* == u8(0x74)) &&
+                                                (
+                                                  ((s.add(ri + usize(11))).* == u8(0x65)) &&
+                                                    ((s.add(ri + usize(12))).* == u8(0x3E))
+                                                )
+                                            )
+                                        )
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+        ), {
+        depth = (depth - i32(1));
+        _memmove_inline(s, wi, ri, usize(14));
+        ri = (ri + usize(14));
+        wi = (wi + usize(14));
+      }, if((remaining >= usize(12)) &&
+        (
+          ((s.add(ri + usize(1))).* == u8(0x62)) &&
+            (
+              ((s.add(ri + usize(2))).* == u8(0x6C)) &&
+                (
+                  ((s.add(ri + usize(3))).* == u8(0x6F)) &&
+                    (
+                      ((s.add(ri + usize(4))).* == u8(0x63)) &&
+                        (
+                          ((s.add(ri + usize(5))).* == u8(0x6B)) &&
+                            (
+                              ((s.add(ri + usize(6))).* == u8(0x71)) &&
+                                (
+                                  ((s.add(ri + usize(7))).* == u8(0x75)) &&
+                                    (
+                                      ((s.add(ri + usize(8))).* == u8(0x6F)) &&
+                                        (
+                                          ((s.add(ri + usize(9))).* == u8(0x74)) &&
+                                            ((s.add(ri + usize(10))).* == u8(0x65))
+                                        )
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+        ), {
+        // <blockquote...>\n — flexible match with optional attributes
+        (bq_tag_extra : usize) = _scan_tag_end(s, ri + usize(11), total);
+        if(bq_tag_extra > usize(0), {
+          (bq_tag_len : usize) = (usize(11) + bq_tag_extra);
+          // Check for \n after >
+          (bq_total : usize) = cond(
+            (((ri + bq_tag_len) < total) && ((s.add(ri + bq_tag_len)).* == u8(0x0A))) => (bq_tag_len + usize(1)),
+            true => bq_tag_len
+          );
+          depth = (depth + i32(1));
+          _memmove_inline(s, wi, ri, bq_total);
+          ri = (ri + bq_total);
+          wi = (wi + bq_total);
+        }, {
+          (s.add(wi)).* = ch;
+          ri = (ri + usize(1));
+          wi = (wi + usize(1));
+        });
+      }, if((remaining >= usize(5)) &&
+        (
+          ((s.add(ri + usize(1))).* == u8(0x2F)) &&
+            (
+              ((s.add(ri + usize(2))).* == u8(0x6F)) &&
+                (
+                  ((s.add(ri + usize(3))).* == u8(0x6C)) &&
+                    ((s.add(ri + usize(4))).* == u8(0x3E))
+                )
+            )
+        ), {
+        // </ol>
+        depth = (depth - i32(1));
+        _memmove_inline(s, wi, ri, usize(5));
+        ri = (ri + usize(5));
+        wi = (wi + usize(5));
+      }, if((remaining >= usize(5)) &&
+        (
+          ((s.add(ri + usize(1))).* == u8(0x2F)) &&
+            (
+              ((s.add(ri + usize(2))).* == u8(0x75)) &&
+                (
+                  ((s.add(ri + usize(3))).* == u8(0x6C)) &&
+                    ((s.add(ri + usize(4))).* == u8(0x3E))
+                )
+            )
+        ), {
+        // </ul>
+        depth = (depth - i32(1));
+        _memmove_inline(s, wi, ri, usize(5));
+        ri = (ri + usize(5));
+        wi = (wi + usize(5));
+      }, if((remaining >= usize(4)) &&
+        (
+          ((s.add(ri + usize(1))).* == u8(0x6F)) &&
+            ((s.add(ri + usize(2))).* == u8(0x6C))
+        ), {
+        // <ol...> — flexible match with optional attributes
+        (ol_tag_extra : usize) = _scan_tag_end(s, ri + usize(3), total);
+        if(ol_tag_extra > usize(0), {
+          (ol_tag_len : usize) = (usize(3) + ol_tag_extra);
+          // Check for \n after >
+          (ol_total : usize) = cond(
+            (((ri + ol_tag_len) < total) && ((s.add(ri + ol_tag_len)).* == u8(0x0A))) => (ol_tag_len + usize(1)),
+            true => ol_tag_len
+          );
+          depth = (depth + i32(1));
+          _memmove_inline(s, wi, ri, ol_total);
+          ri = (ri + ol_total);
+          wi = (wi + ol_total);
+        }, {
+          (s.add(wi)).* = ch;
+          ri = (ri + usize(1));
+          wi = (wi + usize(1));
+        });
+      }, if((remaining >= usize(4)) &&
+        (
+          ((s.add(ri + usize(1))).* == u8(0x75)) &&
+            ((s.add(ri + usize(2))).* == u8(0x6C))
+        ), {
+        // <ul...> — flexible match with optional attributes
+        (ul_tag_extra : usize) = _scan_tag_end(s, ri + usize(3), total);
+        if(ul_tag_extra > usize(0), {
+          (ul_tag_len : usize) = (usize(3) + ul_tag_extra);
+          (ul_total : usize) = cond(
+            (((ri + ul_tag_len) < total) && ((s.add(ri + ul_tag_len)).* == u8(0x0A))) => (ul_tag_len + usize(1)),
+            true => ul_tag_len
+          );
+          depth = (depth + i32(1));
+          _memmove_inline(s, wi, ri, ul_total);
+          ri = (ri + ul_total);
+          wi = (wi + ul_total);
+        }, {
+          (s.add(wi)).* = ch;
+          ri = (ri + usize(1));
+          wi = (wi + usize(1));
+        });
+      }, if((remaining >= usize(5)) &&
+        (
+          ((s.add(ri + usize(1))).* == u8(0x2F)) &&
+            (
+              ((s.add(ri + usize(2))).* == u8(0x64)) &&
+                (
+                  ((s.add(ri + usize(3))).* == u8(0x6C)) &&
+                    ((s.add(ri + usize(4))).* == u8(0x3E))
+                )
+            )
+        ), {
+        // </dl>
+        depth = (depth - i32(1));
+        _memmove_inline(s, wi, ri, usize(5));
+        ri = (ri + usize(5));
+        wi = (wi + usize(5));
+      }, if((remaining >= usize(4)) &&
+        (
+          ((s.add(ri + usize(1))).* == u8(0x64)) &&
+            ((s.add(ri + usize(2))).* == u8(0x6C))
+        ), {
+        // <dl...> — flexible match with optional attributes
+        (dl_tag_extra : usize) = _scan_tag_end(s, ri + usize(3), total);
+        if(dl_tag_extra > usize(0), {
+          (dl_tag_len : usize) = (usize(3) + dl_tag_extra);
+          (dl_total : usize) = cond(
+            (((ri + dl_tag_len) < total) && ((s.add(ri + dl_tag_len)).* == u8(0x0A))) => (dl_tag_len + usize(1)),
+            true => dl_tag_len
+          );
+          depth = (depth + i32(1));
+          _memmove_inline(s, wi, ri, dl_total);
+          ri = (ri + dl_total);
+          wi = (wi + dl_total);
+        }, {
+          (s.add(wi)).* = ch;
+          ri = (ri + usize(1));
+          wi = (wi + usize(1));
+        });
+      }, if((remaining >= usize(6)) &&
+        (
+          ((s.add(ri + usize(1))).* == u8(0x2F)) &&
+            (
+              ((s.add(ri + usize(2))).* == u8(0x70)) &&
+                (
+                  ((s.add(ri + usize(3))).* == u8(0x72)) &&
+                    (
+                      ((s.add(ri + usize(4))).* == u8(0x65)) &&
+                        ((s.add(ri + usize(5))).* == u8(0x3E))
+                    )
+                )
+            )
+        ), {
+        // </pre>
+        depth = (depth - i32(1));
+        _memmove_inline(s, wi, ri, usize(6));
+        ri = (ri + usize(6));
+        wi = (wi + usize(6));
+      }, if((remaining >= usize(5)) &&
+        (
+          ((s.add(ri + usize(1))).* == u8(0x70)) &&
+            (
+              ((s.add(ri + usize(2))).* == u8(0x72)) &&
+                ((s.add(ri + usize(3))).* == u8(0x65))
+            )
+        ), {
+        // <pre...> — flexible match with optional attributes
+        (pre_tag_extra : usize) = _scan_tag_end(s, ri + usize(4), total);
+        if(pre_tag_extra > usize(0), {
+          (pre_tag_len : usize) = (usize(4) + pre_tag_extra);
+          depth = (depth + i32(1));
+          _memmove_inline(s, wi, ri, pre_tag_len);
+          ri = (ri + pre_tag_len);
+          wi = (wi + pre_tag_len);
+        }, {
+          (s.add(wi)).* = ch;
+          ri = (ri + usize(1));
+          wi = (wi + usize(1));
+        });
+      }, {
+        // --- Paragraph removal at depth 0 ---
+        // Check for </p>\n</li> (10 bytes) — replace with just </li> (5 bytes)
+        if((depth == i32(0)) && (remaining >= usize(10)) &&
+          (
+            ((s.add(ri + usize(1))).* == u8(0x2F)) &&
+              (
+                ((s.add(ri + usize(2))).* == u8(0x70)) &&
+                  (
+                    ((s.add(ri + usize(3))).* == u8(0x3E)) &&
+                      (
+                        ((s.add(ri + usize(4))).* == u8(0x0A)) &&
+                          (
+                            ((s.add(ri + usize(5))).* == u8(0x3C)) &&
+                              (
+                                ((s.add(ri + usize(6))).* == u8(0x2F)) &&
+                                  (
+                                    ((s.add(ri + usize(7))).* == u8(0x6C)) &&
+                                      (
+                                        ((s.add(ri + usize(8))).* == u8(0x69)) &&
+                                          ((s.add(ri + usize(9))).* == u8(0x3E))
+                                      )
+                                  )
+                              )
+                          )
+                      )
+                  )
+              )
+          ), {
+          // Copy </li> (from ri+5, 5 bytes)
+          _memmove_inline(s, wi, ri + usize(5), usize(5));
+          ri = (ri + usize(10));
+          wi = (wi + usize(5));
+        }, if((depth == i32(0)) && (remaining >= usize(10)) &&
+          (
+            ((s.add(ri + usize(1))).* == u8(0x2F)) &&
+              (
+                ((s.add(ri + usize(2))).* == u8(0x70)) &&
+                  (
+                    ((s.add(ri + usize(3))).* == u8(0x3E)) &&
+                      (
+                        ((s.add(ri + usize(4))).* == u8(0x0A)) &&
+                          (
+                            ((s.add(ri + usize(5))).* == u8(0x3C)) &&
+                              (
+                                ((s.add(ri + usize(6))).* == u8(0x2F)) &&
+                                  (
+                                    ((s.add(ri + usize(7))).* == u8(0x64)) &&
+                                      (
+                                        ((s.add(ri + usize(8))).* == u8(0x64)) &&
+                                          ((s.add(ri + usize(9))).* == u8(0x3E))
+                                      )
+                                  )
+                              )
+                          )
+                      )
+                  )
+              )
+          ), {
+          // </p>\n</dd> → copy </dd> (from ri+5, 5 bytes)
+          _memmove_inline(s, wi, ri + usize(5), usize(5));
+          ri = (ri + usize(10));
+          wi = (wi + usize(5));
+        }, if((depth == i32(0)) && (remaining >= usize(5)) &&
+          (
+            ((s.add(ri + usize(1))).* == u8(0x2F)) &&
+              (
+                ((s.add(ri + usize(2))).* == u8(0x70)) &&
+                  (
+                    ((s.add(ri + usize(3))).* == u8(0x3E)) &&
+                      ((s.add(ri + usize(4))).* == u8(0x0A))
+                  )
+              )
+          ), {
+          // </p>\n → just \n
+          (s.add(wi)).* = u8(0x0A);
+          ri = (ri + usize(5));
+          wi = (wi + usize(1));
+        }, {
+          // Not a special tag — copy byte
+          (s.add(wi)).* = ch;
+          ri = (ri + usize(1));
+          wi = (wi + usize(1));
+        })));
+      })))))))))),
+      if(ch == u8(0x0A), {
+        // Check for \n<p...> at depth 0
+        if((depth == i32(0)) && (remaining >= usize(4)) &&
+          (
+            ((s.add(ri + usize(1))).* == u8(0x3C)) &&
+              ((s.add(ri + usize(2))).* == u8(0x70))
+          ), {
+          // Matched \n<p — check if next is > or space (attributes)
+          (p_tag_extra : usize) = _scan_tag_end(s, ri + usize(3), total);
+          if(p_tag_extra > usize(0), {
+            // \n<p...> at depth 0 — total bytes to skip: 1 (\n) + 2 (<p) + p_tag_extra
+            (p_skip : usize) = (usize(3) + p_tag_extra);
+            // Only skip the \n when previous output ends with <li> or <dd>
+            if(_buf_ends_with_open_tag(s, wi, u8(0x6C), u8(0x69)), {
+              // After <li>: skip \n<p...> entirely
+              ri = (ri + p_skip);
+            }, if(_buf_ends_with_open_tag(s, wi, u8(0x64), u8(0x64)), {
+              // After <dd>: skip \n<p...> entirely
+              ri = (ri + p_skip);
+            }, {
+              // After other content: keep \n, skip <p...>
+              (s.add(wi)).* = u8(0x0A);
+              ri = (ri + p_skip);
+              wi = (wi + usize(1));
+            }));
+          }, {
+            // <p not followed by > or space — not a tag, copy bytes
+            (s.add(wi)).* = ch;
+            ri = (ri + usize(1));
+            wi = (wi + usize(1));
+          });
+        }, {
+          // Check for empty tight item: output ends with <li> and next is \n</li>
+          if((depth == i32(0)) && (remaining >= usize(6)) &&
+            _buf_ends_with_open_tag(s, wi, u8(0x6C), u8(0x69)) &&
+              (
+                ((s.add(ri + usize(1))).* == u8(0x3C)) &&
+                  (
+                    ((s.add(ri + usize(2))).* == u8(0x2F)) &&
+                      (
+                        ((s.add(ri + usize(3))).* == u8(0x6C)) &&
+                          (
+                            ((s.add(ri + usize(4))).* == u8(0x69)) &&
+                              ((s.add(ri + usize(5))).* == u8(0x3E))
+                          )
+                      )
+                  )
+              ), {
+            // Skip \n for empty tight item
+            ri = (ri + usize(1));
+          }, if((depth == i32(0)) && (remaining >= usize(6)) &&
+            _buf_ends_with_open_tag(s, wi, u8(0x64), u8(0x64)) &&
+              (
+                ((s.add(ri + usize(1))).* == u8(0x3C)) &&
+                  (
+                    ((s.add(ri + usize(2))).* == u8(0x2F)) &&
+                      (
+                        ((s.add(ri + usize(3))).* == u8(0x64)) &&
+                          (
+                            ((s.add(ri + usize(4))).* == u8(0x64)) &&
+                              ((s.add(ri + usize(5))).* == u8(0x3E))
+                          )
+                      )
+                  )
+              ), {
+            // Skip \n for empty tight dd item
+            ri = (ri + usize(1));
+          }, {
+            (s.add(wi)).* = ch;
+            ri = (ri + usize(1));
+            wi = (wi + usize(1));
+          }));
+        });
+      }, {
+        // Default: copy byte
+        (s.add(wi)).* = ch;
+        ri = (ri + usize(1));
+        wi = (wi + usize(1));
+      })
+    );
+  });
+
+  // Move the bytes after the compacted range down, then truncate
+  (tail_len : usize) = (total - limit);
+  if(tail_len > usize(0), {
+    _memmove_inline(s, wi, limit, tail_len);
+  });
+  src_buf.*.truncate(wi + tail_len);
+
+  // The spans copied here are consumed. One before the range (a widget in
+  // an earlier sibling, still inside the list compacted next) stays; one
+  // after it moved down with the tail.
+  (mut(kept) : ArrayList(BufSpan)) = ArrayList(BufSpan).new();
+  (mut(si) : usize) = usize(0);
+  while(si < self.*.widget_spans.len(), {
+    (mut(sp) : BufSpan) = self.*.widget_spans(si);
+    if(usize(sp.start) < from_pos, {
+      _ := kept.push(sp);
+    }, if(usize(sp.start) >= limit, {
+      sp.start = (sp.start - i32(limit - wi));
+      _ := kept.push(sp);
+    }));
+    si = (si + usize(1));
+  });
+  self.*.widget_spans = kept;
+});
+
+// JavaScript's encodeURIComponent over the bytes [start, end): every byte
+// outside A-Z a-z 0-9 - _ . ! ~ * ' ( ) becomes %XX, uppercase hex (a byte
+// above 0x7F is one of the escaped bytes: UTF-8 bytes go one by one)
+_encode_uri_component :: (fn(out : *ArrayList(u8), src : *u8, start : i32, end : i32) -> unit)({
+  (mut(i) : i32) = start;
+  while(i < end, {
+    (c : u8) = (src.add(usize(i))).*;
+    if(((c >= u8(0x41)) && (c <= u8(0x5A))) || ((c >= u8(0x61)) && (c <= u8(0x7A))) || ((c >= u8(0x30)) && (c <= u8(0x39))) || (c == u8(0x2D)) || (c == u8(0x5F)) || (c == u8(0x2E)) || (c == u8(0x21)) || (c == u8(0x7E)) || (c == u8(0x2A)) || (c == u8(0x27)) || (c == u8(0x28)) || (c == u8(0x29)), {
+      _ := out.*.push(c);
+    }, {
+      _ := out.*.push(u8(0x25)); // %
+      _ := out.*.push(_upper_hex_digit(c / u8(0x10)));
+      _ := out.*.push(_upper_hex_digit(c % u8(0x10)));
+    });
+    i = (i + i32(1));
+  });
+});
+
+// One uppercase hex digit of a byte
+_upper_hex_digit :: (fn(v : u8) -> u8)(
+  cond((v < u8(10)) => (u8(0x30) + v), true => ((u8(0x41) + v) - u8(10)))
+);
+
+// ` value`: what markdown-it's attrJoin appends to an attribute's value.
+// Not escaped here; it is written into the tag with the value it extends.
+_append_joined :: (fn(out : *ArrayList(u8), value : &String) -> unit)({
+  _ := out.*.push(u8(0x20));
+  append_string(out, value);
+});
+
+// ` key="value"`, key and value HTML-escaped
+_append_attr :: (fn(out : *ArrayList(u8), key : &String, value : &String) -> unit)({
+  _ := out.*.push(u8(0x20));
+  escape_html_string(out, key);
+  _ := out.*.push(u8(0x3D));
+  _ := out.*.push(u8(0x22));
+  escape_html_string(out, value);
+  _ := out.*.push(u8(0x22));
+});
 
 HtmlRenderer :: struct(
   // output buffer
@@ -474,7 +1289,69 @@ HtmlRenderer :: struct(
   fn_in_section : bool,
   // backref HTML for current footnote
   _fn_current_backref : String,
-  _source_line : i32 // source line for next block open (-1 = none)
+  // source line for next block open (-1 = none)
+  _source_line : i32,
+  // output buffer length right after the `</pre>` of a code-block role fence;
+  // close_list_item adds the fence's list-item break when nothing has been
+  // written since (markdown-it renders the break when the next token closes
+  // a list item)
+  _code_block_role_end : usize,
+  // Crossnote callout marker-paragraph state: 1 = the first block of the
+  // callout body continues the marker paragraph (its `<p>` carries the marker
+  // line); 2 = the marker paragraph was hidden and the next visible block
+  // needs the "\n" markdown-it's renderToken puts before a tag that follows a
+  // hidden close token; 0 = none.
+  _callout_first : i32,
+  // the callout's marker line (valid when _callout_first is 1)
+  _callout_marker_line : i32,
+  // The callout's marker paragraph is inline-parsed from the marker line on,
+  // and crossnote keeps only the inline tokens after its first line break
+  // (callout.ts slices the paragraph's children there). While _slice_active,
+  // close_paragraph removes the output written since _slice_from up to
+  // _slice_break, the buffer end after the first softbreak or hardbreak
+  // (equal to _slice_from until one is seen). _slice_p_start is where the
+  // paragraph's own tag begins.
+  _slice_active : bool,
+  _slice_from : usize,
+  _slice_break : usize,
+  _slice_p_start : usize,
+  // Byte ranges an ![@embedding] widget appended (its rendered HTML): the
+  // tight-list compaction copies them verbatim, it only rewrites the block
+  // parser's own paragraph tags
+  widget_spans : ArrayList(BufSpan),
+  // Buffer position of the heading open tag's attribute spot: right after
+  // the tag name, before a data-source-line attribute (-1 = not in a heading
+  // that takes curly-bracket attributes). The curly pass splices the
+  // heading's `{ … }` attributes in there after the inline parse, which is
+  // where markdown-it's render-time attrSet puts its data-source-line: after
+  // them.
+  attr_insert_pos : i32,
+  // The curly-bracket attributes the inline render hands the next
+  // open_link/open_image: the curly pass's parsed list. Consumed (or
+  // dropped) by that call; _attrs_len >= 0 says a bundle is waiting.
+  _pending_attrs : BlockAttributes,
+  _attrs_len : i32,
+  // The waiting bundle laid out for the tag being opened, as markdown-it's
+  // attrJoin leaves it: what extends the href or the src, and what extends
+  // the title (escaped bytes, each with its leading space), and
+  // ` key="value" …` for every other attribute
+  _url_join : ArrayList(u8),
+  _title_join : ArrayList(u8),
+  _other_attrs : ArrayList(u8),
+  // The written value of a `title` attribute, for an image's title
+  _title_value : String,
+  // An image's attribute bytes, saved from open to close (the tag is
+  // completed in close_image, after the title)
+  _img_attrs : ArrayList(u8),
+  // Renders the markdown of an ![@embedding] widget's decoded text. The
+  // top-level parser fills this; the default renders nothing.
+  markdown_renderer : (fn(src : &String, options : &Options) -> String)
+);
+
+// The default markdown_renderer: an embedding that never reached
+// markdown_to_html has nothing to re-render into
+_no_markdown_renderer :: (fn(src : &String, options : &Options) -> String)(
+  String.new()
 );
 
 impl(
@@ -504,7 +1381,24 @@ impl(
       fn_inline_ends : ArrayList(i32).new(),
       fn_in_section : false,
       _fn_current_backref : ``,
-      _source_line : (i32(0) - i32(1))
+      _source_line : (i32(0) - i32(1)),
+      _code_block_role_end : usize(0),
+      _callout_first : i32(0),
+      _callout_marker_line : (i32(0) - i32(1)),
+      _slice_active : false,
+      _slice_from : usize(0),
+      _slice_break : usize(0),
+      _slice_p_start : usize(0),
+      attr_insert_pos : (i32(0) - i32(1)),
+      widget_spans : ArrayList(BufSpan).new(),
+      _pending_attrs : new_block_attributes(),
+      _attrs_len : (i32(0) - i32(1)),
+      _url_join : ArrayList(u8).new(),
+      _title_join : ArrayList(u8).new(),
+      _other_attrs : ArrayList(u8).new(),
+      _title_value : ``,
+      _img_attrs : ArrayList(u8).new(),
+      markdown_renderer : _no_markdown_renderer
     )
   }),
   // Point the renderer at the bytes the block state parses. BlockState calls
@@ -549,6 +1443,142 @@ impl(
       self.*._source_line = (i32(0) - i32(1));
     })
   ),
+  // Emit the "\n" markdown-it's renderToken puts before a visible open tag
+  // whose only neighbors since the last visible token are hidden (the callout's
+  // hidden marker paragraph). Consumes the callout state.
+  marker_para_kludge : (fn(self : *Self) -> unit)(
+    if(self.*._callout_first != i32(0), {
+      self.*.lit("\n");
+      self.*._callout_first = i32(0);
+    })
+  ),
+  // Clear the callout marker-paragraph state without emitting: raw-string
+  // renderers (blockquote and callout tags, fences, HTML blocks) never go
+  // through renderToken, so the kludge does not apply to them.
+  marker_para_clear : (fn(self : *Self) -> unit)(
+    if(self.*._callout_first != i32(0), {
+      self.*._callout_first = i32(0);
+    })
+  ),
+  // The callout's first body line continues the marker paragraph: the first
+  // `<p>` takes the marker line as its source line. Set by the callout
+  // detection in the block rule.
+  set_callout_first_para : (fn(self : *Self, marker_line : i32) -> unit)({
+    self.*._callout_first = i32(1);
+    self.*._callout_marker_line = marker_line;
+  }),
+  // The marker paragraph rendered hidden: the next visible block open gets
+  // renderToken's hidden-neighbor newline (marker_para_kludge).
+  set_callout_hidden_para : (fn(self : *Self) -> unit)({
+    self.*._callout_first = i32(2);
+  }),
+  // The first line break of the paragraph being sliced ends here
+  slice_break_seen : (fn(self : *Self) -> unit)({
+    if(self.*._slice_active && (self.*._slice_break == self.*._slice_from), {
+      self.*._slice_break = self.*.buf.len();
+    });
+  }),
+  // The callout's first body paragraph begins here (its tag is written):
+  // what the inline parse writes up to the first line break is the marker
+  // line's, and close_paragraph cuts it away.
+  callout_slice_start : (fn(self : *Self) -> unit)({
+    self.*._slice_from = self.*.buf.len();
+    self.*._slice_break = self.*._slice_from;
+    self.*._slice_active = true;
+  }),
+  // Drop a pending heading attribute spot (a heading whose inline content
+  // never got parsed takes no attributes)
+  cancel_heading_attrs : (fn(self : *Self) -> unit)({
+    self.*.attr_insert_pos = (i32(0) - i32(1));
+  }),
+  // Splice the curly-bracket attribute bytes ` key="value" …` into the
+  // heading open tag at the spot open_heading recorded
+  splice_heading_attrs : (fn(self : *Self, attrs_buf : *ArrayList(u8)) -> unit)({
+    (pos : usize) = usize(self.*.attr_insert_pos);
+    self.*.attr_insert_pos = (i32(0) - i32(1));
+    (n : usize) = attrs_buf.*.len();
+    if(n > usize(0), {
+      (old_len : usize) = self.*.buf.len();
+      self.*.buf.resize_with_byte(old_len + n, int(0));
+      (buf_ptr : *u8) = match(
+        self.*.buf.ptr(),
+        .Some(p) => p,
+        .None => (*u8)("")
+      );
+      // move the tail (the data-source-line attribute and the `>`) right
+      _memmove_inline(buf_ptr, pos + n, pos, old_len - pos);
+      (src_ptr : *u8) = match(
+        attrs_buf.*.ptr(),
+        .Some(p) => p,
+        .None => (*u8)("")
+      );
+      _ := unsafe(memmove((*void)(buf_ptr.add(pos)), (*void)(src_ptr), n));
+    });
+  }),
+  // Queue the curly-bracket attributes of the link or image the render is
+  // about to open
+  set_pending_attrs : (fn(self : *Self, attrs : &BlockAttributes) -> unit)({
+    self.*._pending_attrs = attrs.clone();
+    self.*._attrs_len = i32(0);
+  }),
+  // Drop the waiting bundle (the tag it was written for is not rendered)
+  drop_pending_attrs : (fn(self : *Self) -> unit)({
+    self.*._attrs_len = (i32(0) - i32(1));
+  }),
+  // Lay the waiting bundle out for an `a` (is_image false) or an `img`, as
+  // markdown-it's attrJoin leaves it on the token: a key the token already
+  // carries — href, or src, and title when there is one — extends that value
+  // with a space; every other key follows in the order written, and so does
+  // `title` when the token has none. An image's `alt` is joined onto an
+  // attribute its renderer never prints. _url_join and _title_join hold the
+  // two extensions unescaped.
+  _split_pending_attrs : (fn(self : *Self, is_image : bool, has_title : bool) -> unit)({
+    self.*._url_join.clear();
+    self.*._title_join.clear();
+    self.*._other_attrs.clear();
+    self.*._title_value = ``;
+    (href_key : &str) = "href";
+    (src_key : &str) = "src";
+    (title_key : &str) = "title";
+    (alt_key : &str) = "alt";
+    (n : usize) = self.*._pending_attrs.keys.len();
+    (mut(i) : usize) = usize(0);
+    while(i < n, {
+      (key : String) = self.*._pending_attrs.keys(i).clone();
+      (value : String) = attr_value_to_string(&self.*._pending_attrs.values(i));
+      (is_url : bool) = cond(
+        is_image => (key.as_str() == src_key.*),
+        true => (key.as_str() == href_key.*)
+      );
+      cond(
+        is_url => {
+          _append_joined(addr_of(self.*._url_join), &value);
+        },
+        (key.as_str() == title_key.*) => {
+          self.*._title_value = value;
+          if(has_title, {
+            _append_joined(addr_of(self.*._title_join), &self.*._title_value);
+          }, {
+            _append_attr(addr_of(self.*._other_attrs), &key, &self.*._title_value);
+          });
+        },
+        (is_image && (key.as_str() == alt_key.*)) => (),
+        true => {
+          _append_attr(addr_of(self.*._other_attrs), &key, &value);
+        }
+      );
+      i = (i + usize(1));
+    });
+  }),
+  // Append the laid-out ` key="value" …` bytes to the output
+  _emit_other_attrs : (fn(self : *Self) -> unit)({
+    (p : *u8) = match(
+      self.*._other_attrs.ptr(),
+      .Some(q) => q,
+      .None => (*u8)("")
+    );
+    self.*.buf.extend_from_ptr(p, self.*._other_attrs.len());
+  }),
   // Append HTML-escaped source bytes [start, end)
   escaped : (fn(self : *Self, start : i32, end : i32) -> unit)(
     escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, start, end)
@@ -814,14 +1844,60 @@ impl(
   // Block-level events
   // -------------------------------------------------------------------
   open_paragraph : (fn(self : *Self) -> unit)({
-    self.*.lit("<p");
-    self.*.source_attr();
+    if(self.*._callout_first == i32(1), {
+      // The callout's first block continues the marker paragraph: markdown-it
+      // gives the paragraph the marker line as its start, so the source line
+      // is the marker's, not the first body line's.
+      self.*._slice_p_start = self.*.buf.len();
+      self.*.lit("<p");
+      if(self.*.options.*.enable_source_map && (self.*._callout_marker_line >= i32(0)), {
+        self.*.lit(" data-source-line=\"");
+        _write_i32(addr_of(self.*.buf), self.*._callout_marker_line + i32(1));
+        _ := self.*.buf.push(u8(0x22)); // "
+      });
+      self.*._source_line = (i32(0) - i32(1));
+      self.*._callout_first = i32(0);
+    }, {
+      self.*.marker_para_kludge();
+      self.*.lit("<p");
+      self.*.source_attr();
+    });
     _ := self.*.buf.push(u8(0x3E)); // >
   }),
-  close_paragraph : (fn(self : *Self) -> unit)(
-    self.*.lit("</p>\n")
-  ),
+  close_paragraph : (fn(self : *Self) -> unit)({
+    if(self.*._slice_active, {
+      self.*._slice_active = false;
+      // what follows the first line break; without one, nothing does
+      (cut_to : usize) = cond(
+        (self.*._slice_break > self.*._slice_from) => self.*._slice_break,
+        true => self.*.buf.len()
+      );
+      (tail : usize) = (self.*.buf.len() - cut_to);
+      if(tail > usize(0), {
+        _ := unsafe(
+          memmove(
+            (*void)(self.*.buf.ptr().unwrap().add(self.*._slice_from)),
+            (*void)(self.*.buf.ptr().unwrap().add(cut_to)),
+            tail
+          )
+        );
+      });
+      self.*.buf.truncate(self.*._slice_from + tail);
+      if(tail == usize(0), {
+        // The paragraph holds nothing after the marker line: crossnote hides
+        // it. Its tag goes too, and the next visible block gets the newline
+        // renderToken puts after a hidden close token.
+        _ := self.*.buf.truncate(self.*._slice_p_start);
+        self.*._callout_first = i32(2);
+      }, {
+        self.*.lit("</p>\n");
+      });
+    }, {
+      self.*.lit("</p>\n");
+    });
+  }),
   open_heading : (fn(self : *Self, level : i32) -> unit)({
+    self.*.marker_para_kludge();
     cond(
       (level == i32(1)) => self.*.lit("<h1"),
       (level == i32(2)) => self.*.lit("<h2"),
@@ -830,6 +1906,11 @@ impl(
       (level == i32(5)) => self.*.lit("<h5"),
       true => self.*.lit("<h6")
     );
+    // The curly pass splices the heading's `{ … }` attributes right here,
+    // before the data-source-line attribute markdown-it adds at render time
+    if(self.*.options.*.enable_attributes, {
+      self.*.attr_insert_pos = i32(self.*.buf.len());
+    });
     self.*.source_attr();
     _ := self.*.buf.push(u8(0x3E)); // >
   }),
@@ -844,16 +1925,20 @@ impl(
     )
   ),
   open_blockquote : (fn(self : *Self) -> unit)({
-    self.*.lit("<blockquote");
-    self.*.source_attr();
-    self.*.lit(">\n");
+    // crossnote replaces the blockquote_open renderer rule (callout.ts), so a
+    // blockquote tag never carries data-source-line and never eats renderToken's
+    // hidden-neighbor newline
+    self.*.marker_para_clear();
+    self.*.lit("<blockquote>\n");
     // Save position after the \n to detect empty blockquotes
     self.*.bq_buf_pos = i32(self.*.buf.len());
   }),
   close_blockquote : (fn(self : *Self) -> unit)({
     // If no content was emitted since open, remove the trailing \n
     // to produce <blockquote></blockquote> instead of <blockquote>\n</blockquote>
-    if((self.*.bq_buf_pos >= i32(0)) && (i32(self.*.buf.len()) == self.*.bq_buf_pos), {
+    // (markdown-it's renderToken). With callouts on the tags are crossnote's
+    // raw strings, and the newline stays.
+    if(!self.*.options.*.enable_callout && (self.*.bq_buf_pos >= i32(0)) && (i32(self.*.buf.len()) == self.*.bq_buf_pos), {
       // Remove the \n that was added after <blockquote>
       self.*.buf.pop();
     });
@@ -861,6 +1946,7 @@ impl(
     self.*.lit("</blockquote>\n");
   }),
   open_unordered_list : (fn(self : *Self) -> unit)({
+    self.*.marker_para_kludge();
     self.*.lit("<ul");
     self.*.source_attr();
     self.*.lit(">\n");
@@ -868,25 +1954,30 @@ impl(
   close_unordered_list : (fn(self : *Self) -> unit)(
     self.*.lit("</ul>\n")
   ),
-  open_ordered_list : (fn(self : *Self, start : i32) -> unit)(
+  open_ordered_list : (fn(self : *Self, start : i32) -> unit)({
+    self.*.marker_para_kludge();
+    // attribute order matches markdown-it: the `start` attr is part of the
+    // token, data-source-line is attrSet afterwards by crossnote's sourcemap
     if(start == i32(1), {
       self.*.lit("<ol");
       self.*.source_attr();
       self.*.lit(">\n");
     }, {
-      self.*.lit("<ol");
-      self.*.source_attr();
-      self.*.lit(" start=\"");
+      self.*.lit("<ol start=\"");
       _write_i32(addr_of(self.*.buf), start);
-      self.*.lit("\">\n");
+      self.*.lit("\"");
+      self.*.source_attr();
+      self.*.lit(">\n");
     })
-  ),
+  }),
   close_ordered_list : (fn(self : *Self) -> unit)(
     self.*.lit("</ol>\n")
   ),
-  open_list_item : (fn(self : *Self) -> unit)(
-    self.*.lit("<li>\n")
-  ),
+  open_list_item : (fn(self : *Self) -> unit)({
+    self.*.lit("<li");
+    self.*.source_attr();
+    self.*.lit(">\n");
+  }),
   open_list_item_with_info : (fn(self : *Self, info : &String) -> unit)({
     // info is the marker string, e.g. "1." for ordered lists (used by markdown-it)
     self.*.lit("<li>");
@@ -895,27 +1986,30 @@ impl(
     // If the last bytes in buffer are "<li>\n", remove the trailing \n
     // This handles empty list items: <li>\n</li> → <li></li>
     (bl : usize) = self.*.buf.len();
-    if((bl >= usize(5)) &&
-      (
-        (self.*.buf(bl - usize(5)) == u8(0x3C)) &&
-          (
-            (self.*.buf(bl - usize(4)) == u8(0x6C)) &&
-              (
-                (self.*.buf(bl - usize(3)) == u8(0x69)) &&
-                  (
-                    (self.*.buf(bl - usize(2)) == u8(0x3E)) &&
-                      (self.*.buf(bl - usize(1)) == u8(0x0A))
-                  )
-              )
-          )
-      ), {
-      // Truncate the trailing \n after <li>
-      self.*.buf.truncate(bl - usize(1));
+    if(bl >= usize(5), {
+      match(
+        self.*.buf.ptr(),
+        .Some(p) => {
+          if(_buf_ends_with_open_tag(p, bl - usize(1), u8(0x6C), u8(0x69)), {
+            // Truncate the trailing \n after <li>
+            self.*.buf.truncate(bl - usize(1));
+          });
+        },
+        .None => ()
+      );
     });
+    // crossnote's code-block role renderer adds a newline after `</pre>` when
+    // the next token closes a list item — when nothing was rendered between
+    // the fence and this close
+    if((self.*._code_block_role_end != usize(0)) && (i32(self.*.buf.len()) == i32(self.*._code_block_role_end)), {
+      _ := self.*.buf.push(u8(0x0A));
+    });
+    self.*._code_block_role_end = usize(0);
     self.*.lit("</li>\n");
   }),
   // Definition list methods
   dl_open : (fn(self : *Self) -> unit)({
+    self.*.marker_para_kludge();
     self.*.lit("<dl");
     self.*.source_attr();
     self.*.lit(">\n");
@@ -939,21 +2033,16 @@ impl(
   dd_close : (fn(self : *Self) -> unit)({
     // Same pattern as close_list_item: remove trailing \n after <dd> for empty defs
     (bl : usize) = self.*.buf.len();
-    if((bl >= usize(5)) &&
-      (
-        (self.*.buf(bl - usize(5)) == u8(0x3C)) &&
-          (
-            (self.*.buf(bl - usize(4)) == u8(0x64)) &&
-              (
-                (self.*.buf(bl - usize(3)) == u8(0x64)) &&
-                  (
-                    (self.*.buf(bl - usize(2)) == u8(0x3E)) &&
-                      (self.*.buf(bl - usize(1)) == u8(0x0A))
-                  )
-              )
-          )
-      ), {
-      self.*.buf.truncate(bl - usize(1));
+    if(bl >= usize(5), {
+      match(
+        self.*.buf.ptr(),
+        .Some(p) => {
+          if(_buf_ends_with_open_tag(p, bl - usize(1), u8(0x64), u8(0x64)), {
+            self.*.buf.truncate(bl - usize(1));
+          });
+        },
+        .None => ()
+      );
     });
     self.*.lit("</dd>\n");
   }),
@@ -1047,61 +2136,113 @@ impl(
       true => self.*.lit("</div>\n")
     )
   ),
-  // Callout: > [!type] optional title — rendered from blockquote detection
-  callout_open : (fn(self : *Self, type_start : i32, type_end : i32, title_start : i32, title_end : i32, foldable : i32) -> unit)({
+  // Crossnote's `!!! type [title]` admonition — the div opens first and the
+  // caller inline-parses the title between admonition_title_open/close.
+  admonition_div_open : (fn(self : *Self, type_start : i32, type_end : i32) -> unit)({
+    self.*.marker_para_kludge();
+    self.*.lit("<div class=\"admonition ");
+    if(_is_known_admonition_type(self.*.src_ptr, type_start, type_end), {
+      self.*.push_range_lower(type_start, type_end);
+    }, {
+      self.*.lit("note");
+    });
+    self.*.lit("\"");
+    self.*.source_attr();
+    self.*.lit(">\n");
+  }),
+  admonition_title_open : (fn(self : *Self) -> unit)({
+    self.*.lit("<p class=\"admonition-title\"");
+    self.*.source_attr();
+    _ := self.*.buf.push(u8(0x3E)); // >
+  }),
+  admonition_title_close : (fn(self : *Self) -> unit)(
+    self.*.lit("</p>\n")
+  ),
+  // The default title of a crossnote admonition: the lowercased type with its
+  // first letter uppercased ("note" → "Note", "tldr" → "Tldr"); an unknown
+  // type becomes "note" first, so it renders "Note" as well.
+  admonition_default_title : (fn(self : *Self, type_start : i32, type_end : i32) -> unit)({
+    if((type_start < type_end) && _is_known_admonition_type(self.*.src_ptr, type_start, type_end), {
+      (tc : u8) = (self.*.src_ptr.add(usize(type_start))).*;
+      (lower : u8) = cond(((tc >= u8(0x41)) && (tc <= u8(0x5A))) => (tc + u8(0x20)), true => tc);
+      if((lower >= u8(0x61)) && (lower <= u8(0x7A)), {
+        self.*.buf.push(lower - u8(0x20));
+      }, {
+        self.*.buf.push(lower);
+      });
+      if((type_start + i32(1)) < type_end, {
+        self.*.push_range_lower(type_start + i32(1), type_end);
+      });
+    }, {
+      self.*.lit("Note");
+    });
+  }),
+  // Callout: > [!type] optional title — rendered from blockquote detection.
+  // crossnote builds these tags as raw strings in the blockquote renderer
+  // rule, so they carry no data-source-line and eat renderToken's
+  // hidden-neighbor newline. The caller inline-parses a custom title between
+  // callout_title_open/callout_title_close; an empty title range takes the
+  // type's default title from callout_default_title.
+  callout_div_open : (fn(self : *Self, type_start : i32, type_end : i32, foldable : i32) -> unit)({
     // foldable: 0 = not foldable, 1 = foldable open, -1 = foldable closed
+    self.*.marker_para_clear();
     if(foldable != i32(0), {
       self.*.lit("<details class=\"callout\" data-callout=\"");
       self.*.push_range_lower(type_start, type_end);
       self.*.lit("\"");
-      self.*.source_attr();
       if(foldable == i32(1), {
         self.*.lit(" open");
       });
-      self.*.lit(">\n<summary class=\"callout-title\">");
+      self.*.lit(">\n");
     }, {
       self.*.lit("<div class=\"callout\" data-callout=\"");
       self.*.push_range_lower(type_start, type_end);
-      self.*.lit("\"");
-      self.*.source_attr();
-      self.*.lit(">\n<div class=\"callout-title\">");
-    });
-    // Title content
-    if(title_start < title_end, {
-      self.*.escaped(title_start, title_end);
-    }, {
-      // Default titles — special cases first, then capitalize first letter
-      if(_src_eq_ci(self.*.src_ptr, type_start, type_end, (*u8)("tldr"), i32(4)), {
-        self.*.lit("TL;DR");
-      }, {
-        if(_src_eq_ci(self.*.src_ptr, type_start, type_end, (*u8)("faq"), i32(3)), {
-          self.*.lit("FAQ");
-        }, {
-          // Capitalize first letter of type, rest lowercase
-          (tc : u8) = (self.*.src_ptr.add(usize(type_start))).*;
-          if((tc >= u8(0x61)) && (tc <= u8(0x7A)), {
-            self.*.buf.push(tc - u8(0x20));
-          }, {
-            self.*.buf.push(tc);
-          });
-          if((type_start + i32(1)) < type_end, {
-            self.*.push_range_lower(type_start + i32(1), type_end);
-          });
-        });
-      });
-    });
-    if(foldable != i32(0), {
-      self.*.lit("</summary>\n");
-    }, {
-      self.*.lit("</div>\n");
+      self.*.lit("\">\n");
     });
   }),
-  callout_close : (fn(self : *Self, foldable : i32) -> unit)(
+  callout_title_open : (fn(self : *Self, foldable : i32) -> unit)(
     cond(
-      (foldable != i32(0)) => self.*.lit("</details>\n"),
+      (foldable != i32(0)) => self.*.lit("<summary class=\"callout-title\">"),
+      true => self.*.lit("<div class=\"callout-title\">")
+    )
+  ),
+  callout_title_close : (fn(self : *Self, foldable : i32) -> unit)(
+    cond(
+      (foldable != i32(0)) => self.*.lit("</summary>\n"),
       true => self.*.lit("</div>\n")
     )
   ),
+  // Default callout titles — crossnote's _calloutTitleMap: TL;DR and FAQ are
+  // special, every other type capitalizes its first letter.
+  callout_default_title : (fn(self : *Self, type_start : i32, type_end : i32) -> unit)({
+    if(_src_eq_ci(self.*.src_ptr, type_start, type_end, (*u8)("tldr"), i32(4)), {
+      self.*.lit("TL;DR");
+    }, {
+      if(_src_eq_ci(self.*.src_ptr, type_start, type_end, (*u8)("faq"), i32(3)), {
+        self.*.lit("FAQ");
+      }, {
+        // Capitalize first letter of type, rest lowercase
+        (tc : u8) = (self.*.src_ptr.add(usize(type_start))).*;
+        if((tc >= u8(0x61)) && (tc <= u8(0x7A)), {
+          self.*.buf.push(tc - u8(0x20));
+        }, {
+          self.*.buf.push(tc);
+        });
+        if((type_start + i32(1)) < type_end, {
+          self.*.push_range_lower(type_start + i32(1), type_end);
+        });
+      });
+    });
+  }),
+  callout_close : (fn(self : *Self, foldable : i32) -> unit)({
+    // an unconsumed marker-paragraph state (empty callout body) must not
+    // leak into the blocks that follow the callout
+    self.*._callout_first = i32(0);
+    cond(
+      (foldable != i32(0)) => self.*.lit("</details>\n"),
+      true => self.*.lit("</div>\n")
+    );
+  }),
   // -------------------------------------------------------------------
   // Footnote support
   // -------------------------------------------------------------------
@@ -1154,11 +2295,8 @@ impl(
         (mut(j) : i32) = i32(0);
         (mut(label_match) : bool) = true;
         while((j < label_len) && label_match, {
-          (a : u8) = (lp.add(usize(j))).*;
-          (b : u8) = (sp.add(usize(j))).*;
-          (al : u8) = cond(((a >= u8(0x41)) && (a <= u8(0x5A))) => (a + u8(0x20)), true => a);
-          (bl : u8) = cond(((b >= u8(0x41)) && (b <= u8(0x5A))) => (b + u8(0x20)), true => b);
-          if(al != bl, {
+          if((lp.add(usize(j))).* != (sp.add(usize(j))).*, {
+            // Labels are case-sensitive, as in markdown-it-footnote
             label_match = false;
           });
           j = (j + i32(1));
@@ -1231,32 +2369,26 @@ impl(
   fn_has_refs : (fn(self : *Self) -> bool)(
     self.*._fn_count > i32(0)
   ),
-  hr : (fn(self : *Self) -> unit)(
+  hr : (fn(self : *Self) -> unit)({
+    // `hr` is not an *_open token: crossnote's sourcemap wrapper never tags it
+    self.*.marker_para_kludge();
     cond(
-      self.*.options.*.xhtml_out => {
-        self.*.lit("<hr");
-        self.*.source_attr();
-        self.*.lit(" />\n");
-      },
-      true => {
-        self.*.lit("<hr");
-        self.*.source_attr();
-        self.*.lit(">\n");
-      }
-    )
-  ),
-  // Code block (indented code, 4-space)
+      self.*.options.*.xhtml_out => self.*.lit("<hr />\n"),
+      true => self.*.lit("<hr>\n")
+    );
+  }),
+  // Code block (indented code, 4-space) — `code_block` is not *_open either
   code_block : (fn(self : *Self, start : i32, end : i32) -> unit)({
-    self.*.lit("<pre");
-    self.*.source_attr();
-    self.*.lit("><code>");
+    self.*.marker_para_clear();
+    self.*.lit("<pre><code>");
     self.*.escaped(start, end);
     self.*.lit("</code></pre>\n");
   }),
-  // Fenced code block with optional language
+  // Fenced code block with optional language — the fence renderer is a raw
+  // string rule in crossnote, so it carries no source line
   fence : (fn(self : *Self, content_start : i32, content_end : i32, lang_start : i32, lang_end : i32) -> unit)({
+    self.*.marker_para_clear();
     self.*.lit("<pre");
-    self.*.source_attr();
     if(lang_start < lang_end, {
       self.*.lit("><code class=\"");
       self.*.push_string(&self.*.options.*.lang_prefix);
@@ -1268,8 +2400,131 @@ impl(
     self.*.escaped(content_start, content_end);
     self.*.lit("</code></pre>\n");
   }),
+  // Append source bytes [start, end) escaped as html-escaper's `escape` does
+  // (it escapes the apostrophe too, which markdown-it's escapeHtml does not)
+  escaped_escaper : (fn(self : *Self, start : i32, end : i32) -> unit)(
+    escape_html_escaper_buf(addr_of(self.*.buf), self.*.src_ptr, start, end)
+  ),
+  // -------------------------------------------------------------------
+  // crossnote's code-block role and colon-fence renderers
+  // -------------------------------------------------------------------
+  // renderCodeBlockToken (src/custom-markdown-it-features/code-fences.ts):
+  // <pre data-role="codeBlock" data-info="…" data-parsed-info="…"
+  // data-normalized-info="…">, everything escaped with html-escaper's
+  // `escape`, no <code> element. `data-source-line` is emitted only when the
+  // parsed attributes carry it (the caller typed {data-source-line="N"} into
+  // the info string); the source map keeps out of this renderer.
+  code_block_role_open : (fn(self : *Self, raw_info : &String) -> unit)({
+    (info : String) = js_trimmed(raw_info);
+    (parsed : BlockInfo) = parse_block_info(raw_info);
+    (normalized : BlockInfo) = normalize_block_info(&parsed);
+    (mut(parsed_json) : String) = block_info_json(&parsed);
+    (mut(normalized_json) : String) = block_info_json(&normalized);
+    self.*.lit("<pre data-role=\"codeBlock\" data-info=\"");
+    escape_html_escaper_string(addr_of(self.*.buf), &info);
+    self.*.lit("\" data-parsed-info=\"");
+    escape_html_escaper_string(addr_of(self.*.buf), &parsed_json);
+    self.*.lit("\" data-normalized-info=\"");
+    escape_html_escaper_string(addr_of(self.*.buf), &normalized_json);
+    // the template puts a space before the optional attribute and `>`
+    self.*.lit("\" ");
+    (dsl_idx : i32) = attrs_find(&parsed.attributes, "data-source-line");
+    if(dsl_idx >= i32(0), {
+      self.*.lit("data-source-line=\"");
+      (value : String) = attr_value_to_string(&parsed.attributes.values(usize(dsl_idx)));
+      append_string(addr_of(self.*.buf), &value);
+      self.*.lit("\"");
+    });
+    _ := self.*.buf.push(u8(0x3E)); // >
+  }),
+  // The role fence's `</pre>`: recorded so close_list_item knows whether the
+  // fence was the last thing rendered in its list item
+  code_block_role_close : (fn(self : *Self) -> unit)({
+    self.*.lit("</pre>");
+    self.*._code_block_role_end = self.*.buf.len();
+  }),
+  // crossnote's colon_div_open renderer: <div class="…" id="…"
+  // data-source-line="…" …> over the info string parsed as block info
+  colon_div_open : (fn(self : *Self, info : &String, source_line : &String, has_source_line : bool) -> unit)({
+    self.*.lit("<div");
+    (parsed : BlockInfo) = parse_block_info(info);
+    // classes: (attributes.class ?? language).toString().split(/\s+/), the
+    // empties dropped; parseBlockInfo always leaves a class key
+    mut(classes) := ArrayList(String).new();
+    (class_idx : i32) = attrs_find(&parsed.attributes, "class");
+    if(class_idx >= i32(0), {
+      match(
+        &parsed.attributes.values(usize(class_idx)),
+        .Str(s) => {
+          if(s.len() > usize(0), {
+            split_ws_classes(s, &mut classes);
+          });
+        },
+        _ => () // a non-string class crashes crossnote's `.split`
+      );
+    });
+    if(classes.len() > usize(0), {
+      mut(joined) := String.new();
+      (mut(i) : usize) = usize(0);
+      while(i < classes.len(), {
+        if(i > usize(0), {
+          joined.push_str(" ");
+        });
+        joined.push_str(classes(i).as_str());
+        i = (i + usize(1));
+      });
+      self.*.lit(" class=\"");
+      escape_html_string(addr_of(self.*.buf), &joined);
+      self.*.lit("\"");
+    });
+    (id_idx : i32) = attrs_find(&parsed.attributes, "id");
+    if(id_idx >= i32(0), {
+      match(
+        &parsed.attributes.values(usize(id_idx)),
+        .Str(s) => {
+          if(s.len() > usize(0), {
+            self.*.lit(" id=\"");
+            escape_html_string(addr_of(self.*.buf), s);
+            self.*.lit("\"");
+          });
+        },
+        other => {
+          // JS truthiness decides whether the id renders at all
+          if(_attr_is_truthy(other), {
+            (value : String) = attr_value_to_string(other);
+            self.*.lit(" id=\"");
+            escape_html_string(addr_of(self.*.buf), &value);
+            self.*.lit("\"");
+          });
+        }
+      );
+    });
+    if(has_source_line, {
+      self.*.lit(" data-source-line=\"");
+      append_string(addr_of(self.*.buf), source_line);
+      self.*.lit("\"");
+    });
+    // every other attribute in the object's key order
+    (mut(i) : usize) = usize(0);
+    while(i < parsed.attributes.keys.len(), {
+      if((parsed.attributes.keys(i).as_str() != "class") && (parsed.attributes.keys(i).as_str() != "id"), {
+        self.*.lit(" ");
+        escape_html_string(addr_of(self.*.buf), &parsed.attributes.keys(i));
+        self.*.lit("=\"");
+        (value : String) = attr_value_to_string(&parsed.attributes.values(i));
+        escape_html_string(addr_of(self.*.buf), &value);
+        self.*.lit("\"");
+      });
+      i = (i + usize(1));
+    });
+    self.*.lit(">\n");
+  }),
+  colon_div_close : (fn(self : *Self) -> unit)(
+    self.*.lit("</div>\n")
+  ),
   // Raw HTML block
   html_block : (fn(self : *Self, start : i32, end : i32) -> unit)({
+    self.*.marker_para_clear();
     self.*.raw(start, end);
     self.*.byte(u8(0x0A));
   }),
@@ -1277,6 +2532,7 @@ impl(
   // Table events
   // -------------------------------------------------------------------
   open_table : (fn(self : *Self) -> unit)({
+    self.*.marker_para_kludge();
     self.*.lit("<table");
     self.*.source_attr();
     self.*.lit(">\n");
@@ -1284,21 +2540,27 @@ impl(
   close_table : (fn(self : *Self) -> unit)(
     self.*.lit("</table>\n")
   ),
-  open_thead : (fn(self : *Self) -> unit)(
-    self.*.lit("<thead>\n")
-  ),
+  open_thead : (fn(self : *Self) -> unit)({
+    self.*.lit("<thead");
+    self.*.source_attr();
+    self.*.lit(">\n");
+  }),
   close_thead : (fn(self : *Self) -> unit)(
     self.*.lit("</thead>\n")
   ),
-  open_tbody : (fn(self : *Self) -> unit)(
-    self.*.lit("<tbody>\n")
-  ),
+  open_tbody : (fn(self : *Self) -> unit)({
+    self.*.lit("<tbody");
+    self.*.source_attr();
+    self.*.lit(">\n");
+  }),
   close_tbody : (fn(self : *Self) -> unit)(
     self.*.lit("</tbody>\n")
   ),
-  open_tr : (fn(self : *Self) -> unit)(
-    self.*.lit("<tr>\n")
-  ),
+  open_tr : (fn(self : *Self) -> unit)({
+    self.*.lit("<tr");
+    self.*.source_attr();
+    self.*.lit(">\n");
+  }),
   close_tr : (fn(self : *Self) -> unit)(
     self.*.lit("</tr>\n")
   ),
@@ -1329,7 +2591,19 @@ impl(
   // -------------------------------------------------------------------
   // Inline events
   // -------------------------------------------------------------------
+  // Render a text range. With emoji enabled, emoticon shortcuts (`:)`, `<3`,
+  // …) in the text are replaced first — crossnote's markdown-it-emoji core
+  // rule rewrites every text token after inline parsing. Image alt text is
+  // exempt: the emoji rule never descends into an image's children.
   text : (fn(self : *Self, start : i32, end : i32) -> unit)(
+    if(self.*.options.*.enable_emoji && (self.*.img_nest == i32(0)), {
+      _emit_text_with_shortcuts(self, start, end);
+    }, {
+      self.*.text_plain(start, end);
+    })
+  ),
+  // Render a text range without the shortcut scan
+  text_plain : (fn(self : *Self, start : i32, end : i32) -> unit)(
     if(self.*.abbrs.len() > usize(0), {
       self.*.escaped_abbr(start, end);
     }, {
@@ -1430,27 +2704,26 @@ impl(
       self.*.lit("</mark>");
     })
   ),
-  // Math inline: <span class="mathjax-exps">$content$</span>
-  math_inline : (fn(self : *Self, start : i32, end : i32) -> unit)({
+  // Math inline: crossnote's parseMath in its MathJax shape — the escaped
+  // `openTag content closeTag` text wrapped in
+  // <span class="mathjax-exps">…</span>
+  math_inline : (fn(self : *Self, ptr : *u8, len : i32) -> unit)({
     if(self.*.img_nest > i32(0), {
       return();
     });
-    self.*.lit("<span class=\"mathjax-exps\">$");
-    escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, start, end);
-    self.*.lit("$</span>");
+    append_mathjax_exps_text(addr_of(self.*.buf), false, ptr, len);
   }),
-  // Math block (inline context): <div class="mathjax-exps">$$content$$</div>
-  math_block : (fn(self : *Self, start : i32, end : i32) -> unit)({
+  // Math block: the same wrapper in display mode, a <div>
+  math_block : (fn(self : *Self, ptr : *u8, len : i32) -> unit)({
     if(self.*.img_nest > i32(0), {
       return();
     });
-    self.*.lit("<div class=\"mathjax-exps\">$$");
-    escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, start, end);
-    self.*.lit("$$</div>");
+    append_mathjax_exps_text(addr_of(self.*.buf), true, ptr, len);
   }),
   // Link open: <a href="..." title="...">
   open_link : (fn(self : *Self, href : &String, title : &String) -> unit)({
     if(self.*.img_nest > i32(0), {
+      self.*._attrs_len = (i32(0) - i32(1));
       return();
     });
     self.*.lit("<a href=\"");
@@ -1464,6 +2737,7 @@ impl(
   // Buffer-based: href from buf, title from String
   open_link_buf : (fn(self : *Self, href_buf : *ArrayList(u8), title : &String) -> unit)({
     if(self.*.img_nest > i32(0), {
+      self.*._attrs_len = (i32(0) - i32(1));
       return();
     });
     self.*.lit("<a href=\"");
@@ -1477,28 +2751,60 @@ impl(
   // Buffer-based: href from buf, title from raw bytes (zero-RC)
   open_link_buf_raw : (fn(self : *Self, href_buf : *ArrayList(u8), title_ptr : *u8, title_len : i32) -> unit)({
     if(self.*.img_nest > i32(0), {
+      self.*._attrs_len = (i32(0) - i32(1));
       return();
     });
     self.*.lit("<a href=\"");
     self.*.escaped_raw(href_buf);
-    if(title_len > i32(0), {
-      self.*.lit("\" title=\"");
-      escape_html_buf(addr_of(self.*.buf), title_ptr, i32(0), title_len);
+    if(self.*._attrs_len >= i32(0), {
+      // The written attributes join the href and the title, the rest follow
+      self.*._attrs_len = (i32(0) - i32(1));
+      self.*._split_pending_attrs(false, title_len > i32(0));
+      self.*.escaped_raw(addr_of(self.*._url_join));
+      if(title_len > i32(0), {
+        self.*.lit("\" title=\"");
+        escape_html_buf(addr_of(self.*.buf), title_ptr, i32(0), title_len);
+        self.*.escaped_raw(addr_of(self.*._title_join));
+      });
+      self.*.byte(u8(0x22)); // "
+      self.*._emit_other_attrs();
+      self.*.lit(">");
+    }, {
+      if(title_len > i32(0), {
+        self.*.lit("\" title=\"");
+        escape_html_buf(addr_of(self.*.buf), title_ptr, i32(0), title_len);
+      });
+      self.*.lit("\">");
     });
-    self.*.lit("\">");
   }),
   // Buffer-based: href from buf, title from buf
   open_link_raw : (fn(self : *Self, href_buf : *ArrayList(u8), title_buf : *ArrayList(u8)) -> unit)({
     if(self.*.img_nest > i32(0), {
+      self.*._attrs_len = (i32(0) - i32(1));
       return();
     });
     self.*.lit("<a href=\"");
     self.*.escaped_raw(href_buf);
-    if(title_buf.*.len() > usize(0), {
-      self.*.lit("\" title=\"");
-      self.*.escaped_raw(title_buf);
+    if(self.*._attrs_len >= i32(0), {
+      // The written attributes join the href and the title, the rest follow
+      self.*._attrs_len = (i32(0) - i32(1));
+      self.*._split_pending_attrs(false, title_buf.*.len() > usize(0));
+      self.*.escaped_raw(addr_of(self.*._url_join));
+      if(title_buf.*.len() > usize(0), {
+        self.*.lit("\" title=\"");
+        self.*.escaped_raw(title_buf);
+        self.*.escaped_raw(addr_of(self.*._title_join));
+      });
+      self.*.byte(u8(0x22)); // "
+      self.*._emit_other_attrs();
+      self.*.lit(">");
+    }, {
+      if(title_buf.*.len() > usize(0), {
+        self.*.lit("\" title=\"");
+        self.*.escaped_raw(title_buf);
+      });
+      self.*.lit("\">");
     });
-    self.*.lit("\">");
   }),
   close_link : (fn(self : *Self) -> unit)(
     if(self.*.img_nest == i32(0), {
@@ -1511,6 +2817,7 @@ impl(
   // When img_nest > 0, we're inside another image's alt text — suppress the tag,
   // but still increment nest so we track depth properly.
   open_image : (fn(self : *Self, src : &String, title : &String) -> unit)({
+    self.*._attrs_len = (i32(0) - i32(1));
     if(self.*.img_nest > i32(0), {
       self.*.img_nest = (self.*.img_nest + i32(1));
       return();
@@ -1524,6 +2831,7 @@ impl(
   }),
   // Buffer-based: src from buf, title from String
   open_image_buf : (fn(self : *Self, src_buf : *ArrayList(u8), title : &String) -> unit)({
+    self.*._attrs_len = (i32(0) - i32(1));
     if(self.*.img_nest > i32(0), {
       self.*.img_nest = (self.*.img_nest + i32(1));
       return();
@@ -1537,39 +2845,79 @@ impl(
   }),
   // Buffer-based: src from buf, title from raw bytes (zero-RC)
   open_image_buf_raw : (fn(self : *Self, src_buf : *ArrayList(u8), title_ptr : *u8, title_len : i32) -> unit)({
+    // Take the queued attributes off the books either way: a nested image's
+    // bundle belongs to no one, a top one is kept for close_image
+    (mut(keep_attrs) : bool) = false;
+    if((self.*.img_nest == i32(0)) && (self.*._attrs_len >= i32(0)), {
+      keep_attrs = true;
+    });
+    self.*._attrs_len = (i32(0) - i32(1));
     if(self.*.img_nest > i32(0), {
       self.*.img_nest = (self.*.img_nest + i32(1));
       return();
     });
+    self.*._img_attrs.clear();
+    // The written attributes: one joins the src, one joins the title (kept
+    // for close_image in img_title), the rest are the tag's last attributes
+    (mut(title_bytes) : ArrayList(u8)) = ArrayList(u8).new();
+    if(title_len > i32(0), {
+      title_bytes.extend_from_ptr(title_ptr, usize(title_len));
+    });
+    if(keep_attrs, {
+      self.*._split_pending_attrs(true, title_len > i32(0));
+      self.*._img_attrs = self.*._other_attrs.clone();
+    });
     self.*.lit("<img src=\"");
     self.*.escaped_raw(src_buf);
+    if(keep_attrs, {
+      self.*.escaped_raw(addr_of(self.*._url_join));
+    });
     self.*.lit("\" alt=\"");
     // Store title as String for close_image (images are rare, so allocation is fine)
-    if(title_len > i32(0), {
-      (mut(title_bytes) : ArrayList(u8)) = ArrayList(u8).with_capacity(usize(title_len));
-      title_bytes.extend_from_ptr(title_ptr, usize(title_len));
-      self.*.img_title = String.from_bytes(title_bytes);
-    }, {
-      self.*.img_title = ``;
+    if(keep_attrs && (title_bytes.len() > usize(0)) && (self.*._title_value.len() > usize(0)), {
+      _ := title_bytes.push(u8(0x20));
+      append_string(addr_of(title_bytes), &self.*._title_value);
     });
+    self.*.img_title = String.from_bytes(title_bytes);
     self.*.img_nest = (self.*.img_nest + i32(1));
   }),
   // Buffer-based: src from buf, title from buf
   open_image_raw : (fn(self : *Self, src_buf : *ArrayList(u8), title_buf : *ArrayList(u8)) -> unit)({
+    // Take the queued attributes off the books either way: a nested image's
+    // bundle belongs to no one, a top one is kept for close_image
+    (mut(keep_attrs) : bool) = false;
+    if((self.*.img_nest == i32(0)) && (self.*._attrs_len >= i32(0)), {
+      keep_attrs = true;
+    });
+    self.*._attrs_len = (i32(0) - i32(1));
     if(self.*.img_nest > i32(0), {
       self.*.img_nest = (self.*.img_nest + i32(1));
       return();
     });
-    self.*.lit("<img src=\"");
-    self.*.escaped_raw(src_buf);
-    self.*.lit("\" alt=\"");
-    // Must copy title into String for close_image (images are rare)
-    (mut(title_bytes) : ArrayList(u8)) = ArrayList(u8).with_capacity(title_buf.*.len());
+    self.*._img_attrs.clear();
+    // The written attributes: one joins the src, one joins the title (kept
+    // for close_image in img_title), the rest are the tag's last attributes
+    (mut(title_bytes) : ArrayList(u8)) = ArrayList(u8).new();
     match(
       title_buf.*.ptr(),
       .Some(p) => title_bytes.extend_from_ptr(p, title_buf.*.len()),
       .None => ()
     );
+    if(keep_attrs, {
+      self.*._split_pending_attrs(true, title_bytes.len() > usize(0));
+      self.*._img_attrs = self.*._other_attrs.clone();
+    });
+    self.*.lit("<img src=\"");
+    self.*.escaped_raw(src_buf);
+    if(keep_attrs, {
+      self.*.escaped_raw(addr_of(self.*._url_join));
+    });
+    self.*.lit("\" alt=\"");
+    // Must copy title into String for close_image (images are rare)
+    if(keep_attrs && (title_bytes.len() > usize(0)) && (self.*._title_value.len() > usize(0)), {
+      _ := title_bytes.push(u8(0x20));
+      append_string(addr_of(title_bytes), &self.*._title_value);
+    });
     self.*.img_title = String.from_bytes(title_bytes);
     self.*.img_nest = (self.*.img_nest + i32(1));
   }),
@@ -1582,12 +2930,29 @@ impl(
       self.*.lit("\" title=\"");
       self.*.escaped_string(&self.*.img_title);
     });
-    cond(
-      self.*.options.*.xhtml_out => self.*.lit("\" />"),
-      true => self.*.lit("\">")
-    );
+    if(self.*._img_attrs.len() > usize(0), {
+      // Close the quote the alt or the title left open, add the attributes,
+      // then finish the tag without the extra quote
+      self.*.byte(u8(0x22)); // "
+      (attrs_ptr : ?*u8) = self.*._img_attrs.ptr();
+      match(
+        attrs_ptr,
+        .Some(p) => self.*.buf.extend_from_ptr(p, self.*._img_attrs.len()),
+        .None => ()
+      );
+      self.*._img_attrs.clear();
+      cond(
+        self.*.options.*.xhtml_out => self.*.lit(" />"),
+        true => self.*.lit(">")
+      );
+    }, {
+      cond(
+        self.*.options.*.xhtml_out => self.*.lit("\" />"),
+        true => self.*.lit("\">")
+      );
+    });
   }),
-  softbreak : (fn(self : *Self) -> unit)(
+  softbreak : (fn(self : *Self) -> unit)({
     cond(
       (self.*.img_nest > i32(0)) => self.*.lit("\n"),
       self.*.options.*.breaks => cond(
@@ -1595,15 +2960,17 @@ impl(
         true => self.*.lit("<br>\n")
       ),
       true => self.*.lit("\n")
-    )
-  ),
-  hardbreak : (fn(self : *Self) -> unit)(
+    );
+    self.*.slice_break_seen();
+  }),
+  hardbreak : (fn(self : *Self) -> unit)({
     cond(
       (self.*.img_nest > i32(0)) => self.*.lit("\n"),
       self.*.options.*.xhtml_out => self.*.lit("<br />\n"),
       true => self.*.lit("<br>\n")
-    )
-  ),
+    );
+    self.*.slice_break_seen();
+  }),
   html_inline : (fn(self : *Self, start : i32, end : i32) -> unit)(
     if(self.*.img_nest > i32(0), {
       // Inside image alt text — render HTML tags as escaped text
@@ -1676,9 +3043,28 @@ impl(
   // Emoji — :shortname: → Unicode emoji character
   // Decode at render time (same approach as entity)
   emoji : (fn(self : *Self, start : i32, end : i32) -> unit)({
+    // Inside image alt text the shortcode stays as written: the emoji rule
+    // never descends into an image's children
+    if(self.*.img_nest > i32(0), {
+      self.*.raw(start, end);
+      return();
+    });
     // Name is between the colons: start+1 to end-1
     (name_ptr : *u8) = self.*.src_ptr.add(usize(start + i32(1)));
     (name_len : i32) = (end - start - i32(2));
+    // A Font Awesome name becomes an <i> icon (crossnote's emoji.ts renderer)
+    if(is_fontawesome(name_ptr, name_len), {
+      self.*.lit("<i class=\"");
+      if(is_fontawesome_brand(name_ptr, name_len), {
+        self.*.lit("fa-brands");
+      }, {
+        self.*.lit("fa-solid");
+      });
+      self.*.lit(" ");
+      self.*.raw(start + i32(1), end - i32(1));
+      self.*.lit("\" aria-hidden=\"true\"></i>");
+      return();
+    });
     self.*.entity_buf.clear();
     if(lookup_emoji(name_ptr, name_len, addr_of(self.*.entity_buf)), {
       // Output emoji bytes directly (no HTML escaping needed for Unicode chars)
@@ -1692,6 +3078,21 @@ impl(
       self.*.raw(start, end);
     });
   }),
+  // Inline #tag — <a class="tag" data-tag="…" href="tag://…">#…</a>
+  // Dropped inside image alt text: markdown-it's renderInlineAsText skips a
+  // tag token, so the whole `#name` vanishes from the alt.
+  tag : (fn(self : *Self, start : i32, end : i32) -> unit)({
+    if(self.*.img_nest > i32(0), {
+      return();
+    });
+    self.*.lit("<a class=\"tag\" data-tag=\"");
+    self.*.escaped(start, end);
+    self.*.lit("\" href=\"tag://");
+    _encode_uri_component(addr_of(self.*.buf), self.*.src_ptr, start, end);
+    self.*.lit("\">#");
+    self.*.escaped(start, end);
+    self.*.lit("</a>");
+  }),
   // Wikilink — [[target]] or [[target|display text]]
   wikilink : (fn(self : *Self, href_start : i32, href_end : i32, display_start : i32, display_end : i32) -> unit)({
     self.*.lit("<a href=\"");
@@ -1700,39 +3101,56 @@ impl(
     escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, display_start, display_end);
     self.*.lit("</a>");
   }),
+  // Wikilink whose display text the parser transformed (the | side picked
+  // and trimmed, or the " > " formatting of a target without an alias) —
+  // the bytes live in the inline state's string buffer
+  wikilink_stored : (fn(self : *Self, href_start : i32, href_end : i32, display_ptr : *u8, display_len : i32) -> unit)({
+    self.*.lit("<a href=\"");
+    escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, href_start, href_end);
+    self.*.lit("\" class=\"wikilink\">");
+    escape_html_buf(addr_of(self.*.buf), display_ptr, i32(0), display_len);
+    self.*.lit("</a>");
+  }),
   critic_markup : (fn(self : *Self, markup_char : u8, info_start : i32, info_end : i32, title_start : i32, title_end : i32) -> unit)({
     (m : i32) = i32(markup_char);
+    // CriticMarkup content is emitted raw — never inline-parsed, never
+    // HTML-escaped (crossnote's critic-markup.ts renderer).
     cond(
       // {++text++} → <ins>text</ins>
       (m == i32(0x2B)) => {
         self.*.lit("<ins>");
-        escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, info_start, info_end);
+        self.*.raw(info_start, info_end);
         self.*.lit("</ins>");
       },
       // {--text--} → <del>text</del>
       (m == i32(0x2D)) => {
         self.*.lit("<del>");
-        escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, info_start, info_end);
+        self.*.raw(info_start, info_end);
         self.*.lit("</del>");
       },
-      // {~~old~>new~~} → <del>old</del><ins>new</ins>
+      // {~~old~>new~~} → <del>old</del><ins>new</ins>;
+      // title_start = -1: the content did not split into exactly two parts
       (m == i32(0x7E)) => {
-        self.*.lit("<del>");
-        escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, info_start, info_end);
-        self.*.lit("</del><ins>");
-        escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, title_start, title_end);
-        self.*.lit("</ins>");
+        if(title_start < i32(0), {
+          self.*.lit("<code>Error: ~> not found.</code>");
+        }, {
+          self.*.lit("<del>");
+          self.*.raw(info_start, info_end);
+          self.*.lit("</del><ins>");
+          self.*.raw(title_start, title_end);
+          self.*.lit("</ins>");
+        });
       },
       // {==text==} → <mark>text</mark>
       (m == i32(0x3D)) => {
         self.*.lit("<mark>");
-        escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, info_start, info_end);
+        self.*.raw(info_start, info_end);
         self.*.lit("</mark>");
       },
       // {>>text<<} → <span style="display:none">text</span>
       (m == i32(0x3E)) => {
         self.*.lit("<span style=\"display:none\">");
-        escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, info_start, info_end);
+        self.*.raw(info_start, info_end);
         self.*.lit("</span>");
       },
       true => ()
@@ -1753,489 +3171,89 @@ impl(
   // Only removes direct-child paragraphs of list items (at the correct nesting level).
   // Tracks nesting depth so paragraphs inside blockquotes/sublists are preserved.
   // Uses in-place compaction: two-pointer scan over [from_pos, end) only.
-  mark_tight_paragraphs : (fn(self : *Self, from_pos : usize) -> unit)({
+  mark_tight_paragraphs : (fn(self : *Self, from_pos : usize) -> unit)(
+    _compact_tight_range(self, from_pos, self.*.buf.len())
+  ),
+  // Like mark_tight_paragraphs, but bounded to [from_pos, to_pos): the bytes
+  // after to_pos are preserved (moved down if the range compacted). Used to
+  // tighten a single <dd> while leaving the rest of the document alone.
+  mark_tight_paragraphs_range : (fn(self : *Self, from_pos : usize, to_pos : usize) -> unit)(
+    _compact_tight_range(self, from_pos, to_pos)
+  ),
+  // Decide whether a <dd>'s rendered bytes [from_pos, to_pos) hold exactly one
+  // top-level block and that block is a paragraph (markdown-it-deflist's
+  // markTightParagraph hides the paragraph only then). Block candidates are
+  // counted at nesting depth 0. Inline HTML made of non-block tags (<b>,
+  // <span>) stays inside the paragraph and does not count; a block-level tag
+  // used inline (<div>x</div> in text) does count — bytes alone cannot tell
+  // the two apart, and the block reading is the one containers need.
+  dd_single_paragraph : (fn(self : *Self, from_pos : usize, to_pos : usize) -> bool)({
     (src_buf : *ArrayList(u8)) = addr_of(self.*.buf);
     (total : usize) = src_buf.*.len();
-    if(total <= from_pos, {
-      return();
+    if((to_pos > total) || (from_pos >= to_pos), {
+      return(false);
     });
-
     (maybe_ptr : Option(*u8)) = src_buf.*.ptr();
     if(maybe_ptr.is_none(), {
-      return();
+      return(false);
     });
     (s : *u8) = maybe_ptr.unwrap();
-
-    // In-place compaction: read from `ri`, write to `wi`, both start at from_pos
-    (mut(ri) : usize) = from_pos;
-    (mut(wi) : usize) = from_pos;
     (mut(depth) : i32) = i32(0);
-
-    while(ri < total, {
+    (mut(count_p) : i32) = i32(0);
+    (mut(count_other) : i32) = i32(0);
+    (mut(ri) : usize) = from_pos;
+    while(ri < to_pos, {
       (ch : u8) = (s.add(ri)).*;
-      (remaining : usize) = (total - ri);
-
-      // --- Depth tracking tags (copy in-place) ---
-      if(
-        ch == u8(0x3C),
-        // </blockquote>\n = 14 bytes: 0x3C 2F 62 6C 6F 63 6B 71 75 6F 74 65 3E 0A
-        if((remaining >= usize(14)) &&
-          (
-            ((s.add(ri + usize(1))).* == u8(0x2F)) &&
-              (
-                ((s.add(ri + usize(2))).* == u8(0x62)) &&
-                  (
-                    ((s.add(ri + usize(3))).* == u8(0x6C)) &&
-                      (
-                        ((s.add(ri + usize(4))).* == u8(0x6F)) &&
-                          (
-                            ((s.add(ri + usize(5))).* == u8(0x63)) &&
-                              (
-                                ((s.add(ri + usize(6))).* == u8(0x6B)) &&
-                                  (
-                                    ((s.add(ri + usize(7))).* == u8(0x71)) &&
-                                      (
-                                        ((s.add(ri + usize(8))).* == u8(0x75)) &&
-                                          (
-                                            ((s.add(ri + usize(9))).* == u8(0x6F)) &&
-                                              (
-                                                ((s.add(ri + usize(10))).* == u8(0x74)) &&
-                                                  (
-                                                    ((s.add(ri + usize(11))).* == u8(0x65)) &&
-                                                      ((s.add(ri + usize(12))).* == u8(0x3E))
-                                                  )
-                                              )
-                                          )
-                                      )
-                                  )
-                              )
-                          )
-                      )
-                  )
-              )
-          ), {
-          depth = (depth - i32(1));
-          _memmove_inline(s, wi, ri, usize(14));
-          ri = (ri + usize(14));
-          wi = (wi + usize(14));
-        }, if((remaining >= usize(12)) &&
-          (
-            ((s.add(ri + usize(1))).* == u8(0x62)) &&
-              (
-                ((s.add(ri + usize(2))).* == u8(0x6C)) &&
-                  (
-                    ((s.add(ri + usize(3))).* == u8(0x6F)) &&
-                      (
-                        ((s.add(ri + usize(4))).* == u8(0x63)) &&
-                          (
-                            ((s.add(ri + usize(5))).* == u8(0x6B)) &&
-                              (
-                                ((s.add(ri + usize(6))).* == u8(0x71)) &&
-                                  (
-                                    ((s.add(ri + usize(7))).* == u8(0x75)) &&
-                                      (
-                                        ((s.add(ri + usize(8))).* == u8(0x6F)) &&
-                                          (
-                                            ((s.add(ri + usize(9))).* == u8(0x74)) &&
-                                              ((s.add(ri + usize(10))).* == u8(0x65))
-                                          )
-                                      )
-                                  )
-                              )
-                          )
-                      )
-                  )
-              )
-          ), {
-          // <blockquote...>\n — flexible match with optional attributes
-          (bq_tag_extra : usize) = _scan_tag_end(s, ri + usize(11), total);
-          if(bq_tag_extra > usize(0), {
-            (bq_tag_len : usize) = (usize(11) + bq_tag_extra);
-            // Check for \n after >
-            (bq_total : usize) = cond(
-              (((ri + bq_tag_len) < total) && ((s.add(ri + bq_tag_len)).* == u8(0x0A))) => (bq_tag_len + usize(1)),
-              true => bq_tag_len
-            );
-            depth = (depth + i32(1));
-            _memmove_inline(s, wi, ri, bq_total);
-            ri = (ri + bq_total);
-            wi = (wi + bq_total);
-          }, {
-            (s.add(wi)).* = ch;
-            ri = (ri + usize(1));
-            wi = (wi + usize(1));
-          });
-        }, if((remaining >= usize(5)) &&
-          (
-            ((s.add(ri + usize(1))).* == u8(0x2F)) &&
-              (
-                ((s.add(ri + usize(2))).* == u8(0x6F)) &&
-                  (
-                    ((s.add(ri + usize(3))).* == u8(0x6C)) &&
-                      ((s.add(ri + usize(4))).* == u8(0x3E))
-                  )
-              )
-          ), {
-          // </ol>
-          depth = (depth - i32(1));
-          _memmove_inline(s, wi, ri, usize(5));
-          ri = (ri + usize(5));
-          wi = (wi + usize(5));
-        }, if((remaining >= usize(5)) &&
-          (
-            ((s.add(ri + usize(1))).* == u8(0x2F)) &&
-              (
-                ((s.add(ri + usize(2))).* == u8(0x75)) &&
-                  (
-                    ((s.add(ri + usize(3))).* == u8(0x6C)) &&
-                      ((s.add(ri + usize(4))).* == u8(0x3E))
-                  )
-              )
-          ), {
-          // </ul>
-          depth = (depth - i32(1));
-          _memmove_inline(s, wi, ri, usize(5));
-          ri = (ri + usize(5));
-          wi = (wi + usize(5));
-        }, if((remaining >= usize(4)) &&
-          (
-            ((s.add(ri + usize(1))).* == u8(0x6F)) &&
-              ((s.add(ri + usize(2))).* == u8(0x6C))
-          ), {
-          // <ol...> — flexible match with optional attributes
-          (ol_tag_extra : usize) = _scan_tag_end(s, ri + usize(3), total);
-          if(ol_tag_extra > usize(0), {
-            (ol_tag_len : usize) = (usize(3) + ol_tag_extra);
-            // Check for \n after >
-            (ol_total : usize) = cond(
-              (((ri + ol_tag_len) < total) && ((s.add(ri + ol_tag_len)).* == u8(0x0A))) => (ol_tag_len + usize(1)),
-              true => ol_tag_len
-            );
-            depth = (depth + i32(1));
-            _memmove_inline(s, wi, ri, ol_total);
-            ri = (ri + ol_total);
-            wi = (wi + ol_total);
-          }, {
-            (s.add(wi)).* = ch;
-            ri = (ri + usize(1));
-            wi = (wi + usize(1));
-          });
-        }, if((remaining >= usize(4)) &&
-          (
-            ((s.add(ri + usize(1))).* == u8(0x75)) &&
-              ((s.add(ri + usize(2))).* == u8(0x6C))
-          ), {
-          // <ul...> — flexible match with optional attributes
-          (ul_tag_extra : usize) = _scan_tag_end(s, ri + usize(3), total);
-          if(ul_tag_extra > usize(0), {
-            (ul_tag_len : usize) = (usize(3) + ul_tag_extra);
-            (ul_total : usize) = cond(
-              (((ri + ul_tag_len) < total) && ((s.add(ri + ul_tag_len)).* == u8(0x0A))) => (ul_tag_len + usize(1)),
-              true => ul_tag_len
-            );
-            depth = (depth + i32(1));
-            _memmove_inline(s, wi, ri, ul_total);
-            ri = (ri + ul_total);
-            wi = (wi + ul_total);
-          }, {
-            (s.add(wi)).* = ch;
-            ri = (ri + usize(1));
-            wi = (wi + usize(1));
-          });
-        }, if((remaining >= usize(5)) &&
-          (
-            ((s.add(ri + usize(1))).* == u8(0x2F)) &&
-              (
-                ((s.add(ri + usize(2))).* == u8(0x64)) &&
-                  (
-                    ((s.add(ri + usize(3))).* == u8(0x6C)) &&
-                      ((s.add(ri + usize(4))).* == u8(0x3E))
-                  )
-              )
-          ), {
-          // </dl>
-          depth = (depth - i32(1));
-          _memmove_inline(s, wi, ri, usize(5));
-          ri = (ri + usize(5));
-          wi = (wi + usize(5));
-        }, if((remaining >= usize(4)) &&
-          (
-            ((s.add(ri + usize(1))).* == u8(0x64)) &&
-              ((s.add(ri + usize(2))).* == u8(0x6C))
-          ), {
-          // <dl...> — flexible match with optional attributes
-          (dl_tag_extra : usize) = _scan_tag_end(s, ri + usize(3), total);
-          if(dl_tag_extra > usize(0), {
-            (dl_tag_len : usize) = (usize(3) + dl_tag_extra);
-            (dl_total : usize) = cond(
-              (((ri + dl_tag_len) < total) && ((s.add(ri + dl_tag_len)).* == u8(0x0A))) => (dl_tag_len + usize(1)),
-              true => dl_tag_len
-            );
-            depth = (depth + i32(1));
-            _memmove_inline(s, wi, ri, dl_total);
-            ri = (ri + dl_total);
-            wi = (wi + dl_total);
-          }, {
-            (s.add(wi)).* = ch;
-            ri = (ri + usize(1));
-            wi = (wi + usize(1));
-          });
-        }, if((remaining >= usize(6)) &&
-          (
-            ((s.add(ri + usize(1))).* == u8(0x2F)) &&
-              (
-                ((s.add(ri + usize(2))).* == u8(0x70)) &&
-                  (
-                    ((s.add(ri + usize(3))).* == u8(0x72)) &&
-                      (
-                        ((s.add(ri + usize(4))).* == u8(0x65)) &&
-                          ((s.add(ri + usize(5))).* == u8(0x3E))
-                      )
-                  )
-              )
-          ), {
-          // </pre>
-          depth = (depth - i32(1));
-          _memmove_inline(s, wi, ri, usize(6));
-          ri = (ri + usize(6));
-          wi = (wi + usize(6));
-        }, if((remaining >= usize(5)) &&
-          (
-            ((s.add(ri + usize(1))).* == u8(0x70)) &&
-              (
-                ((s.add(ri + usize(2))).* == u8(0x72)) &&
-                  ((s.add(ri + usize(3))).* == u8(0x65))
-              )
-          ), {
-          // <pre...> — flexible match with optional attributes
-          (pre_tag_extra : usize) = _scan_tag_end(s, ri + usize(4), total);
-          if(pre_tag_extra > usize(0), {
-            (pre_tag_len : usize) = (usize(4) + pre_tag_extra);
-            depth = (depth + i32(1));
-            _memmove_inline(s, wi, ri, pre_tag_len);
-            ri = (ri + pre_tag_len);
-            wi = (wi + pre_tag_len);
-          }, {
-            (s.add(wi)).* = ch;
-            ri = (ri + usize(1));
-            wi = (wi + usize(1));
-          });
+      if(ch != u8(0x3C), {
+        ri = (ri + usize(1));
+      }, {
+        (after_lt : usize) = (ri + usize(1));
+        if(after_lt >= to_pos, {
+          ri = (ri + usize(1));
         }, {
-          // --- Paragraph removal at depth 0 ---
-          // Check for </p>\n</li> (10 bytes) — replace with just </li> (5 bytes)
-          if((depth == i32(0)) && (remaining >= usize(10)) &&
-            (
-              ((s.add(ri + usize(1))).* == u8(0x2F)) &&
-                (
-                  ((s.add(ri + usize(2))).* == u8(0x70)) &&
-                    (
-                      ((s.add(ri + usize(3))).* == u8(0x3E)) &&
-                        (
-                          ((s.add(ri + usize(4))).* == u8(0x0A)) &&
-                            (
-                              ((s.add(ri + usize(5))).* == u8(0x3C)) &&
-                                (
-                                  ((s.add(ri + usize(6))).* == u8(0x2F)) &&
-                                    (
-                                      ((s.add(ri + usize(7))).* == u8(0x6C)) &&
-                                        (
-                                          ((s.add(ri + usize(8))).* == u8(0x69)) &&
-                                            ((s.add(ri + usize(9))).* == u8(0x3E))
-                                        )
-                                    )
-                                )
-                            )
-                        )
-                    )
-                )
-            ), {
-            // Copy </li> (from ri+5, 5 bytes)
-            _memmove_inline(s, wi, ri + usize(5), usize(5));
-            ri = (ri + usize(10));
-            wi = (wi + usize(5));
-          }, if((depth == i32(0)) && (remaining >= usize(10)) &&
-            (
-              ((s.add(ri + usize(1))).* == u8(0x2F)) &&
-                (
-                  ((s.add(ri + usize(2))).* == u8(0x70)) &&
-                    (
-                      ((s.add(ri + usize(3))).* == u8(0x3E)) &&
-                        (
-                          ((s.add(ri + usize(4))).* == u8(0x0A)) &&
-                            (
-                              ((s.add(ri + usize(5))).* == u8(0x3C)) &&
-                                (
-                                  ((s.add(ri + usize(6))).* == u8(0x2F)) &&
-                                    (
-                                      ((s.add(ri + usize(7))).* == u8(0x64)) &&
-                                        (
-                                          ((s.add(ri + usize(8))).* == u8(0x64)) &&
-                                            ((s.add(ri + usize(9))).* == u8(0x3E))
-                                        )
-                                    )
-                                )
-                            )
-                        )
-                    )
-                )
-            ), {
-            // </p>\n</dd> → copy </dd> (from ri+5, 5 bytes)
-            _memmove_inline(s, wi, ri + usize(5), usize(5));
-            ri = (ri + usize(10));
-            wi = (wi + usize(5));
-          }, if((depth == i32(0)) && (remaining >= usize(5)) &&
-            (
-              ((s.add(ri + usize(1))).* == u8(0x2F)) &&
-                (
-                  ((s.add(ri + usize(2))).* == u8(0x70)) &&
-                    (
-                      ((s.add(ri + usize(3))).* == u8(0x3E)) &&
-                        ((s.add(ri + usize(4))).* == u8(0x0A))
-                    )
-                )
-            ), {
-            // </p>\n → just \n
-            (s.add(wi)).* = u8(0x0A);
-            ri = (ri + usize(5));
-            wi = (wi + usize(1));
-          }, {
-            // Not a special tag — copy byte
-            (s.add(wi)).* = ch;
-            ri = (ri + usize(1));
-            wi = (wi + usize(1));
-          })));
-        })))))))))),
-        if(ch == u8(0x0A), {
-          // Check for \n<p...> at depth 0
-          if((depth == i32(0)) && (remaining >= usize(4)) &&
-            (
-              ((s.add(ri + usize(1))).* == u8(0x3C)) &&
-                ((s.add(ri + usize(2))).* == u8(0x70))
-            ), {
-            // Matched \n<p — check if next is > or space (attributes)
-            (p_tag_extra : usize) = _scan_tag_end(s, ri + usize(3), total);
-            if(p_tag_extra > usize(0), {
-              // \n<p...> at depth 0 — total bytes to skip: 1 (\n) + 2 (<p) + p_tag_extra
-              (p_skip : usize) = (usize(3) + p_tag_extra);
-              // Only skip the \n when previous output ends with <li> or <dd>
-              if((wi >= usize(4)) &&
-                (
-                  ((s.add(wi - usize(4))).* == u8(0x3C)) &&
-                    (
-                      ((s.add(wi - usize(3))).* == u8(0x6C)) &&
-                        (
-                          ((s.add(wi - usize(2))).* == u8(0x69)) &&
-                            ((s.add(wi - usize(1))).* == u8(0x3E))
-                        )
-                    )
-                ), {
-                // After <li>: skip \n<p...> entirely
-                ri = (ri + p_skip);
-              }, if((wi >= usize(4)) &&
-                (
-                  ((s.add(wi - usize(4))).* == u8(0x3C)) &&
-                    (
-                      ((s.add(wi - usize(3))).* == u8(0x64)) &&
-                        (
-                          ((s.add(wi - usize(2))).* == u8(0x64)) &&
-                            ((s.add(wi - usize(1))).* == u8(0x3E))
-                        )
-                    )
-                ), {
-                // After <dd>: skip \n<p...> entirely
-                ri = (ri + p_skip);
-              }, {
-                // After other content: keep \n, skip <p...>
-                (s.add(wi)).* = u8(0x0A);
-                ri = (ri + p_skip);
-                wi = (wi + usize(1));
-              }));
+          (c1 : u8) = (s.add(after_lt)).*;
+          if(c1 == u8(0x2F), {
+            // Closing tag — only the depth-tracked containers matter
+            (mut(close_len) : usize) = usize(0);
+            _dd_close_len(s, after_lt, to_pos, addr_of(close_len));
+            if(close_len > usize(0), {
+              depth = (depth - i32(1));
+              ri = (after_lt + close_len);
             }, {
-              // <p not followed by > or space — not a tag, copy bytes
-              (s.add(wi)).* = ch;
               ri = (ri + usize(1));
-              wi = (wi + usize(1));
             });
           }, {
-            // Check for empty tight item: output ends with <li> and next is \n</li>
-            if((depth == i32(0)) && (wi >= usize(4)) &&
-              (remaining >= usize(6))
-              &&
-                (
-                  ((s.add(wi - usize(4))).* == u8(0x3C)) &&
-                    (
-                      ((s.add(wi - usize(3))).* == u8(0x6C)) &&
-                        (
-                          ((s.add(wi - usize(2))).* == u8(0x69)) &&
-                            (
-                              ((s.add(wi - usize(1))).* == u8(0x3E)) &&
-                                (
-                                  ((s.add(ri + usize(1))).* == u8(0x3C)) &&
-                                    (
-                                      ((s.add(ri + usize(2))).* == u8(0x2F)) &&
-                                        (
-                                          ((s.add(ri + usize(3))).* == u8(0x6C)) &&
-                                            (
-                                              ((s.add(ri + usize(4))).* == u8(0x69)) &&
-                                                ((s.add(ri + usize(5))).* == u8(0x3E))
-                                            )
-                                        )
-                                    )
-                                )
-                            )
-                        )
-                    )
-                ), {
-              // Skip \n for empty tight item
-              ri = (ri + usize(1));
-            }, if((depth == i32(0)) && (wi >= usize(4)) &&
-              (remaining >= usize(6))
-              &&
-                (
-                  ((s.add(wi - usize(4))).* == u8(0x3C)) &&
-                    (
-                      ((s.add(wi - usize(3))).* == u8(0x64)) &&
-                        (
-                          ((s.add(wi - usize(2))).* == u8(0x64)) &&
-                            (
-                              ((s.add(wi - usize(1))).* == u8(0x3E)) &&
-                                (
-                                  ((s.add(ri + usize(1))).* == u8(0x3C)) &&
-                                    (
-                                      ((s.add(ri + usize(2))).* == u8(0x2F)) &&
-                                        (
-                                          ((s.add(ri + usize(3))).* == u8(0x64)) &&
-                                            (
-                                              ((s.add(ri + usize(4))).* == u8(0x64)) &&
-                                                ((s.add(ri + usize(5))).* == u8(0x3E))
-                                            )
-                                        )
-                                    )
-                                )
-                            )
-                        )
-                    )
-                ), {
-              // Skip \n for empty tight dd item
+            // Opening tag — classify by name
+            (mut(kind) : i32) = i32(0);
+            (mut(name_len) : usize) = usize(0);
+            _dd_open_kind(s, after_lt, to_pos, addr_of(kind), addr_of(name_len));
+            if(kind == i32(0), {
               ri = (ri + usize(1));
             }, {
-              (s.add(wi)).* = ch;
-              ri = (ri + usize(1));
-              wi = (wi + usize(1));
-            }));
+              (tag_end : usize) = _scan_tag_end(s, after_lt + name_len, to_pos);
+              if(tag_end == usize(0), {
+                // Not a real tag (<p... without > or space)
+                ri = (ri + usize(1));
+              }, {
+                ri = (after_lt + name_len + tag_end);
+                if(depth == i32(0), {
+                  if(kind == i32(1), {
+                    count_p = (count_p + i32(1));
+                  }, {
+                    count_other = (count_other + i32(1));
+                  });
+                });
+                if(kind == i32(2), {
+                  depth = (depth + i32(1));
+                });
+              });
+            });
           });
-        }, {
-          // Default: copy byte
-          (s.add(wi)).* = ch;
-          ri = (ri + usize(1));
-          wi = (wi + usize(1));
-        })
-      );
+        });
+      });
     });
-
-    // Truncate buffer to compacted size
-    src_buf.*.truncate(wi);
+    (count_p == i32(1)) && (count_other == i32(0))
   })
 );
 
-export(HtmlRenderer, _write_i32);
+export(HtmlRenderer, BufSpan, _write_i32);

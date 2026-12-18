@@ -32,10 +32,11 @@ This is in contrast to [markdown_it_yo](https://github.com/shd101wyy/markdown_it
 - **98.7% CommonMark compatibility** — 815/826 spec tests passing
 - **5-8× faster than markdown-it** (native), **2-6× faster** (WASM) at ≥1 MB
 - Compiles to native executables (macOS, Linux, Windows) and WebAssembly
-- Full support: CommonMark, tables, strikethrough, typographer, smartquotes, HTML blocks
-- **Inline extensions**: subscript (`~sub~`), superscript (`^sup^`), mark/highlight (`==mark==`), math (`$...$`, `$$...$$`), emoji (`:smile:`), wikilinks (`[[page]]`), critic markup (`{++add++}`, `{--del--}`, etc.)
-- **Block extensions**: abbreviations, definition lists, admonitions (`!!! type`, collapsible `???` / `???+`), callouts (`> [!type]`), footnotes (`[^id]`)
+- Full support: CommonMark, tables, strikethrough, typographer, smartquotes, HTML blocks, `breaks`, linkify
+- **Inline extensions**: subscript (`~sub~`), superscript (`^sup^`), mark/highlight (`==mark==`), math (`$...$`, `$$...$$`, with configurable delimiters), emoji (`:smile:`) and Font Awesome (`:fa-camera:`), wikilinks (`[[page]]`), critic markup (`{++add++}`, `{--del--}`, etc.), tags (`#tag`)
+- **Block extensions**: abbreviations, definition lists, admonitions (`!!! type`, collapsible `???` / `???+`), callouts (`> [!type]`), footnotes (`[^id]`), attributes (`{#id .class key=value}`), `:::` fences, HTML5 audio and video embeds, embedded markdown (`![@embedding](…)`)
 - **Source map**: optional `data-source-line` attributes on block-level elements for editor integration
+- **crossnote parity** — every extension [crossnote](https://github.com/shd101wyy/crossnote) gives its markdown-it is ported, quirks included, and pinned by fixtures recorded from crossnote's own renderer (see [crossnote parity](#crossnote-parity))
 - [**Live Demo**](#live-demo) — try it in the browser via WebAssembly
 
 ## npm Package (WebAssembly)
@@ -61,15 +62,63 @@ md.render(src, { commonmark: true, html: true, typographer: true });
 md.render("H~2~O is ==water==", { subscript: true, mark: true });
 // <p>H<sub>2</sub>O is <mark>water</mark></p>
 
-// Enable all optional features at once
+// Enable all optional extensions at once
 md.render(src, { fullFeatures: true });
 
 // Source map for editor integration
 md.render(src, { sourceMap: true });
 // Block elements get data-source-line="N" attributes
+
+// The options that are not a yes or a no
+md.render(src, { langPrefix: "lang-", mathInlineDelimiters: [["\\(", "\\)"]] });
 ```
 
 See [docs/WASM.md](docs/WASM.md) for the full API reference, browser usage, and examples.
+
+## crossnote parity
+
+[crossnote](https://github.com/shd101wyy/crossnote) renders with markdown-it 15, seven of its plugins (footnote, sub, sup, deflist, abbr, mark, emoji) and a set of rules of its own. markdown-yo reproduces that pipeline's HTML byte for byte, quirks included. `tests/fixtures/markdown_it/crossnote/` pins it: 646 cases in 39 suites, every one recorded from crossnote's renderer and replayed by
+
+```bash
+node scripts/run_crossnote_fixture_tests.js
+```
+
+What is on is crossnote's configuration's business. Always on: code fences in the shape crossnote's enhancers read, `:::` fences, `{…}` attributes, admonitions, callouts, embedded markdown and SVG data URIs. On by crossnote's default configuration, and switchable: `breaks`, `linkify`, emoji, wikilinks, tags, math and the source map. Off there: `typographer`, critic markup and HTML5 embeds.
+
+```bash
+# crossnote's default configuration
+markdown-yo --html --breaks --linkify --emoji --wikilink --math --tag --source-map \
+  --subscript --superscript --mark --footnote --deflist --abbr --admonition --callout \
+  --attributes --colon-fence --code-block-role --embedding --svg-data-uri file.md
+```
+
+```js
+const crossnote = {
+  html: true, breaks: true, linkify: true,
+  emoji: true, wikilink: true, math: true, tag: true, sourceMap: true,
+  codeBlockRole: true, attributes: true, colonFence: true, embedding: true, svgDataUri: true,
+  subscript: true, superscript: true, mark: true,
+  footnote: true, deflist: true, abbr: true, admonition: true, callout: true,
+};
+md.render(src, crossnote);
+```
+
+What stays with crossnote, for markdown-it just as for markdown-yo: it renders math with KaTeX or MathJax afterwards, resolves wikilink targets against the notebook, and rewrites tables, diagrams and code chunks in the rendered HTML. markdown-yo hands it the same HTML to work on.
+
+A link's address is validated as markdown-it validates it: a `data:` address is an image only for `gif`, `png`, `jpeg` and `webp`, and `--svg-data-uri` adds crossnote's `validateLink` wrapper, which lets `data:image/svg+xml` through too.
+
+Wikilinks are the one place the HTML is not the same before that step. A wikilink's target is a path in the notebook, so markdown-yo writes it as written and marks the link for crossnote to resolve: `<a href="My Note" class="wikilink">My Note</a>` is what `[[My Note]]` renders to, and crossnote's `postProcessMarkdownYo` (the function it already uses for markdown-yo) turns the address into `My Note.md`. The `href` is the side of the `|` split that crossnote reads the link off — the first side, the second under `useGitHubStylePipedLink` (`[[text | link]]`) — trimmed, and the text is the other side: `[[text | link]]` in that style renders to `<a href="link" class="wikilink">text</a>`. markdown-it's own wikilink renderer resolves while it renders and writes no class. Run through that function, markdown-yo's HTML matches crossnote's on every recorded wikilink but three, where crossnote's two paths disagree with each other (a link to a heading of the same note gets `.md.md#Heading` from the renderer and `.md#Heading` from the post-processing).
+
+### Known differences
+
+- **Wikilinks** are resolved by the host (above): without crossnote's post-processing the `href` is the link side as written and the link carries `class="wikilink"`.
+- **`??? type`** is markdown-yo's own collapsed admonition (`<details class="admonition">`). crossnote has no such syntax and renders the text.
+- **A footnote definition inside a blockquote or a list item** is consumed but not registered, so its reference stays text; markdown-it registers it (`issues/footnote-definitions-nested-in-a-container-are-not-registered.md`).
+- **An abbreviation definition** is registered wherever its line is — inside a fenced code block or an HTML block, where markdown-it does not — and not inside a blockquote, where markdown-it does (`issues/abbreviation-prescan-ignores-block-context.md`).
+- **A footnote reference inside link text** (`[[^1] x](y)`) makes a link here; markdown-it 15 leaves that text as it is.
+- **Nested inline footnotes** (`^[a ^[b]]`) nest here; crossnote's inner one refers to the outer one's own label.
+- **With emoji off**, crossnote still rewrites an emoticon such as `:)` to `:smiley:` as text. markdown-yo leaves the text.
+- **Where crossnote throws** — a fenced code block whose attribute value is an array, like ```` ```js {class=[1,2]} ```` — markdown-yo renders the block.
 
 ## Live Demo
 
@@ -77,23 +126,23 @@ Try markdown-yo in the browser — no install needed:
 
 👉 **[Live Demo](https://shd101wyy.github.io/markdown-yo/)**
 
-The demo compiles markdown-yo to WebAssembly (383 KB) and renders markdown in real-time as you type. Options for CommonMark mode, HTML tags, and typographic replacements are available.
+The demo compiles markdown-yo to WebAssembly (about 0.9 MB) and renders markdown in real-time as you type. Options for CommonMark mode, HTML tags, and typographic replacements are available.
 
 ## Benchmarks
 
 Comparison against markdown-it (Node.js) — median of 10 runs, 3 warmup:
 
-| Input Size | markdown-it (JS) | Native   | Speedup | WASM     | Speedup |
-| ---------- | ---------------- | -------- | ------- | -------- | ------- |
-| 64 KB      | 1.6 ms           | 0.4 ms   | 4.5×    | 12.9 ms  | 0.1×    |
-| 256 KB     | 6.7 ms           | 1.2 ms   | 5.3×    | 13.1 ms  | 0.5×    |
-| 1 MB       | 28.8 ms          | 4.8 ms   | 6.0×    | 13.5 ms  | 2.1×    |
-| 5 MB       | 158.9 ms         | 23.3 ms  | 6.8×    | 32.6 ms  | 4.9×    |
-| 20 MB      | 722.8 ms         | 95.4 ms  | 7.6×    | 121.5 ms | 6.0×    |
+| Input Size | markdown-it (JS) | Native    | Speedup | WASM     | Speedup |
+| ---------- | ---------------- | --------- | ------- | -------- | ------- |
+| 64 KB      | 2.1 ms           | 0.4 ms    | 4.8×    | 9.5 ms   | 0.2×    |
+| 256 KB     | 7.3 ms           | 1.4 ms    | 5.2×    | 9.6 ms   | 0.8×    |
+| 1 MB       | 30.2 ms          | 5.3 ms    | 5.7×    | 12.7 ms  | 2.4×    |
+| 5 MB       | 163.0 ms         | 26.0 ms   | 6.3×    | 46.7 ms  | 3.5×    |
+| 20 MB      | 733.5 ms         | 105.2 ms  | 7.0×    | 171.5 ms | 4.3×    |
 
 _Native: Apple M4, macOS, clang -O3 -flto. WASM: Emscripten, Node.js, -O3 -flto._
 _Native and WASM times use `--repeat 20` to amortize process/WASM startup._
-_WASM overhead at small sizes (64K, 256K) is dominated by Node.js WASM compilation startup (~12ms)._
+_WASM overhead at small sizes (64K, 256K) is dominated by Node.js startup and WASM compilation (about 9 ms per iteration)._
 
 ## Build
 
@@ -153,21 +202,31 @@ markdown-yo file.md > output.html
 cat file.md | markdown-yo -
 
 # Options
-markdown-yo --html --typographer file.md
+markdown-yo --html --typographer --breaks --linkify file.md
 markdown-yo --commonmark file.md
+markdown-yo --xhtml file.md
 
 # Inline extensions
 markdown-yo --subscript --superscript --mark --math file.md
-markdown-yo --emoji --wikilink --critic file.md
+markdown-yo --emoji --wikilink --critic --tag file.md
 
 # Block extensions
 markdown-yo --abbr --deflist --admonition --callout --footnote file.md
+markdown-yo --attributes --colon-fence --html5-embed --embedding file.md
+
+# Fenced code in the shape crossnote's enhancers read
+markdown-yo --code-block-role file.md
 
 # Enable all extensions at once
 markdown-yo --full-features file.md
 
 # Source map (adds data-source-line attributes for editor integration)
 markdown-yo --source-map file.md
+
+# The options that are not a yes or a no
+markdown-yo --lang-prefix lang-: file.md             # class prefix of fenced code
+markdown-yo --math-inline-delim '\(' '\)' file.md    # replaces $…$ (repeatable)
+markdown-yo --math-block-delim '\[' '\]' file.md     # replaces $$…$$ (repeatable)
 
 markdown-yo --help
 ```
@@ -186,6 +245,9 @@ node scripts/run_fixture_tests.js
 
 # Run with stats
 node scripts/run_fixture_tests.js --suite-stats
+
+# Run the crossnote suites (recorded from crossnote's renderer; no dependency)
+node scripts/run_crossnote_fixture_tests.js
 ```
 
 ## Benchmark

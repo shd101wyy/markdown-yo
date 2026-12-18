@@ -1,0 +1,120 @@
+// The wikilink display text, pinned against crossnote's functions: the
+// renderer's formatWikilinkDisplay (src/custom-markdown-it-features/
+// wikilink.ts) and the text side of notebook.processWikilink
+// (src/notebook/index.ts) that feeds it when the user gave no alias.
+{ assert } :: import("std/assert");
+{ String } :: import("std/string");
+{ markdown_to_html, Options, default_options } :: import("../src/lib.yo");
+{ format_wikilink_display, wikilink_display_text } :: import("../src/inline/wikilink.yo");
+
+// One case of the display text: the content as written between [[ and ]],
+// the GitHub-style flag, the display crossnote produces.
+_check_display :: (fn(content : &(str, static), github : bool, expected : &(str, static)) -> unit)({
+  (c : String) = String.from(content);
+  (got : String) = wikilink_display_text(&c, github);
+  (exp : String) = String.from(expected);
+  assert(got == exp, `content ${content} (github: ${github}): got ${got}, expected ${exp}`);
+});
+
+// One rendered wikilink: the markdown as written, the GitHub-style flag,
+// the HTML markdown-yo emits. The href is the link side of the | split as
+// written, trimmed — a host resolves it afterwards.
+_check_html :: (fn(src : &(str, static), github : bool, expected : &(str, static)) -> unit)({
+  (mut(opts) : Options) = default_options();
+  opts.enable_wikilink = true;
+  opts.wikilink_github_style = github;
+  (s : String) = String.from(src);
+  (got : String) = markdown_to_html(&s, &opts);
+  (exp : String) = String.from(expected);
+  assert(got == exp, `${src} (github: ${github}): got ${got}, expected ${exp}`);
+});
+
+// One case of formatWikilinkDisplay on a target without an alias
+_check_format :: (fn(raw : &(str, static), expected : &(str, static)) -> unit)({
+  (r : String) = String.from(raw);
+  (got : String) = format_wikilink_display(&r);
+  (exp : String) = String.from(expected);
+  assert(got == exp, `format ${raw}: got ${got}, expected ${exp}`);
+});
+
+// crossnote's formatWikilinkDisplay: the note, heading and block-ref parts
+// in source order, joined with " > ", empty parts dropped. The '#' is
+// dropped from its part, the '^' kept.
+test("formatWikilinkDisplay splits a target into note > heading > block", {
+  _check_format("Note", "Note");
+  _check_format("Note#Heading", "Note > Heading");
+  _check_format("Note^abc", "Note > ^abc");
+  _check_format("Note#Heading^abc", "Note > Heading > ^abc");
+  _check_format("#Heading", "Heading");
+  _check_format("^abc", "^abc");
+  // reverse order splits in source order
+  _check_format("Note^abc#Heading", "Note > ^abc > Heading");
+  // only the first # / ^ splits
+  _check_format("a#b#c", "a > b#c");
+  _check_format("a^b^c", "a > ^b^c");
+  // empty parts are dropped
+  _check_format("a#", "a");
+  _check_format("a^", "a > ^");
+  _check_format("#", "");
+  _check_format("", "");
+  _check_format("Note#Heading^", "Note > Heading > ^");
+  _check_format("#^", "^");
+});
+
+// crossnote's notebook.processWikilink picks the alias side of the | split
+// (the second, unless useGitHubStylePipedLink reads the first) and trims it;
+// with no | the trimmed target is formatted Obsidian-style.
+test("the display text is the alias side, trimmed, as written", {
+  _check_display("a|b", false, "b");
+  _check_display(" a | b ", false, "b");
+  // the split is on every |: the second part wins
+  _check_display("a|b|c", false, "b");
+  _check_display("a|", false, "");
+  _check_display("|a", false, "a");
+  // the alias as written — never formatted
+  _check_display("Note|**bold** _em_ `code`", false, "**bold** _em_ `code`");
+  _check_display("a|b#c", false, "b#c");
+  _check_display("a|b^c", false, "b^c");
+  _check_display("Note| alias ", false, "alias");
+});
+
+test("without an alias the trimmed target is formatted, in both styles", {
+  _check_display("My Note", false, "My Note");
+  _check_display("  My Note  ", false, "My Note");
+  _check_display("My Note#Heading", false, "My Note > Heading");
+  _check_display("#Heading", false, "Heading");
+  _check_display("My Note#Heading^abc", false, "My Note > Heading > ^abc");
+  _check_display("no-pipe", true, "no-pipe");
+  _check_display("Note^abc#Heading", true, "Note > ^abc > Heading");
+});
+
+test("the GitHub style reads [[text | link]]: the display is the first side", {
+  _check_display("a|b", true, "a");
+  _check_display(" b | a ", true, "b");
+  _check_display("a|b|c", true, "a");
+  _check_display("Note|alias", true, "Note");
+  // a target with a pipe is never formatted, not even a self-link
+  _check_display("#H | x", true, "#H");
+  _check_display("My Note#H | disp", true, "My Note#H");
+});
+
+// crossnote's postProcessMarkdownYo rewrites every <a href="…"
+// class="wikilink"> through notebook.processWikilink, which reads the link
+// off the other side of the | than the display: the first side, or the
+// second when the style is GitHub's. The href carries that side as written,
+// trimmed.
+test("the href is the link side of the split, trimmed, as written", {
+  // [[target|display]]: the first side
+  _check_html("[[a | b]]", false, "<p><a href=\"a\" class=\"wikilink\">b</a></p>\n");
+  // the split is on every |: parts[1] of a|b|c is b, as the display
+  _check_html("[[a|b|c]]", false, "<p><a href=\"a\" class=\"wikilink\">b</a></p>\n");
+  // [[display | link]]: the second side
+  _check_html("[[a | b]]", true, "<p><a href=\"b\" class=\"wikilink\">a</a></p>\n");
+  // parts[1] of a|b|c is b
+  _check_html("[[a|b|c]]", true, "<p><a href=\"b\" class=\"wikilink\">a</a></p>\n");
+  _check_html("[[Note#H | disp]]", true, "<p><a href=\"disp\" class=\"wikilink\">Note#H</a></p>\n");
+  _check_html("[[#H | x]]", true, "<p><a href=\"x\" class=\"wikilink\">#H</a></p>\n");
+  // without a | the target is the link in both styles, formatted as display
+  _check_html("[[My Note#Heading]]", false, "<p><a href=\"My Note#Heading\" class=\"wikilink\">My Note &gt; Heading</a></p>\n");
+  _check_html("[[My Note#Heading]]", true, "<p><a href=\"My Note#Heading\" class=\"wikilink\">My Note &gt; Heading</a></p>\n");
+});

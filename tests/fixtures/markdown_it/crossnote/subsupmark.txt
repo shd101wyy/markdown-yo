@@ -1,0 +1,137 @@
+{"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--tag","--math"],"note":"markdown-it-sub, markdown-it-sup and markdown-it-mark as crossnote loads them"}
+
+subscript
+.
+H~2~O
+.
+<p>H<sub>2</sub>O</p>
+.
+superscript
+.
+x^2^
+.
+<p>x<sup>2</sup></p>
+.
+mark
+.
+==marked==
+.
+<p><mark>marked</mark></p>
+.
+sub and sup together
+.
+H~2~O and x^2^ and ==m==
+.
+<p>H<sub>2</sub>O and x<sup>2</sup> and <mark>m</mark></p>
+.
+multiple
+.
+a~1~ b~2~ c^3^ d^4^ ==e== ==f==
+.
+<p>a<sub>1</sub> b<sub>2</sub> c<sup>3</sup> d<sup>4</sup> <mark>e</mark> <mark>f</mark></p>
+.
+nested with emphasis
+.
+**bold ~sub~** and *em ^sup^* and ==**mark bold**==
+.
+<p><strong>bold <sub>sub</sub></strong> and <em>em <sup>sup</sup></em> and <mark><strong>mark bold</strong></mark></p>
+.
+unterminated
+.
+H~2O and x^2 and ==mark
+.
+<p>H~2O and x^2 and ==mark</p>
+.
+single tilde is subscript (strikethrough needs two)
+.
+~one~ ~~two~~
+.
+<p><sub>one</sub> <s>two</s></p>
+.
+caret alone
+.
+a ^ b
+.
+<p>a ^ b</p>
+.
+equal signs alone
+.
+a = b = c
+.
+<p>a = b = c</p>
+.
+with code
+.
+`~sub~` `^sup^` `==mark==`
+.
+<p><code>~sub~</code> <code>^sup^</code> <code>==mark==</code></p>
+.
+in heading
+.
+# H~2~O x^2^ ==m==
+.
+<h1>H<sub>2</sub>O x<sup>2</sup> <mark>m</mark></h1>
+.
+in link text
+.
+[H~2~O](http://a.b) [x^2^](http://a.b) [==m==](http://a.b)
+.
+<p><a href="http://a.b">H<sub>2</sub>O</a> <a href="http://a.b">x<sup>2</sup></a> <a href="http://a.b"><mark>m</mark></a></p>
+.
+in table
+.
+| a | b |
+|---|---|
+| H~2~O | ==x== |
+.
+<table>
+<thead>
+<tr>
+<th>a</th>
+<th>b</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>H<sub>2</sub>O</td>
+<td><mark>x</mark></td>
+</tr>
+</tbody>
+</table>
+.
+sub inside sup
+.
+x^a~b~c^
+.
+<p>x<sup>a~b~c</sup></p>
+.
+sup of sub
+.
+H~x^2^y~
+.
+<p>H<sub>x^2^y</sub></p>
+.
+mark containing tilde
+.
+==a~b~c==
+.
+<p><mark>a<sub>b</sub>c</mark></p>
+.
+spaces inside delimiters
+.
+~ a ~ ^ b ^ == c ==
+.
+<p>~ a ~ ^ b ^ == c ==</p>
+.
+empty delimiters
+.
+~~ ^^ ====
+.
+<p>~~ ^^ ====</p>
+.
+punctuation boundaries
+.
+a,b~x~c. d^e^f! ==g==h
+.
+<p>a,b<sub>x</sub>c. d<sup>e</sup>f! <mark>g</mark>h</p>
+.

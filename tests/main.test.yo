@@ -127,3 +127,24 @@ test("an email autolink accepts every local-part character", {
   html := markdown_to_html(&src, default_options());
   assert(html == String.from("<p><a href=\"mailto:aZ09.!#$%25&amp;'*+/=?%5E_%60%7B%7C%7D~-@example.com\">aZ09.!#$%&amp;'*+/=?^_`{|}~-@example.com</a></p>\n"), `email autolink: got ${html}`);
 });
+
+// markdown-it's validateLink lets a data: address through only in the shape
+// /^data:image\/(gif|png|jpeg|webp);/. The rule here took every data:image/
+// address (bmp, jpg, x-icon, an svg one), so an address markdown-it rejects
+// was an image, a link or an autolink. crossnote's own validateLink wrapper
+// adds svg addresses on top of the rule (allow_svg_data_uri).
+test("a data: address is a link only for markdown-it's four image subtypes", {
+  (four : String) = String.from("![gif](data:image/gif;base64,R0lGODlh) ![jpeg](data:image/jpeg;base64,/9j/)\n");
+  html := markdown_to_html(&four, default_options());
+  assert(html == String.from("<p><img src=\"data:image/gif;base64,R0lGODlh\" alt=\"gif\"> <img src=\"data:image/jpeg;base64,/9j/\" alt=\"jpeg\"></p>\n"), `gif and jpeg: got ${html}`);
+
+  (mut(opts) : Options) = default_options();
+  (others : String) = String.from("![bmp](data:image/bmp;base64,QQ==) ![jpg](data:image/jpg;base64,QQ==) ![x](data:image/x-icon;x) ![raw](data:image/png,raw) ![svg](data:image/svg+xml,<svg/>) <data:image/bmp;base64,QQ==>\n");
+  html2 := markdown_to_html(&others, &opts);
+  assert(html2 == String.from("<p>![bmp](data:image/bmp;base64,QQ==) ![jpg](data:image/jpg;base64,QQ==) ![x](data:image/x-icon;x) ![raw](data:image/png,raw) ![svg](data:image/svg+xml,&lt;svg/&gt;) &lt;data:image/bmp;base64,QQ==&gt;</p>\n"), `the rest: got ${html2}`);
+
+  opts.allow_svg_data_uri = true;
+  (svg : String) = String.from("![svg](data:image/svg+xml,<svg/>)\n");
+  html3 := markdown_to_html(&svg, &opts);
+  assert(html3 == String.from("<p><img src=\"data:image/svg+xml,%3Csvg/%3E\" alt=\"svg\"></p>\n"), `svg with the option: got ${html3}`);
+});

@@ -1,0 +1,351 @@
+{"cfg":{"mathRenderingOption":"MathJax"},"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--tag","--math"],"note":"crossnote's math with the MathJax output shape, which is what its post-processing reads back out of markdown-yo"}
+
+inline
+.
+$x$
+.
+<p><span class="mathjax-exps">$x$</span></p>
+.
+inline with expression
+.
+The value $a^2 + b^2 = c^2$ here.
+.
+<p>The value <span class="mathjax-exps">$a^2 + b^2 = c^2$</span> here.</p>
+.
+display on one line
+.
+$$x$$
+.
+<div class="mathjax-exps">$$x$$</div>
+\ No newline at end of output
+.
+display block
+.
+$$
+\int_0^\infty e^{-x} dx = 1
+$$
+.
+<div class="mathjax-exps">$$\int_0^\infty e^{-x} dx = 1$$</div>
+\ No newline at end of output
+.
+display block followed by text
+.
+before
+
+$$
+x = y
+$$
+
+after
+.
+<p>before</p>
+<div class="mathjax-exps">$$x = y$$</div><p>after</p>
+.
+setext hazard: equals on its own line
+.
+$$
+\begin{aligned}
+a &= b \\
+c &= d
+\end{aligned}
+$$
+.
+<div class="mathjax-exps">$$\begin{aligned} a &amp;= b \\ c &amp;= d \end{aligned}$$</div>
+\ No newline at end of output
+.
+currency stays text
+.
+I have $5 and you have $10.
+.
+<p>I have $5 and you have $10.</p>
+.
+amount then prose stays text
+.
+$5 to $10
+.
+<p>$5 to $10</p>
+.
+amount that is math
+.
+$1+1=2$ and $5$ and $2x$
+.
+<p><span class="mathjax-exps">$1+1=2$</span> and <span class="mathjax-exps">$5$</span> and <span class="mathjax-exps">$2x$</span></p>
+.
+glued to a word stays text
+.
+R$ 10 and US$11 and €20
+.
+<p>R$ 10 and US$11 and €20</p>
+.
+tex start after a word is math
+.
+H$_2$O and cm$^{-3}$ and 90$\degree$
+.
+<p>H<span class="mathjax-exps">$_2$</span>O and cm<span class="mathjax-exps">$^{-3}$</span> and 90<span class="mathjax-exps">$\degree$</span></p>
+.
+spaceless script
+.
+公式$x$ and 价格$5/份$ and 공식$x$
+.
+<p>公式<span class="mathjax-exps">$x$</span> and 价格$5/份<span class="mathjax-exps">$and 공식$</span>x$</p>
+.
+space before closer stays text
+.
+$HOME or $PATH
+.
+<p>$HOME or $PATH</p>
+.
+space on both sides is math
+.
+$ x $
+.
+<p><span class="mathjax-exps">$x$</span></p>
+.
+escaped dollar
+.
+\$5 is not math and \$x\$
+.
+<p>$5 is not math and $x$</p>
+.
+two formulas in one paragraph
+.
+$a$ and $b$
+.
+<p><span class="mathjax-exps">$a$</span> and <span class="mathjax-exps">$b$</span></p>
+.
+unclosed dollar
+.
+$x is text
+.
+<p>$x is text</p>
+.
+empty formula
+.
+$$ and $ $
+.
+<p>$<span class="mathjax-exps">$and$</span> $</p>
+.
+math in list
+.
+- $a$
+- $b_1$
+.
+<ul>
+<li><span class="mathjax-exps">$a$</span></li>
+<li><span class="mathjax-exps">$b_1$</span></li>
+</ul>
+.
+math in table
+.
+| a |
+|---|
+| $x$ |
+.
+<table>
+<thead>
+<tr>
+<th>a</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><span class="mathjax-exps">$x$</span></td>
+</tr>
+</tbody>
+</table>
+.
+math in heading
+.
+# Title $x^2$
+.
+<h1>Title <span class="mathjax-exps">$x^2$</span></h1>
+.
+math with markdown-like chars
+.
+$x_1 * x_2$ and $[a](b)$ and $a_b^c$
+.
+<p><span class="mathjax-exps">$x_1 * x_2$</span> and <span class="mathjax-exps">$[a](b)$</span> and <span class="mathjax-exps">$a_b^c$</span></p>
+.
+math in link text
+.
+[$x$](http://a.b)
+.
+<p><a href="http://a.b"><span class="mathjax-exps">$x$</span></a></p>
+.
+code is not math
+.
+`$x$`
+
+    $x$
+.
+<p><code>$x$</code></p>
+<pre><code>$x$
+</code></pre>
+.
+display inside blockquote
+.
+> $$
+> x
+> $$
+.
+<blockquote>
+<div class="mathjax-exps">$$x$$</div></blockquote>
+.
+display inside list item
+.
+- $$
+  x
+  $$
+.
+<ul>
+<li>
+<div class="mathjax-exps">$$x$$</div></li>
+</ul>
+.
+backslash inside formula
+.
+$a \{ b\}$ and $x \\\\$ and $a\\$b$
+.
+<p><span class="mathjax-exps">$a \{ b\}$</span> and <span class="mathjax-exps">$x \\\\$</span> and <span class="mathjax-exps">$a\\$</span>b$</p>
+.
+newline inside display
+.
+$$a
+b$$
+.
+<div class="mathjax-exps">$$a b$$</div>
+\ No newline at end of output
+.
+trailing text after display on same line
+.
+$$a$$ trailing
+.
+<div class="mathjax-exps">$$a$$</div>
+\ No newline at end of output
+.
+multiple display blocks
+.
+$$a$$
+
+$$b$$
+.
+<div class="mathjax-exps">$$a$$</div><div class="mathjax-exps">$$b$$</div>
+\ No newline at end of output
+.
+math with leading and trailing spaces
+.
+$  x  $ and $$
+   y
+$$
+.
+<p><span class="mathjax-exps">$x$</span> and <div class="mathjax-exps">$$y$$</div></p>
+.
+math with special html chars
+.
+$a < b$ and $x > y$ and $z & w$ and "q"
+.
+<p><span class="mathjax-exps">$a &lt; b$</span> and <span class="mathjax-exps">$x &gt; y$</span> and <span class="mathjax-exps">$z &amp; w$</span> and &quot;q&quot;</p>
+.
+amounts glued and spaced
+.
+cost $5 and $ 5 here
+.
+<p>cost $5 and $ 5 here</p>
+.
+price with cents
+.
+price $5.00 now
+.
+<p>price $5.00 now</p>
+.
+currency after letters and after digits
+.
+US$5 and 5$ cheap
+.
+<p>US$5 and 5$ cheap</p>
+.
+spaceless scripts on both sides
+.
+中文$x$中文 and 日本語$x$日本語
+.
+<p>中文<span class="mathjax-exps">$x$</span>中文 and 日本語<span class="mathjax-exps">$x$</span>日本語</p>
+.
+inline math across a soft break
+.
+$a
+b$ inline multiline
+.
+<p><span class="mathjax-exps">$a b$</span> inline multiline</p>
+.
+display math inside a paragraph
+.
+text $$x$$ more text
+.
+<p>text <div class="mathjax-exps">$$x$$</div> more text</p>
+.
+blank lines inside a block
+.
+before
+
+$$
+a
+
+b
+$$
+
+after
+.
+<p>before</p>
+<div class="mathjax-exps">$$a  b$$</div><p>after</p>
+.
+opener without closer
+.
+a \(x here
+.
+<p>a (x here</p>
+.
+braces around the formula
+.
+outer {$inner$} braces
+.
+<p>outer {<span class="mathjax-exps">$inner$</span>} braces</p>
+.
+underscores and carets markdown would read
+.
+snake_case and _em_ and $a_b^c and _d_$
+.
+<p>snake_case and <em>em</em> and <span class="mathjax-exps">$a_b^c and _d_$</span></p>
+.
+math inside inline html
+.
+<span>$x$</span> inline html
+.
+<p><span><span class="mathjax-exps">$x$</span></span> inline html</p>
+.
+html block containing dollars
+.
+<div>
+$x$
+</div>
+
+block html
+.
+<div>
+<span class="mathjax-exps">$x$</span>
+</div>
+<p>block html</p>
+.
+unclosed block at the very end
+.
+$$x at end no closer
+.
+<p>$$x at end no closer</p>
+.
+dollar at the line end
+.
+dollar at line end $
+more
+.
+<p>dollar at line end $
+more</p>
+.

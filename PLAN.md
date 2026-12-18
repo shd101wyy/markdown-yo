@@ -393,6 +393,9 @@ functions with no state or Token dependency):
 
 1. **Linkify**: markdown-it uses the `linkify-it` library for URL auto-detection.
    Do we need full linkify support in v1, or can we defer it?
+   *Answered (2026-12): yes — `--linkify` is a port of linkify-it 6.1.0 with
+   the rules crossnote's `LinkifyREBuilder` subclass gives it, and of
+   markdown-it 15's two linkify passes.*
 2. **Plugin system**: markdown-it's Ruler class allows runtime rule enable/disable.
    For v1 we hardcode rules (like markdown_it_yo). Plugin support can come later.
 3. **Streaming API**: Should we support streaming large files, or is whole-file

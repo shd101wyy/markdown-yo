@@ -1,0 +1,266 @@
+{"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--tag","--math"],"note":"markdown-it-deflist 4.0.0 as crossnote loads it"}
+
+simple
+.
+Term
+: Definition
+.
+<dl>
+<dt>Term</dt>
+<dd>Definition</dd>
+</dl>
+.
+multiple definitions
+.
+Term
+: first
+: second
+.
+<dl>
+<dt>Term</dt>
+<dd>first</dd>
+<dd>second</dd>
+</dl>
+.
+multiple terms
+.
+Term 1
+Term 2
+: definition
+.
+<p>Term 1
+Term 2
+: definition</p>
+.
+with markup in term
+.
+**Bold term**
+: definition
+.
+<dl>
+<dt><strong>Bold term</strong></dt>
+<dd>definition</dd>
+</dl>
+.
+with markup in definition
+.
+Term
+: **bold** `code` [link](http://a.b)
+.
+<dl>
+<dt>Term</dt>
+<dd><strong>bold</strong> <code>code</code> <a href="http://a.b">link</a></dd>
+</dl>
+.
+multi-line definition
+.
+Term
+: line one
+  line two
+.
+<dl>
+<dt>Term</dt>
+<dd>line one
+line two</dd>
+</dl>
+.
+definition with paragraph
+.
+Term
+
+: definition para one
+
+  definition para two
+.
+<dl>
+<dt>Term</dt>
+<dd>
+<p>definition para one</p>
+<p>definition para two</p>
+</dd>
+</dl>
+.
+definition with list
+.
+Term
+: - a
+  - b
+.
+<dl>
+<dt>Term</dt>
+<dd>
+<ul>
+<li>a</li>
+<li>b</li>
+</ul>
+</dd>
+</dl>
+.
+definition with code block
+.
+Term
+:     indented code
+.
+<dl>
+<dt>Term</dt>
+<dd>
+<pre><code>indented code
+</code></pre>
+</dd>
+</dl>
+.
+nested definition list
+.
+Term
+: Definition
+
+  Term2
+  : Definition2
+.
+<dl>
+<dt>Term</dt>
+<dd>
+<p>Definition</p>
+<dl>
+<dt>Term2</dt>
+<dd>Definition2</dd>
+</dl>
+</dd>
+</dl>
+.
+followed by paragraph
+.
+Term
+: Definition
+
+Paragraph
+.
+<dl>
+<dt>Term</dt>
+<dd>Definition</dd>
+</dl>
+<p>Paragraph</p>
+.
+preceded by paragraph
+.
+Paragraph
+
+Term
+: Definition
+.
+<p>Paragraph</p>
+<dl>
+<dt>Term</dt>
+<dd>Definition</dd>
+</dl>
+.
+loose definition list
+.
+Term
+
+: Definition
+
+Term2
+
+: Definition2
+.
+<dl>
+<dt>Term</dt>
+<dd>
+<p>Definition</p>
+</dd>
+<dt>Term2</dt>
+<dd>
+<p>Definition2</p>
+</dd>
+</dl>
+.
+with blank line between term and definition
+.
+Term
+
+: Definition
+.
+<dl>
+<dt>Term</dt>
+<dd>
+<p>Definition</p>
+</dd>
+</dl>
+.
+three spaces before colon
+.
+Term
+   : Definition
+.
+<dl>
+<dt>Term</dt>
+<dd>Definition</dd>
+</dl>
+.
+definition list in blockquote
+.
+> Term
+> : Definition
+.
+<blockquote>
+<dl>
+<dt>Term</dt>
+<dd>Definition</dd>
+</dl>
+</blockquote>
+.
+definition list with inline html term
+.
+Term <b>x</b>
+: Definition
+.
+<dl>
+<dt>Term <b>x</b></dt>
+<dd>Definition</dd>
+</dl>
+.
+tilde as marker
+.
+Term
+~ Definition
+.
+<dl>
+<dt>Term</dt>
+<dd>Definition</dd>
+</dl>
+.
+tilde with spaces
+.
+Term
+~~ Definition
+.
+<p>Term
+~~ Definition</p>
+.
+definition with two paragraphs and a second definition
+.
+term 1
+: definition 1
+
+  definition 1.2
+
+: definition 2
+.
+<dl>
+<dt>term 1</dt>
+<dd>
+<p>definition 1</p>
+<p>definition 1.2</p>
+</dd>
+<dd>definition 2</dd>
+</dl>
+.
+no colon line
+.
+Term
+Not a definition
+.
+<p>Term
+Not a definition</p>
+.

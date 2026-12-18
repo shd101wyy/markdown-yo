@@ -1,0 +1,89 @@
+{"cfg":{"enableHTML5Embed":true,"HTML5EmbedUseLinkSyntax":true,"HTML5EmbedIsAllowedHttp":true},"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--tag","--math","--html5-embed","--html5-embed-link-syntax","--html5-embed-allow-http"],"note":"markdown-it-html5-embed with link syntax and http enabled"}
+
+video by link syntax
+.
+[video](http://example.com/video.mp4)
+
+![video](video.mp4)
+.
+<p><video controls preload="metadata">
+<source type="video/mp4" src="http://example.com/video.mp4"></source>
+Your browser does not support playing HTML5 video. You can <a href="http://example.com/video.mp4" download>download a copy of the video file</a> instead.
+Here is a description of the content: video
+</video></p>
+<p><video controls preload="metadata">
+<source type="video/mp4" src="video.mp4"></source>
+Your browser does not support playing HTML5 video. You can <a href="video.mp4" download>download a copy of the video file</a> instead.
+Here is a description of the content: video
+</video></p>
+.
+audio by link syntax
+.
+[audio](audio.mp3)
+.
+<p><audio controls preload="metadata">
+<source type="audio/mpeg" src="audio.mp3"></source>
+Your browser does not support playing HTML5 audio. You can <a href="audio.mp3" download>download a copy of the audio file</a> instead.
+Here is a description of the content: audio
+</audio></p>
+.
+link with title
+.
+[v](video.mp4 "title")
+.
+<p><video controls preload="metadata">
+<source type="video/mp4" src="video.mp4"></source>
+Your browser does not support playing HTML5 video. You can <a href="video.mp4" download>download a copy of the video file</a> instead.
+Here is a description of the content: v
+</video></p>
+.
+http allowed
+.
+![v](http://a.b/v.mp4) [v](https://a.b/v.mp4)
+.
+<p><video controls preload="metadata">
+<source type="video/mp4" src="http://a.b/v.mp4"></source>
+Your browser does not support playing HTML5 video. You can <a href="http://a.b/v.mp4" download>download a copy of the video file</a> instead.
+Here is a description of the content: v
+</video> <video controls preload="metadata">
+<source type="video/mp4" src="https://a.b/v.mp4"></source>
+Your browser does not support playing HTML5 video. You can <a href="https://a.b/v.mp4" download>download a copy of the video file</a> instead.
+Here is a description of the content: v
+</video></p>
+.
+image syntax still works
+.
+![video](video.mp4)
+.
+<p><video controls preload="metadata">
+<source type="video/mp4" src="video.mp4"></source>
+Your browser does not support playing HTML5 video. You can <a href="video.mp4" download>download a copy of the video file</a> instead.
+Here is a description of the content: video
+</video></p>
+.
+text after the link is cleared (clearTokens runs to the end)
+.
+[v](v.mp4) trailing text gone
+
+[a](v.mp4) more words here
+.
+<p><video controls preload="metadata">
+<source type="video/mp4" src="v.mp4"></source>
+Your browser does not support playing HTML5 video. You can <a href="v.mp4" download>download a copy of the video file</a> instead.
+Here is a description of the content: v
+</video></p>
+<p><video controls preload="metadata">
+<source type="video/mp4" src="v.mp4"></source>
+Your browser does not support playing HTML5 video. You can <a href="v.mp4" download>download a copy of the video file</a> instead.
+Here is a description of the content: a
+</video></p>
+.
+empty link text still embeds
+.
+[](v.m4a)
+.
+<p><audio controls preload="metadata">
+<source type="audio/x-m4a" src="v.m4a"></source>
+Your browser does not support playing HTML5 audio. You can <a href="v.m4a" download>download a copy of the audio file</a> instead.
+</audio></p>
+.

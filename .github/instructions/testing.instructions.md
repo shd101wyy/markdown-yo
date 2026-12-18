@@ -2,24 +2,16 @@
 
 ## Running Tests
 
+`yo` on `PATH` is the compiler (the version `.yo-version` pins); the binary
+under test is the one `yo build` made.
+
 ```bash
-# Build Yo compiler first
-cd ~/Workspace/Yo && bun run build
-
-# Run markdown-yo tests
-cd ~/Workspace/markdown-yo && ~/Workspace/Yo/yo-cli build test
-
-# Run a single test file (always use --parallel 1)
-~/Workspace/Yo/yo-cli test ./tests/some_test.test.yo --parallel 1
-
-# Run a specific test by name
-~/Workspace/Yo/yo-cli test ./tests/some_test.test.yo --test-name-pattern "Test heading" --parallel 1
-
-# Run with verbose output
-~/Workspace/Yo/yo-cli test ./tests/some_test.test.yo --bail -v --parallel 1
-
-# Save output to file (avoid terminal truncation)
-~/Workspace/Yo/yo-cli test ./tests/some_test.test.yo --bail -v --parallel 1 &> test_output.txt
+yo build                                              # -> yo-out/<target>/bin/markdown-yo
+yo test ./tests --parallel 1                          # the unit tests (one file: tests/main.test.yo)
+yo test ./tests/main.test.yo --test-name-pattern "escape-dense" --parallel 1
+yo test ./tests/main.test.yo --bail -v --parallel 1 &> test_output.txt   # save long output to a file
+node scripts/run_fixture_tests.js                     # markdown-it's own fixtures, markdown-it must be installed
+node scripts/run_crossnote_fixture_tests.js           # crossnote's markdown-it setup, recorded (no dependency)
 ```
 
 ## Test Types
@@ -30,9 +22,8 @@ cd ~/Workspace/markdown-yo && ~/Workspace/Yo/yo-cli build test
 - Test edge cases
 
 ### Fixture Tests
-- Port markdown-it's `test/fixtures/*.txt` files
-- Each fixture: input markdown block + expected HTML block
-- Verify byte-identical output
+- `tests/fixtures/markdown_it/*.txt`: markdown-it's `test/fixtures/*.txt` files, run by `scripts/run_fixture_tests.js`. Each fixture: input markdown block + expected HTML block; the output must be byte-identical. Suites the runner's table lists as `yoOnly: true` record markdown-yo's own behavior, for syntax markdown-it does not have.
+- `tests/fixtures/markdown_it/crossnote/*.txt`: the HTML of [crossnote](https://github.com/shd101wyy/crossnote)'s markdown-it instance (markdown-it, its plugins and crossnote's own features), recorded from crossnote's renderer, run by `scripts/run_crossnote_fixture_tests.js`. The suite's first line is a JSON header; `yo` names the CLI flags its cases run with. To add a case, render the input with crossnote's pipeline and record what it prints — never write the expectation by hand. `node scripts/run_crossnote_fixture_tests.js --suite <name> -v` runs the suites whose file name contains `<name>` and prints each case.
 
 ### Benchmark Tests
 - Correctness: same output as markdown-it for large inputs
@@ -40,16 +31,23 @@ cd ~/Workspace/markdown-yo && ~/Workspace/Yo/yo-cli build test
 
 ## Writing Tests
 
-```rust
-// Always import test utilities
-open import "std/testing";
+```yo
+{ assert } :: import("std/assert");
+{ String } :: import("std/string");
+{ markdown_to_html, Options, default_options } :: import("../src/lib.yo");
 
-// Test function pattern
-test "heading level 1", (fn() -> unit)({
-  (result : String) = markdown_to_html("# Hello\n");
-  assert((result == `<h1>Hello</h1>\n`), "heading h1 mismatch");
+test("heading level 1", {
+  (opts : Options) = default_options();
+  (src : String) = String.from("# Hello\n");
+  html := markdown_to_html(&src, &opts);
+  assert((html == String.from("<h1>Hello</h1>\n")), "heading h1 mismatch");
 });
 ```
+
+A unit test is a `tests/*.test.yo` file that imports `../src/lib.yo`
+(`tests/main.test.yo` holds the ones that render; `tests/wikilink-display.test.yo`
+the ones that call one function). A behavior a fixture can show belongs in a
+fixture suite instead: the unit tests are few and take a whole build each.
 
 ## Correctness Verification
 

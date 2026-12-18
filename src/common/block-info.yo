@@ -1,0 +1,277 @@
+// markdown-yo — Block info
+//
+// A port of crossnote's `src/lib/block-info/`: `parseBlockInfo` splits a
+// fence's info string into a language and a block-attributes object — the
+// `{ language, attributes }` pair crossnote's code-block role renderer puts
+// into `data-parsed-info` — and `normalizeBlockInfo` lowercases the language
+// and snake_cases the attribute keys for `data-normalized-info`. The JSON is
+// `JSON.stringify({ language, attributes })`: the language first, then the
+// attributes in the order the JavaScript object keeps its keys.
+//
+// The source is walked byte by byte where JavaScript walks UTF-16 code units.
+// The characters the scanners compare against are ASCII or one BMP character,
+// so the two agree on where a token ends.
+{ String } :: import("std/string");
+{ ArrayList } :: import("std/collections/array-list");
+{ utf8_byte_len } :: import("./utils.yo");
+{
+  BlockAttributes,
+  attrs_find,
+  attrs_set,
+  new_block_attributes,
+  parse_block_attributes,
+  normalized_block_attributes,
+  json_string,
+  json_value,
+  js_space_at,
+  cp_width,
+  js_trimmed
+} :: import("./block-attributes.yo");
+
+// One parsed info string: the language (empty when the info gave none) and
+// the attributes, with the `class` key the parser keeps updated
+BlockInfo :: struct(
+  language : String,
+  attributes : BlockAttributes
+);
+
+// Split a class attribute the way `String.prototype.split(/\s+/)` does: runs
+// of JavaScript whitespace, with an empty first or last element when the
+// value starts or ends with whitespace (JS keeps those)
+split_ws_classes :: (fn(value : &String, names : &mut ArrayList(String)) -> unit)({
+  (len : usize) = value.len();
+  (mut(i) : usize) = usize(0);
+  (mut(start) : usize) = usize(0);
+  (mut(in_run) : bool) = false;
+  while(i < len, {
+    if(js_space_at(value, i), {
+      if(!in_run, {
+        _ := names.push(value.substring(start, i));
+        in_run = true;
+      });
+    }, {
+      if(in_run, {
+        start = i;
+        in_run = false;
+      });
+    });
+    i = (i + cp_width(value.byte_at(i)));
+  });
+  if(!in_run, {
+    _ := names.push(value.substring(start, len));
+  });
+});
+
+// Whether `names` holds `s`
+_names_include :: (fn(names : &ArrayList(String), s : &String) -> bool)({
+  (mut(i) : usize) = usize(0);
+  while(i < names.len(), {
+    if(names(i).as_str() == s.*, {
+      return(true);
+    });
+    i = (i + usize(1));
+  });
+  false
+});
+
+// parseBlockInfo: the language and the attributes of an info string. An info
+// string with a `{` takes its language from the leading non-whitespace run
+// and gathers every `{…}` group and bare word as attributes; one without
+// splits at the first whitespace. The parser ends by folding the language
+// into the `class` key.
+parse_block_info :: (fn(raw : &String) -> BlockInfo)({
+  mut(language) := String.new();
+  mut(attributes_as_string) := String.new();
+  (trimmed : String) = js_trimmed(raw);
+
+  // Does the info string hold a `{`? ('{' is ASCII, a byte scan)
+  (mut(has_brace) : bool) = false;
+  (mut(i) : usize) = usize(0);
+  while(i < trimmed.len(), {
+    if(trimmed.byte_at(i) == u8(0x7B), {
+      has_brace = true;
+      break;
+    });
+    i = (i + usize(1));
+  });
+
+  if(has_brace, {
+    // language: the run of non-whitespace non-{ characters at the start
+    (mut(lang_end) : usize) = usize(0);
+    while(lang_end < trimmed.len(), {
+      (b : u8) = trimmed.byte_at(lang_end);
+      if((b == u8(0x7B)) || js_space_at(&trimmed, lang_end), {
+        break;
+      });
+      lang_end = (lang_end + cp_width(b));
+    });
+    if(lang_end > usize(0), {
+      language = trimmed.substring(usize(0), lang_end);
+    });
+    // Gather the `{…}` groups and the bare tokens between them
+    (after_lang : String) = trimmed.substring(lang_end, trimmed.len());
+    mut(rest) := js_trimmed(&after_lang);
+    mut(parts) := ArrayList(String).new();
+    while(rest.len() > usize(0), {
+      (mut(brace_start) : usize) = usize(0);
+      (mut(found_brace) : bool) = false;
+      while(brace_start < rest.len(), {
+        if(rest.byte_at(brace_start) == u8(0x7B), {
+          found_brace = true;
+          break;
+        });
+        brace_start = (brace_start + usize(1));
+      });
+      if(!found_brace, {
+        (bare : String) = js_trimmed(&rest);
+        if(bare.len() > usize(0), {
+          _ := parts.push(bare);
+        });
+        break;
+      });
+      (before_brace : String) = rest.substring(usize(0), brace_start);
+      (bare : String) = js_trimmed(&before_brace);
+      if(bare.len() > usize(0), {
+        _ := parts.push(bare);
+      });
+      // The matching closing brace; an unbalanced group runs to the end and
+      // loses its last character to the `i - 1` slice, as in crossnote
+      (mut(depth) : i32) = i32(1);
+      (mut(j) : usize) = (brace_start + usize(1));
+      while((j < rest.len()) && (depth > i32(0)), {
+        (c : u8) = rest.byte_at(j);
+        if(c == u8(0x7B), {
+          depth = (depth + i32(1));
+        }, if(c == u8(0x7D), {
+          depth = (depth - i32(1));
+        }, {}));
+        j = (j + usize(1));
+      });
+      if(j >= (brace_start + usize(2)), {
+        (inside : String) = rest.substring(brace_start + usize(1), j - usize(1));
+        (brace_content : String) = js_trimmed(&inside);
+        if(brace_content.len() > usize(0), {
+          _ := parts.push(brace_content);
+        });
+      });
+      (after_brace : String) = rest.substring(j, rest.len());
+      rest = js_trimmed(&after_brace);
+    });
+    (mut(k) : usize) = usize(0);
+    while(k < parts.len(), {
+      if(k > usize(0), {
+        attributes_as_string.push_str(" ");
+      });
+      attributes_as_string.push_str(parts(k).as_str());
+      k = (k + usize(1));
+    });
+  }, {
+    // /^([^\s]+)\s+(.+?)$/ — a word, whitespace, then the rest
+    (mut(word_end) : usize) = usize(0);
+    while((word_end < trimmed.len()) && !js_space_at(&trimmed, word_end), {
+      word_end = (word_end + cp_width(trimmed.byte_at(word_end)));
+    });
+    if(word_end < trimmed.len(), {
+      (mut(rest_start) : usize) = word_end;
+      while((rest_start < trimmed.len()) && js_space_at(&trimmed, rest_start), {
+        rest_start = (rest_start + cp_width(trimmed.byte_at(rest_start)));
+      });
+      if(rest_start < trimmed.len(), {
+        language = trimmed.substring(usize(0), word_end);
+        attributes_as_string = trimmed.substring(rest_start, trimmed.len());
+      }, {
+        language = trimmed;
+      });
+    }, {
+      language = trimmed;
+    });
+  });
+
+  mut(attributes) := cond(
+    (attributes_as_string.len() > usize(0)) => parse_block_attributes(&attributes_as_string),
+    true => new_block_attributes()
+  );
+
+  // const classNames = attributes.class ? attributes.class.split(/\s+/) : [];
+  // A class that is not a string crashes crossnote's `.split` there; read
+  // nothing rather than crash
+  mut(class_names) := ArrayList(String).new();
+  (class_idx : i32) = attrs_find(&attributes, "class");
+  if(class_idx >= i32(0), {
+    match(
+      &attributes.values(usize(class_idx)),
+      .Str(s) => {
+        if(s.len() > usize(0), {
+          split_ws_classes(s, &mut class_names);
+        });
+      },
+      _ => ()
+    );
+  });
+
+  // if (!language) language = classNames[0] || '';
+  if((language.len() == usize(0)) && (class_names.len() > usize(0)), {
+    language = class_names(usize(0)).clone();
+  });
+  // if (!classNames.includes(language)) attributes.class = [language, ...classNames].join(' ');
+  if(!_names_include(&class_names, &language), {
+    mut(joined) := language.clone();
+    (mut(k) : usize) = usize(0);
+    while(k < class_names.len(), {
+      joined.push_str(" ");
+      joined.push_str(class_names(k).as_str());
+      k = (k + usize(1));
+    });
+    attrs_set(&mut attributes, "class", .Str(joined));
+  });
+
+  BlockInfo(language : language, attributes : attributes)
+});
+
+// normalizeLanguage: language.trim().toLowerCase()
+_normalize_language :: (fn(language : &String) -> String)({
+  (trimmed : String) = js_trimmed(language);
+  trimmed.to_lowercase()
+});
+
+// normalizeBlockInfo: the language lowercased and the attribute keys put
+// through normalizeBlockAttributes. crossnote keeps the parsed object when
+// nothing changed and builds a new pair otherwise; both spell the same JSON.
+normalize_block_info :: (fn(info : &BlockInfo) -> BlockInfo)(
+  BlockInfo(
+    language : _normalize_language(&info.language),
+    attributes : normalized_block_attributes(&info.attributes)
+  )
+);
+
+// JSON.stringify({ language, attributes }) — the language first, then the
+// attributes in the object's key order
+block_info_json :: (fn(info : &BlockInfo) -> String)({
+  mut(out) := String.new();
+  out.push_str("{\"language\":");
+  (lang_json : String) = json_string(&info.language);
+  out.push_str(lang_json.as_str());
+  out.push_str(",\"attributes\":{");
+  (mut(i) : usize) = usize(0);
+  while(i < info.attributes.keys.len(), {
+    if(i > usize(0), {
+      out.push_str(",");
+    });
+    (key_json : String) = json_string(&info.attributes.keys(i));
+    out.push_str(key_json.as_str());
+    out.push_str(":");
+    (value_json : String) = json_value(&info.attributes.values(i));
+    out.push_str(value_json.as_str());
+    i = (i + usize(1));
+  });
+  out.push_str("}}");
+  out
+});
+
+export(
+  BlockInfo,
+  parse_block_info,
+  normalize_block_info,
+  block_info_json,
+  split_ws_classes
+);

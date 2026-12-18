@@ -1,0 +1,293 @@
+{"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--emoji","--wikilink","--tag","--math"],"note":"crossnote's ::: fences: a code fence for the diagram languages, otherwise a fenced div"}
+
+mermaid is a code fence
+.
+:::mermaid
+graph TD
+A --> B
+:::
+.
+<pre data-role="codeBlock" data-info="mermaid" data-parsed-info="{&quot;language&quot;:&quot;mermaid&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;mermaid&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;mermaid&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;mermaid&quot;}}" >graph TD
+A --&gt; B
+</pre>
+\ No newline at end of output
+.
+plantuml is a code fence
+.
+:::plantuml
+@startuml
+A -> B
+@enduml
+:::
+.
+<pre data-role="codeBlock" data-info="plantuml" data-parsed-info="{&quot;language&quot;:&quot;plantuml&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;plantuml&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;plantuml&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;plantuml&quot;}}" >@startuml
+A -&gt; B
+@enduml
+</pre>
+\ No newline at end of output
+.
+each other diagram language is a code fence
+.
+:::pele
+pele
+:::
+
+:::wavedrom
+wavedrom
+:::
+
+:::puml
+puml
+:::
+
+:::bitfield
+bitfield
+:::
+
+:::bit-field
+bit-field
+:::
+
+:::graphviz
+graphviz
+:::
+
+:::viz
+viz
+:::
+
+:::dot
+dot
+:::
+
+:::vega
+vega
+:::
+
+:::vega-lite
+vega-lite
+:::
+
+:::wsd
+wsd
+:::
+
+:::d2
+d2
+:::
+
+:::tikz
+tikz
+:::
+.
+<pre data-role="codeBlock" data-info="pele" data-parsed-info="{&quot;language&quot;:&quot;pele&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;pele&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;pele&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;pele&quot;}}" >pele
+</pre><pre data-role="codeBlock" data-info="wavedrom" data-parsed-info="{&quot;language&quot;:&quot;wavedrom&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;wavedrom&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;wavedrom&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;wavedrom&quot;}}" >wavedrom
+</pre><pre data-role="codeBlock" data-info="puml" data-parsed-info="{&quot;language&quot;:&quot;puml&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;puml&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;puml&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;puml&quot;}}" >puml
+</pre><pre data-role="codeBlock" data-info="bitfield" data-parsed-info="{&quot;language&quot;:&quot;bitfield&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;bitfield&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;bitfield&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;bitfield&quot;}}" >bitfield
+</pre><pre data-role="codeBlock" data-info="bit-field" data-parsed-info="{&quot;language&quot;:&quot;bit-field&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;bit-field&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;bit-field&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;bit-field&quot;}}" >bit-field
+</pre><pre data-role="codeBlock" data-info="graphviz" data-parsed-info="{&quot;language&quot;:&quot;graphviz&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;graphviz&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;graphviz&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;graphviz&quot;}}" >graphviz
+</pre><pre data-role="codeBlock" data-info="viz" data-parsed-info="{&quot;language&quot;:&quot;viz&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;viz&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;viz&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;viz&quot;}}" >viz
+</pre><pre data-role="codeBlock" data-info="dot" data-parsed-info="{&quot;language&quot;:&quot;dot&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;dot&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;dot&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;dot&quot;}}" >dot
+</pre><pre data-role="codeBlock" data-info="vega" data-parsed-info="{&quot;language&quot;:&quot;vega&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;vega&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;vega&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;vega&quot;}}" >vega
+</pre><pre data-role="codeBlock" data-info="vega-lite" data-parsed-info="{&quot;language&quot;:&quot;vega-lite&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;vega-lite&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;vega-lite&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;vega-lite&quot;}}" >vega-lite
+</pre><pre data-role="codeBlock" data-info="wsd" data-parsed-info="{&quot;language&quot;:&quot;wsd&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;wsd&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;wsd&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;wsd&quot;}}" >wsd
+</pre><pre data-role="codeBlock" data-info="d2" data-parsed-info="{&quot;language&quot;:&quot;d2&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;d2&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;d2&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;d2&quot;}}" >d2
+</pre><pre data-role="codeBlock" data-info="tikz" data-parsed-info="{&quot;language&quot;:&quot;tikz&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;tikz&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;tikz&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;tikz&quot;}}" >tikz
+</pre>
+\ No newline at end of output
+.
+a code fence with attributes in the info string
+.
+:::mermaid {a=1 b=true}
+graph TD
+:::
+.
+<pre data-role="codeBlock" data-info="mermaid {a=1 b=true}" data-parsed-info="{&quot;language&quot;:&quot;mermaid&quot;,&quot;attributes&quot;:{&quot;a&quot;:1,&quot;b&quot;:true,&quot;class&quot;:&quot;mermaid&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;mermaid&quot;,&quot;attributes&quot;:{&quot;a&quot;:1,&quot;b&quot;:true,&quot;class&quot;:&quot;mermaid&quot;}}" >graph TD
+</pre>
+\ No newline at end of output
+.
+warning is a div
+.
+:::warning
+Be careful!
+:::
+.
+<div class="warning">
+<p>Be careful!</p>
+</div>
+.
+a div with a class and an id
+.
+::: {.warning #x}
+Be careful!
+:::
+.
+<div class="warning" id="x">
+<p>Be careful!</p>
+</div>
+.
+a div with a custom attribute
+.
+:::note data-x=1
+note
+:::
+.
+<div class="note" data-x="1">
+<p>note</p>
+</div>
+.
+a div with attributes after the name
+.
+:::warning {#intro .big}
+Be careful!
+:::
+.
+<div class="warning big" id="intro">
+<p>Be careful!</p>
+</div>
+.
+a div with several blocks of content
+.
+:::note
+
+Paragraph first.
+
+## Heading
+
+- one
+- two
+
+```js
+code()
+```
+
+:::
+.
+<div class="note">
+<p>Paragraph first.</p>
+<h2>Heading</h2>
+<ul>
+<li>one</li>
+<li>two</li>
+</ul>
+<pre data-role="codeBlock" data-info="js" data-parsed-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" >code()
+</pre></div>
+.
+a nested ::: is paragraph text in the outer div
+.
+:::outer
+:::inner
+text
+:::
+:::
+.
+<div class="outer">
+<p>:::inner
+text</p>
+</div>
+<p>:::</p>
+.
+an unclosed div runs to the end of the document
+.
+before
+
+:::warning
+be careful
+
+after
+.
+<p>before</p>
+<div class="warning">
+<p>be careful</p>
+<p>after</p>
+</div>
+.
+a bare ::: has an empty info string and is text
+.
+:::
+not a fence
+:::
+.
+<p>:::
+not a fence
+:::</p>
+.
+an indented ::: is text
+.
+  :::warning
+  x
+.
+<p>:::warning
+x</p>
+.
+::: inside a list item is text
+.
+- item
+
+  :::mermaid
+  x
+.
+<ul>
+<li>
+<p>item</p>
+<p>:::mermaid
+x</p>
+</li>
+</ul>
+.
+::: inside a backtick fence is literal content
+.
+```
+:::warning
+:::
+```
+.
+<pre data-role="codeBlock" data-info="" data-parsed-info="{&quot;language&quot;:&quot;&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;&quot;}}" >:::warning
+:::
+</pre>
+\ No newline at end of output
+.
+a backtick fence inside a ::: div
+.
+:::note
+
+```js
+x
+```
+
+:::
+.
+<div class="note">
+<pre data-role="codeBlock" data-info="js" data-parsed-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" data-normalized-info="{&quot;language&quot;:&quot;js&quot;,&quot;attributes&quot;:{&quot;class&quot;:&quot;js&quot;}}" >x
+</pre></div>
+.
+a div closing at the end of the document
+.
+:::warning
+Be careful!
+:::
+.
+<div class="warning">
+<p>Be careful!</p>
+</div>
+.
+a :::mermaid code fence in a list item is text
+.
+- item
+
+  :::mermaid
+  x
+
+  :::mermaid
+  y
+.
+<ul>
+<li>
+<p>item</p>
+<p>:::mermaid
+x</p>
+<p>:::mermaid
+y</p>
+</li>
+</ul>
+.

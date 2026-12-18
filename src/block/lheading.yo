@@ -128,7 +128,12 @@ block_lheading :: (fn(state : *BlockState, start_line : i32, end_line : i32, sil
     while((content_end > content_start) && ((state.*.src_ptr.add(usize(content_end - i32(1)))).* == u8(0x20)), {
       content_end = (content_end - i32(1));
     });
-    inline_parse_range(addr_of(state.*._inline_state), state.*.src_ptr, content_start, content_end);
+    if(content_end > content_start, {
+      inline_parse_range(addr_of(state.*._inline_state), state.*.src_ptr, content_start, content_end);
+    }, {
+      // an empty heading takes no attributes; the pass never runs to cancel
+      state.*.renderer.*.cancel_heading_attrs();
+    });
   }, {
     _build_lheading_inline_buf(state, start_line, next_line);
     (buf_ptr : *u8) = state.*._line_buf.ptr().unwrap();

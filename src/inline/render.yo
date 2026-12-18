@@ -9,24 +9,21 @@ pragma(Pragma.AllowUnsafe);
 { ArrayList } :: import("std/collections/array-list");
 { InlineState, InlineToken } :: import("./state.yo");
 { HtmlRenderer } :: import("../renderer.yo");
-{ Delimiter, InlineType, EmphasisPair } :: import("../types.yo");
+{ Delimiter, InlineType, EmphasisPair, SQReplace } :: import("../types.yo");
 { normalize_link, normalize_link_buf } :: import("../common/normalize-link.yo");
 { unescaped_slice, unescaped_slice_buf } :: import("../common/unescape.yo");
-{ is_white_space, is_punct_char, is_md_ascii_punct, escape_html_buf } :: import("../common/utils.yo");
+{ is_white_space, is_punct_char, is_md_ascii_punct, escape_html_buf, append_string } :: import("../common/utils.yo");
+{ AttrPair } :: import("./state.yo");
+{ BlockAttributes } :: import("../common/block-attributes.yo");
+{ apply_curly_attributes } :: import("./attributes.yo");
+{ try_render_embedding } :: import("./embedding.yo");
+{ html5_embed_render, html5_embed_plan, html5_embed_filter_pairs } :: import("./html5-embed.yo");
 
 // A resolved delimiter pair
 // (Uses EmphasisPair from types.yo — identical fields)
 // =========================================================================
 // Smartquotes — replace straight quotes with typographic curly quotes
 // =========================================================================
-// A single quote replacement: position + kind
-_SQReplace :: struct(
-  // absolute byte offset in inline source
-  byte_pos : i32,
-  kind : u8 // 0=left_dbl ", 1=right_dbl ", 2=left_sgl ', 3=right_sgl '
-);
-derive(_SQReplace, Copy, Clone);
-
 // Stack entry for tracking potential quote openers
 _SQEntry :: struct(
   // token index (for level tracking)
@@ -81,7 +78,7 @@ _process_smartquotes :: (
     tokens : *ArrayList(InlineToken),
     pairs : *ArrayList(EmphasisPair),
     src : *u8,
-    replaces : *ArrayList(_SQReplace)
+    replaces : *ArrayList(SQReplace)
   ) -> unit
 )({
   (tok_count : i32) = i32(tokens.*.len());
@@ -257,7 +254,7 @@ _process_smartquotes :: (
           if(!can_open && !can_close, {
             // Middle of word — replace single quote with apostrophe
             if(is_single, {
-              _ := replaces.*.push(_SQReplace(byte_pos : pos, kind : u8(3)));
+              _ := replaces.*.push(SQReplace(byte_pos : pos, kind : u8(3)));
             });
           }, {
             // Try to match as closer
@@ -273,8 +270,8 @@ _process_smartquotes :: (
                     // Found matching opener!
                     (open_kind : u8) = cond(is_single => u8(2), true => u8(0));
                     (close_kind : u8) = cond(is_single => u8(3), true => u8(1));
-                    _ := replaces.*.push(_SQReplace(byte_pos : entry.byte_pos, kind : open_kind));
-                    _ := replaces.*.push(_SQReplace(byte_pos : pos, kind : close_kind));
+                    _ := replaces.*.push(SQReplace(byte_pos : entry.byte_pos, kind : open_kind));
+                    _ := replaces.*.push(SQReplace(byte_pos : pos, kind : close_kind));
                     // Truncate stack to sj
                     while(i32(stack.len()) > sj, {
                       _ := stack.pop();
@@ -299,7 +296,7 @@ _process_smartquotes :: (
                 );
               }, {
                 if(can_close && is_single, {
-                  _ := replaces.*.push(_SQReplace(byte_pos : pos, kind : u8(3)));
+                  _ := replaces.*.push(SQReplace(byte_pos : pos, kind : u8(3)));
                 });
               });
             });
@@ -323,7 +320,7 @@ _emit_text_with_sq :: (
     renderer : *HtmlRenderer,
     start : i32,
     end : i32,
-    replaces : *ArrayList(_SQReplace)
+    replaces : *ArrayList(SQReplace)
   ) -> unit
 )({
   (mut(cur) : i32) = start;
@@ -334,7 +331,7 @@ _emit_text_with_sq :: (
     (repl_count : i32) = i32(replaces.*.len());
     (mut(ri) : i32) = i32(0);
     while(ri < repl_count, {
-      (r : _SQReplace) = replaces.*(usize(ri));
+      (r : SQReplace) = replaces.*(usize(ri));
       if((r.byte_pos >= cur) && (r.byte_pos < end), {
         if((next_pos == (i32(0) - i32(1))) || (r.byte_pos < next_pos), {
           next_pos = r.byte_pos;
@@ -513,17 +510,103 @@ _resolve_pairs :: (fn(state : *InlineState, pairs : *ArrayList(EmphasisPair)) ->
   });
 });
 
-// Emit a single inline token to the renderer (non-paired tokens)
-_emit_inline_token :: (fn(renderer : *HtmlRenderer, tok : *InlineToken, src : *u8, state : *InlineState) -> unit)({
+// The attribute bundle the curly pass attached to the token at `tok_idx`,
+// queued for the renderer's next open_link/open_image call
+_set_token_attrs :: (fn(renderer : *HtmlRenderer, state : *InlineState, tok_idx : i32) -> unit)({
+  (n : i32) = i32(state.*.attr_pairs.len());
+  while((state.*.attr_cursor < n) && (state.*.attr_pairs(usize(state.*.attr_cursor)).token_idx < tok_idx), {
+    state.*.attr_cursor = (state.*.attr_cursor + i32(1));
+  });
+  if((state.*.attr_cursor < n) && (state.*.attr_pairs(usize(state.*.attr_cursor)).token_idx == tok_idx), {
+    (pair : AttrPair) = state.*.attr_pairs(usize(state.*.attr_cursor));
+    state.*.attr_cursor = (state.*.attr_cursor + i32(1));
+    (attrs : BlockAttributes) = state.*.attr_values(usize(pair.values_idx)).clone();
+    renderer.*.set_pending_attrs(&attrs);
+  });
+});
+
+// A text whose bytes are stored: a linkified address's display, an
+// autolink's text. markdown-it's replace rule skips what sits in an
+// automatic link, so dashes and ellipses stay, and its smartquotes rule
+// does not: the quotes in the bytes are smartened, with the bytes as their
+// own context — but only when the inline block's own source holds a quote
+// character, which is where that rule starts. (The emoji shortcuts are an
+// inline rule, which never sees this text.)
+_emit_stored_text :: (fn(renderer : *HtmlRenderer, ptr : *u8, len : i32) -> unit)({
+  if(!renderer.*.options.*.typographer, {
+    escape_html_buf(addr_of(renderer.*.buf), ptr, i32(0), len);
+    return();
+  });
+  // While an inline block renders, the renderer's source is that block
+  (mut(quote_in_source) : bool) = false;
+  (mut(qi) : i32) = i32(0);
+  while(!quote_in_source && (qi < renderer.*.src_len), {
+    (qb : u8) = (renderer.*.src_ptr.add(usize(qi))).*;
+    if((qb == u8(0x22)) || (qb == u8(0x27)), {
+      quote_in_source = true;
+    });
+    qi = (qi + i32(1));
+  });
+  if(!quote_in_source, {
+    escape_html_buf(addr_of(renderer.*.buf), ptr, i32(0), len);
+    return();
+  });
+  (mut(one) : ArrayList(InlineToken)) = ArrayList(InlineToken).new();
+  _ := one.push(InlineToken.text(i32(0), len, i32(0)));
+  (mut(no_pairs) : ArrayList(EmphasisPair)) = ArrayList(EmphasisPair).new();
+  (mut(replaces) : ArrayList(SQReplace)) = ArrayList(SQReplace).new();
+  _process_smartquotes(addr_of(one), addr_of(no_pairs), ptr, addr_of(replaces));
+
+  (mut(cur) : i32) = i32(0);
+  while(cur < len, {
+    (mut(next_pos) : i32) = (i32(0) - i32(1));
+    (mut(next_kind) : u8) = u8(0);
+    (mut(ri) : i32) = i32(0);
+    while(ri < i32(replaces.len()), {
+      (r : SQReplace) = replaces(usize(ri));
+      if((r.byte_pos >= cur) && (r.byte_pos < len) && ((next_pos < i32(0)) || (r.byte_pos < next_pos)), {
+        next_pos = r.byte_pos;
+        next_kind = r.kind;
+      });
+      ri = (ri + i32(1));
+    });
+    if(next_pos < i32(0), {
+      escape_html_buf(addr_of(renderer.*.buf), ptr, cur, len);
+      cur = len;
+    }, {
+      if(next_pos > cur, {
+        escape_html_buf(addr_of(renderer.*.buf), ptr, cur, next_pos);
+      });
+      _emit_quote_utf8(addr_of(renderer.*.buf), next_kind);
+      cur = (next_pos + i32(1));
+    });
+  });
+});
+
+// Emit a single inline token to the renderer (non-paired tokens).
+// Returns the index rendering continues at: the token after this one, or,
+// for an ![@embedding] widget, past its whole alt (nothing inside renders).
+// sq_replaces/has_sq carry the typographer's replacement list (empty when
+// the typographer is off); an html5 media embed's description is written
+// with it, because markdown-it's smartquotes rewrite the link's first
+// child before the plugin reads it.
+_emit_inline_token :: (fn(renderer : *HtmlRenderer, tok : *InlineToken, tok_idx : i32, src : *u8, state : *InlineState, sq_replaces : *ArrayList(SQReplace), has_sq : bool) -> i32)({
+  // Tokens the html5 embed plan suppressed (an embedded image's alt, an
+  // embedded link's text, and the text tokens clearTokens clears)
+  if(tok.*.hidden, {
+    return(tok_idx + i32(1));
+  });
+
   (t : i32) = i32(tok.*.type_name);
 
   cond(
     (t == i32(InlineType.Text)) => {
-      // If content string index is set, use the stored string (e.g., normalized autolink text)
+      // If content string index is set, use the stored string (a linkified
+      // address's display, an autolink's text)
       if(tok.*.content_idx >= i32(0), {
         (cp : *u8) = state.*.stored_ptr(tok.*.content_idx);
         (cl : i32) = state.*.stored_len(tok.*.content_idx);
-        escape_html_buf(addr_of(renderer.*.buf), cp, i32(0), cl);
+        _emit_stored_text(renderer, cp, cl);
       }, {
         if(tok.*.end > tok.*.start, {
           renderer.*.text(tok.*.start, tok.*.end);
@@ -551,14 +634,40 @@ _emit_inline_token :: (fn(renderer : *HtmlRenderer, tok : *InlineToken, src : *u
     (t == i32(InlineType.SuperscriptClose)) => renderer.*.close_superscript(),
     (t == i32(InlineType.MarkOpen)) => renderer.*.open_mark(),
     (t == i32(InlineType.MarkClose)) => renderer.*.close_mark(),
-    (t == i32(InlineType.MathInline)) => renderer.*.math_inline(tok.*.start, tok.*.end),
-    (t == i32(InlineType.MathBlock)) => renderer.*.math_block(tok.*.start, tok.*.end),
+    (t == i32(InlineType.MathInline)) => {
+      // The token carries its `openTag content closeTag` text in the stored
+      // strings (the delimiter pair is configurable, so no source range)
+      if(tok.*.content_idx >= i32(0), {
+        (mp : *u8) = state.*.stored_ptr(tok.*.content_idx);
+        (ml : i32) = state.*.stored_len(tok.*.content_idx);
+        renderer.*.math_inline(mp, ml);
+      });
+    },
+    (t == i32(InlineType.MathBlock)) => {
+      if(tok.*.content_idx >= i32(0), {
+        (mp2 : *u8) = state.*.stored_ptr(tok.*.content_idx);
+        (ml2 : i32) = state.*.stored_len(tok.*.content_idx);
+        renderer.*.math_block(mp2, ml2);
+      });
+    },
     (t == i32(InlineType.Emoji)) => renderer.*.emoji(tok.*.start, tok.*.end),
-    (t == i32(InlineType.Wikilink)) => renderer.*.wikilink(tok.*.info_start, tok.*.info_end, tok.*.title_start, tok.*.title_end),
+    (t == i32(InlineType.Wikilink)) => {
+      // The display is a source range when the transform (trim, the | split,
+      // the " > " formatting) left the content as written; otherwise the
+      // parser stored the display's bytes
+      if(tok.*.title_idx >= i32(0), {
+        (dp : *u8) = state.*.stored_ptr(tok.*.title_idx);
+        (dl : i32) = state.*.stored_len(tok.*.title_idx);
+        renderer.*.wikilink_stored(tok.*.info_start, tok.*.info_end, dp, dl);
+      }, {
+        renderer.*.wikilink(tok.*.info_start, tok.*.info_end, tok.*.title_start, tok.*.title_end);
+      });
+    },
     (t == i32(InlineType.CriticMarkup)) => renderer.*.critic_markup(tok.*.markup_char, tok.*.info_start, tok.*.info_end, tok.*.title_start, tok.*.title_end),
     (t == i32(InlineType.FootnoteRef)) => renderer.*.fn_ref(tok.*.info_start),
     (t == i32(InlineType.FootnoteInline)) => renderer.*.fn_inline_ref(tok.*.start, tok.*.end),
     (t == i32(InlineType.LinkOpen)) => {
+      _set_token_attrs(renderer, state, tok_idx);
       // Use reusable buffers to avoid per-link allocation
       if(tok.*.href_idx >= i32(0), {
         // Reference link: href stored as bytes
@@ -571,17 +680,38 @@ _emit_inline_token :: (fn(renderer : *HtmlRenderer, tok : *InlineToken, src : *u
         (ub_ptr : *u8) = match(state.*._link_buf1.ptr(), .Some(p) => p, .None => (*u8)(""));
         normalize_link_buf(ub_ptr, i32(state.*._link_buf1.len()), addr_of(state.*._link_buf2));
       });
-      if(tok.*.title_idx >= i32(0), {
-        (tp : *u8) = state.*.stored_ptr(tok.*.title_idx);
-        (tl : i32) = state.*.stored_len(tok.*.title_idx);
-        renderer.*.open_link_buf_raw(addr_of(state.*._link_buf2), tp, tl);
+      if(tok.*.markup_len != u8(0), {
+        // An html5 media embed instead of the link (the plan pass stores the
+        // media type in markup_len) — the description is the first child's
+        // merged text: the range it recorded, or the stored bytes when the
+        // run skipped a backslash. The written attributes are not the
+        // embed's: they belong to no tag.
+        renderer.*.drop_pending_attrs();
+        if(tok.*.content_idx >= i32(0), {
+          (dp : *u8) = state.*.stored_ptr(tok.*.content_idx);
+          (dl : i32) = state.*.stored_len(tok.*.content_idx);
+          html5_embed_render(renderer, i32(tok.*.markup_len), addr_of(state.*._link_buf2), addr_of(state.*._link_buf1), dp, dl, i32(0) - i32(1), sq_replaces, has_sq);
+        }, {
+          html5_embed_render(renderer, i32(tok.*.markup_len), addr_of(state.*._link_buf2), addr_of(state.*._link_buf1), src.add(usize(tok.*.info_start)), tok.*.info_end - tok.*.info_start, tok.*.info_start, sq_replaces, has_sq);
+        });
       }, {
-        unescaped_slice_buf(src, tok.*.title_start, tok.*.title_end, addr_of(state.*._link_buf1));
-        renderer.*.open_link_raw(addr_of(state.*._link_buf2), addr_of(state.*._link_buf1));
+        if(tok.*.title_idx >= i32(0), {
+          (tp : *u8) = state.*.stored_ptr(tok.*.title_idx);
+          (tl : i32) = state.*.stored_len(tok.*.title_idx);
+          renderer.*.open_link_buf_raw(addr_of(state.*._link_buf2), tp, tl);
+        }, {
+          unescaped_slice_buf(src, tok.*.title_start, tok.*.title_end, addr_of(state.*._link_buf1));
+          renderer.*.open_link_raw(addr_of(state.*._link_buf2), addr_of(state.*._link_buf1));
+        });
       });
     },
     (t == i32(InlineType.LinkClose)) => renderer.*.close_link(),
     (t == i32(InlineType.ImageOpen)) => {
+      (skip_to : i32) = try_render_embedding(state, tok_idx);
+      if(skip_to >= i32(0), {
+        return(skip_to + i32(1));
+      });
+      _set_token_attrs(renderer, state, tok_idx);
       if(tok.*.href_idx >= i32(0), {
         (sp : *u8) = state.*.stored_ptr(tok.*.href_idx);
         (sl : i32) = state.*.stored_len(tok.*.href_idx);
@@ -591,21 +721,32 @@ _emit_inline_token :: (fn(renderer : *HtmlRenderer, tok : *InlineToken, src : *u
         (ub_ptr2 : *u8) = match(state.*._link_buf1.ptr(), .Some(p) => p, .None => (*u8)(""));
         normalize_link_buf(ub_ptr2, i32(state.*._link_buf1.len()), addr_of(state.*._link_buf2));
       });
-      if(tok.*.title_idx >= i32(0), {
-        (tp2 : *u8) = state.*.stored_ptr(tok.*.title_idx);
-        (tl2 : i32) = state.*.stored_len(tok.*.title_idx);
-        renderer.*.open_image_buf_raw(addr_of(state.*._link_buf2), tp2, tl2);
+      if(tok.*.markup_len != u8(0), {
+        // An html5 media embed instead of the img tag (media type in
+        // markup_len) — the description is the raw label, parsed into
+        // info_start/info_end. The written attributes are not the embed's:
+        // they belong to no tag.
+        renderer.*.drop_pending_attrs();
+        html5_embed_render(renderer, i32(tok.*.markup_len), addr_of(state.*._link_buf2), addr_of(state.*._link_buf1), src.add(usize(tok.*.info_start)), tok.*.info_end - tok.*.info_start, tok.*.info_start, sq_replaces, false);
       }, {
-        unescaped_slice_buf(src, tok.*.title_start, tok.*.title_end, addr_of(state.*._link_buf1));
-        renderer.*.open_image_raw(addr_of(state.*._link_buf2), addr_of(state.*._link_buf1));
+        if(tok.*.title_idx >= i32(0), {
+          (tp2 : *u8) = state.*.stored_ptr(tok.*.title_idx);
+          (tl2 : i32) = state.*.stored_len(tok.*.title_idx);
+          renderer.*.open_image_buf_raw(addr_of(state.*._link_buf2), tp2, tl2);
+        }, {
+          unescaped_slice_buf(src, tok.*.title_start, tok.*.title_end, addr_of(state.*._link_buf1));
+          renderer.*.open_image_raw(addr_of(state.*._link_buf2), addr_of(state.*._link_buf1));
+        });
       });
     },
     (t == i32(InlineType.ImageClose)) => {
       renderer.*.close_image();
     },
     (t == i32(InlineType.Entity)) => renderer.*.entity(tok.*.start, tok.*.end),
+    (t == i32(InlineType.Tag)) => renderer.*.tag(tok.*.start, tok.*.end),
     true => ()
   );
+  tok_idx + i32(1)
 });
 
 // Emit an open/close tag for a pair type
@@ -650,6 +791,12 @@ inline_render :: (fn(state : *InlineState) -> unit)({
       )
     );
     rp_idx = (rp_idx + i32(1));
+  });
+
+  // The curly-bracket attributes: a `{ … }` span cut off a heading or taken
+  // from after a link or an image, before anything renders
+  if(state.*.options.*.enable_attributes || state.*.options.*.enable_embedding, {
+    apply_curly_attributes(state);
   });
 
   (renderer : *HtmlRenderer) = state.*.renderer;
@@ -721,13 +868,21 @@ inline_render :: (fn(state : *InlineState) -> unit)({
     si = (si + i32(1));
   });
 
+  // Phase 1a-2: html5 media embeds — decide them before anything renders,
+  // mark the tokens they suppress and drop the pairs inside those spans
+  if(renderer.*.options.*.enable_html5_embed, {
+    html5_embed_plan(state);
+    html5_embed_filter_pairs(state, pairs);
+  });
+
   // Phase 1b: Smartquotes post-processing (when typographer is enabled)
   (mut(has_sq) : bool) = false;
-  // sq_replaces is only used when typographer is enabled — avoid allocation otherwise
+  // sq_replaces is only used when typographer is enabled — the state's
+  // reusable buffer
   if(renderer.*.options.*.typographer, {
-    (sq_replaces : ArrayList(_SQReplace)) = ArrayList(_SQReplace).new();
-    _process_smartquotes(addr_of(state.*.tokens), pairs, state.*.src_ptr, addr_of(sq_replaces));
-    has_sq = (i32(sq_replaces.len()) > i32(0));
+    state.*._sq_replaces.clear();
+    _process_smartquotes(addr_of(state.*.tokens), pairs, state.*.src_ptr, addr_of(state.*._sq_replaces));
+    has_sq = (i32(state.*._sq_replaces.len()) > i32(0));
 
     // Swap renderer's source pointer to the inline content's bytes.
     (saved_src_ptr : *u8) = renderer.*.src_ptr;
@@ -766,23 +921,29 @@ inline_render :: (fn(state : *InlineState) -> unit)({
         pi = (pi + i32(1));
       });
 
+      // _emit_inline_token answers with the index the render continues at
+      // (past an ![@embedding] widget's whole alt); tok_idx stays the
+      // current token's for the open-tag scan below
+      (mut(next_idx) : i32) = (tok_idx + i32(1));
       if(is_delimiter_text, {
         (new_start : i32) = (tok.start + closer_consumed);
         (new_end : i32) = (tok.end - opener_consumed);
         if(new_end > new_start, {
           if(has_sq, {
-            _emit_text_with_sq(renderer, new_start, new_end, addr_of(sq_replaces));
+            _emit_text_with_sq(renderer, new_start, new_end, addr_of(state.*._sq_replaces));
           }, {
             renderer.*.text(new_start, new_end);
           });
         });
       }, {
-        if(has_sq && (i32(tok.type_name) == i32(InlineType.Text)), {
+        // A text with stored bytes (a linkified address's display) has no
+        // source range for the replacement list: it goes through the emitter
+        if(has_sq && (i32(tok.type_name) == i32(InlineType.Text)) && !tok.hidden && (tok.content_idx < i32(0)), {
           if(tok.end > tok.start, {
-            _emit_text_with_sq(renderer, tok.start, tok.end, addr_of(sq_replaces));
+            _emit_text_with_sq(renderer, tok.start, tok.end, addr_of(state.*._sq_replaces));
           });
         }, {
-          _emit_inline_token(renderer, addr_of(tok), state.*.src_ptr, state);
+          next_idx = _emit_inline_token(renderer, addr_of(tok), tok_idx, state.*.src_ptr, state, addr_of(state.*._sq_replaces), has_sq);
         });
       });
 
@@ -795,7 +956,7 @@ inline_render :: (fn(state : *InlineState) -> unit)({
         oi = (oi - i32(1));
       });
 
-      tok_idx = (tok_idx + i32(1));
+      tok_idx = next_idx;
     });
 
     renderer.*.src_ptr = saved_src_ptr;
@@ -814,8 +975,7 @@ inline_render :: (fn(state : *InlineState) -> unit)({
       (tok_base : *InlineToken) = state.*.tokens.ptr().unwrap();
       while(tok_idx < tok_count, {
         (tok : InlineToken) = (tok_base.add(usize(tok_idx))).*;
-        _emit_inline_token(renderer, addr_of(tok), state.*.src_ptr, state);
-        tok_idx = (tok_idx + i32(1));
+        tok_idx = _emit_inline_token(renderer, addr_of(tok), tok_idx, state.*.src_ptr, state, addr_of(state.*._sq_replaces), false);
       });
     }, {
       // Slow path: handle pairs (no smartquotes)
@@ -849,6 +1009,8 @@ inline_render :: (fn(state : *InlineState) -> unit)({
           pi = (pi + i32(1));
         });
 
+        // as in the smartquotes path above
+        (mut(next_idx) : i32) = (tok_idx + i32(1));
         if(is_delimiter_text, {
           (new_start : i32) = (tok.start + closer_consumed);
           (new_end : i32) = (tok.end - opener_consumed);
@@ -856,7 +1018,7 @@ inline_render :: (fn(state : *InlineState) -> unit)({
             renderer.*.text(new_start, new_end);
           });
         }, {
-          _emit_inline_token(renderer, addr_of(tok), state.*.src_ptr, state);
+          next_idx = _emit_inline_token(renderer, addr_of(tok), tok_idx, state.*.src_ptr, state, addr_of(state.*._sq_replaces), false);
         });
 
         (mut(oi) : i32) = (pair_count - i32(1));
@@ -868,7 +1030,7 @@ inline_render :: (fn(state : *InlineState) -> unit)({
           oi = (oi - i32(1));
         });
 
-        tok_idx = (tok_idx + i32(1));
+        tok_idx = next_idx;
       });
     });
 

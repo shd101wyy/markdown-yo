@@ -1,0 +1,8 @@
+{"cfg":{"enableWikiLinkSyntax":true},"opts":{"breaks":false,"linkify":false},"yo":["--html","--wikilink"],"note":"crossnote's wikilink plugin: href is resolved against the notebook (path resolution is the host's job; the parser owns the syntax and the display text)"}
+
+unterminated
+.
+[[My Note
+.
+<p>[[My Note</p>
+.

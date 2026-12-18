@@ -1,0 +1,32 @@
+{"cfg":{"enableTypographer":true},"opts":{"breaks":false,"linkify":false},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--typographer","--emoji","--wikilink","--tag","--math"],"note":"crossnote's enableTypographer (off by default): smart quotes, dashes and the typographic symbols"}
+
+smart quotes
+.
+"double" 'single' "nested 'quotes' here"
+
+it's don't can't
+.
+<p>“double” ‘single’ “nested ‘quotes’ here”</p>
+<p>it’s don’t can’t</p>
+.
+dashes and ellipsis
+.
+a - b -- c --- d ---- e ...f... g. . .h
+.
+<p>a - b – c — d ---- e …f… g. . .h</p>
+.
+typographic symbols
+.
+(c) (C) (r) (R) (tm) (TM) (p) (P) +- 1/2 1/4 3/4
+
++-
+.
+<p>© © ® ® ™ ™ (p) (P) ± 1/2 1/4 3/4</p>
+<p>±</p>
+.
+typographer with html
+.
+"quoted <b>bold</b> text" -- <i>it</i>
+.
+<p>“quoted <b>bold</b> text” – <i>it</i></p>
+.

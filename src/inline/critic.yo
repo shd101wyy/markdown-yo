@@ -8,9 +8,12 @@
 //   {==text==}       → <mark>text</mark>
 //   {>>text<<}       → <span style="display:none">text</span>
 //
-// Content is raw text — no inline parsing inside critic markup.
+// Content is raw text — no inline parsing inside critic markup, and it is
+// emitted unescaped at render time (crossnote's critic-markup.ts).
 // Multi-line content is allowed.
 // Empty content (e.g. {++++}) is not valid.
+// A {~~...~~} token is taken even when its content has no ~> or several:
+// the renderer then emits <code>Error: ~> not found.</code> (title_start = -1).
 pragma(Pragma.AllowUnsafe);
 import("std/string");
 
@@ -99,12 +102,6 @@ inline_critic :: (fn(state : *InlineState) -> bool)({
   // Empty content is not valid
   if(content_start >= content_end, return(false));
 
-  // For substitution, require ~> separator with non-empty old text
-  if(marker == i32(0x7E), {
-    if(sub_pos == (i32(0) - i32(1)), return(false));
-    if(sub_pos <= content_start, return(false));
-  });
-
   // Build the token
   // info_start/info_end = primary content (or old text for substitution)
   // title_start/title_end = new text for substitution, unused for others
@@ -114,9 +111,28 @@ inline_critic :: (fn(state : *InlineState) -> bool)({
   (mut(title_e) : i32) = i32(0);
 
   if(marker == i32(0x7E), {
-    info_e = sub_pos;
-    title_s = (sub_pos + i32(2));
-    title_e = content_end;
+    // A substitution splits on the FIRST ~> into exactly two parts. With no
+    // ~> at all, or a second one, the split fails and the renderer emits its
+    // error markup; the token is still taken (title_start = -1 marks it).
+    (mut(split_ok) : bool) = (sub_pos != (i32(0) - i32(1)));
+    if(split_ok, {
+      (mut(p) : i32) = (sub_pos + i32(2));
+      while((p + i32(1)) < content_end, {
+        if(((src.add(usize(p))).* == u8(0x7E)) && ((src.add(usize(p + i32(1)))).* == u8(0x3E)), {
+          split_ok = false;
+          p = content_end;
+        }, {
+          p = (p + i32(1));
+        });
+      });
+    });
+    if(split_ok, {
+      info_e = sub_pos;
+      title_s = (sub_pos + i32(2));
+      title_e = content_end;
+    }, {
+      title_s = (i32(0) - i32(1));
+    });
   });
 
   state.*.push_pending();

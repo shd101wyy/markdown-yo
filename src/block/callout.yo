@@ -76,7 +76,7 @@ check_callout_marker :: (
   });
   pos = (pos + i32(1));
 
-  // Optional foldable marker: + or -
+  // Optional foldable marker: one '+' or '-'
   (mut(fold) : i32) = i32(0);
   if(pos < max, {
     (ch : u8) = (state.*.src_ptr.add(usize(pos))).*;
@@ -91,20 +91,36 @@ check_callout_marker :: (
     });
   });
 
-  // Optional title after spaces/tabs
-  while((pos < max) && (((state.*.src_ptr.add(usize(pos))).* == u8(0x20)) || ((state.*.src_ptr.add(usize(pos))).* == u8(0x09))), {
-    pos = (pos + i32(1));
+  // crossnote's regex is ^\[!(\w+)\]([+-])?(?:[ \t]+([^\r\n]+))?(?:\r?\n|$):
+  // after the fold marker the line must end, or a space/tab run must open a
+  // title. Any other character (`]x`, `]++`, `]-x`) is not a callout at all.
+  if(pos < max, {
+    (ch2 : u8) = (state.*.src_ptr.add(usize(pos))).*;
+    if((ch2 != u8(0x20)) && (ch2 != u8(0x09)), {
+      return(false);
+    });
+    // Skip the whole space/tab run
+    while((pos < max) && (((state.*.src_ptr.add(usize(pos))).* == u8(0x20)) || ((state.*.src_ptr.add(usize(pos))).* == u8(0x09))), {
+      pos = (pos + i32(1));
+    });
+    if(pos >= max, {
+      // `[!note]   ` — the greedy `[ \t]+` gives one space back to the
+      // title capture, so the title is that single trailing space byte
+      title_start_out.* = (max - i32(1));
+      title_end_out.* = max;
+    }, {
+      // The title keeps its trailing spaces (`[!note] Title  ` renders
+      // "Title  ")
+      title_start_out.* = pos;
+      title_end_out.* = max;
+    });
+  }, {
+    title_start_out.* = max;
+    title_end_out.* = max;
   });
 
   type_start_out.* = ts;
   type_end_out.* = te;
-  title_start_out.* = pos;
-  // Trim trailing spaces from title
-  (mut(title_end) : i32) = max;
-  while((title_end > pos) && ((state.*.src_ptr.add(usize(title_end - i32(1)))).* == u8(0x20)), {
-    title_end = (title_end - i32(1));
-  });
-  title_end_out.* = title_end;
   foldable_out.* = fold;
   true
 });

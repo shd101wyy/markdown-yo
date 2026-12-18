@@ -1,0 +1,24 @@
+{"opts":{"breaks":false,"linkify":false,"typographer":true,"sourceMap":true},"yo":["--html","--subscript","--superscript","--mark","--footnote","--deflist","--abbr","--admonition","--callout","--code-block-role","--attributes","--colon-fence","--embedding","--svg-data-uri","--typographer","--source-map","--emoji","--wikilink","--tag","--math"],"note":"data-source-line with the typographer on: attributes survive smart quotes and dashes"}
+
+paragraph
+.
+"He said 'quietly' --- and left."
+.
+<p data-source-line="1">“He said ‘quietly’ — and left.”</p>
+.
+heading
+.
+# Head & more
+.
+<h1 data-source-line="1">Head &amp; more</h1>
+.
+list
+.
+- a
+- b
+.
+<ul data-source-line="1">
+<li data-source-line="1">a</li>
+<li data-source-line="2">b</li>
+</ul>
+.

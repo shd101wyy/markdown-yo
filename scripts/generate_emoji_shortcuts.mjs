@@ -27,14 +27,14 @@ function toHex(byte) {
 
 function emitPushBytes(bytes, indent) {
   return Array.from(bytes)
-    .map((b) => `${indent}_ := buf.*.push(u8(${toHex(b)}));`)
+    .map((b) => `${indent}_ := unsafe(buf.*.push(u8(${toHex(b)})));`)
     .join('\n');
 }
 
 function emitAliasCheck(alias, offset) {
   const checks = [];
   for (let i = offset; i < alias.length; i++) {
-    checks.push(`((alias_ptr.add(usize(${i}))).* == u8(${toHex(alias.charCodeAt(i))}))`);
+    checks.push(`(unsafe((alias_ptr.add(usize(${i}))).*) == u8(${toHex(alias.charCodeAt(i))}))`);
   }
   if (checks.length === 0) return 'true';
   // A single comparison carries only its own operand paren; a chain keeps
@@ -69,7 +69,7 @@ out += '\n';
 out += '// Whether [alias_ptr, alias_ptr + alias_len) is an emoticon alias; the\n';
 out += '// matching alias emoji characters are appended to buf.\n';
 out += 'lookup_emoji_shortcut :: (fn(alias_ptr : *u8, alias_len : i32, buf : *ArrayList(u8)) -> bool)({\n';
-out += '  (ch0 : i32) = i32((alias_ptr.add(usize(0))).*);\n';
+out += '  (ch0 : i32) = i32(unsafe((alias_ptr.add(usize(0))).*));\n';
 out += '  cond(\n';
 const arms = chars.map((ch) => {
   const aliasArms = byChar[ch].map(([alias, bytes]) => {

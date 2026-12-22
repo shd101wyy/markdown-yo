@@ -16,14 +16,14 @@ function utf8Bytes(str) {
 }
 
 function emitPushBytes(bytes, indent) {
-  return bytes.map(b => `${indent}_ := buf.*.push(u8(${toHex(b)}));`).join('\n');
+  return bytes.map(b => `${indent}_ := unsafe(buf.*.push(u8(${toHex(b)})));`).join('\n');
 }
 
 function emitNameCheck(name, offset, indent) {
   // Build chain of byte checks for chars after the first
   const checks = [];
   for (let i = offset; i < name.length; i++) {
-    checks.push(`((name_ptr &+ usize(${i})).* == u8(${toHex(name.charCodeAt(i))}))`);
+    checks.push(`(unsafe((name_ptr.add(usize(${i}))).*) == u8(${toHex(name.charCodeAt(i))}))`);
   }
   if (checks.length === 0) return 'true';
   if (checks.length === 1) return checks[0];
@@ -58,7 +58,7 @@ out += '\n';
 out += 'lookup_emoji :: (fn(name_ptr: *(u8), name_len: i32, buf: *(ArrayList(u8))) -> bool)({\n';
 out += '  if((name_len < i32(1)), { return false; });\n';
 out += '  if((name_len > i32(40)), { return false; });\n';
-out += '  (ch0 : i32) = i32(name_ptr.*);\n';
+out += '  (ch0 : i32) = i32(unsafe(name_ptr.*));\n';
 out += '  cond(\n';
 
 const firstChars = Object.keys(byFirstChar).map(Number).sort((a, b) => a - b);

@@ -41,9 +41,10 @@ _read_file :: (fn(path : &String) -> Option(String))({
     .None => .None,
     .Some(f) => {
       _ := unsafe(fseek(f, int(0), SEEK_END));
-      (size : int) = unsafe(ftell(f));
+      // C's `long`; an older std declares `int`, and both convert.
+      size := i64(unsafe(ftell(f)));
       _ := unsafe(fseek(f, int(0), SEEK_SET));
-      if(size <= int(0), {
+      if(size <= i64(0), {
         _ := unsafe(fclose(f));
         return(.Some(String.new()));
       });

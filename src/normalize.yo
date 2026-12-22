@@ -43,14 +43,14 @@ normalize :: (fn(src : &String) -> String)({
     bytes.ptr(),
     .Some(src_ptr) => {
       while(i < len, {
-        (b : u8) = (src_ptr.add(i)).*;
+        (b : u8) = unsafe((src_ptr.add(i)).*);
         cond(
           (b == u8(0x0D)) => {
             if(i > run_start, {
-              out.extend_from_ptr(src_ptr.add(run_start), i - run_start);
+              unsafe(out.extend_from_ptr(src_ptr.add(run_start), i - run_start));
             });
             out.push(u8(0x0A));
-            if(((i + usize(1)) < len) && ((src_ptr.add(i + usize(1))).* == u8(0x0A)), {
+            if(((i + usize(1)) < len) && (unsafe((src_ptr.add(i + usize(1))).*) == u8(0x0A)), {
               i = (i + usize(2));
             }, {
               i = (i + usize(1));
@@ -59,7 +59,7 @@ normalize :: (fn(src : &String) -> String)({
           },
           (b == u8(0x00)) => {
             if(i > run_start, {
-              out.extend_from_ptr(src_ptr.add(run_start), i - run_start);
+              unsafe(out.extend_from_ptr(src_ptr.add(run_start), i - run_start));
             });
             out.push(u8(0xEF));
             out.push(u8(0xBF));
@@ -73,7 +73,7 @@ normalize :: (fn(src : &String) -> String)({
         );
       });
       if(len > run_start, {
-        out.extend_from_ptr(src_ptr.add(run_start), len - run_start);
+        unsafe(out.extend_from_ptr(src_ptr.add(run_start), len - run_start));
       });
     },
     .None => ()

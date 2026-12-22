@@ -16,34 +16,34 @@ import("std/string");
 // the code-block role renderer — and with markdown-it's escapeHtml otherwise.
 // Shared by the backtick fence and the colon fence's code path.
 emit_fence_content :: (fn(state : *BlockState, first_line : i32, last_line : i32, indent : i32, escaper : bool) -> unit)({
-  (r : *HtmlRenderer) = state.*.renderer;
+  (r : *HtmlRenderer) = unsafe(state.*.renderer);
   if((indent == i32(0)) && (first_line < last_line), {
     // Fast path: no indent stripping — batch emit entire content range
     // Source is normalized (LF only), so bytes between em(cl) and bm(cl+1) are newlines
-    (batch_start : i32) = state.bm(first_line);
-    (batch_end : i32) = state.em(last_line - i32(1));
+    (batch_start : i32) = unsafe(state.bm(first_line));
+    (batch_end : i32) = unsafe(state.em(last_line - i32(1)));
     if(escaper, {
-      escape_html_escaper_buf(addr_of(r.*.buf), state.*.src_ptr, batch_start, batch_end);
+      unsafe(escape_html_escaper_buf(addr_of(r.*.buf), state.*.src_ptr, batch_start, batch_end));
     }, {
-      escape_html_buf(addr_of(r.*.buf), state.*.src_ptr, batch_start, batch_end);
+      unsafe(escape_html_buf(addr_of(r.*.buf), state.*.src_ptr, batch_start, batch_end));
     });
-    if(batch_end < state.*.src_len, {
-      r.*.byte(u8(0x0A));
+    if(batch_end < unsafe(state.*.src_len), {
+      unsafe(r.*.byte(u8(0x0A)));
     });
   }, {
     (mut(cl) : i32) = first_line;
     while(cl < last_line, {
-      (line_start : i32) = state.bm(cl);
-      (line_end : i32) = state.em(cl);
+      (line_start : i32) = unsafe(state.bm(cl));
+      (line_end : i32) = unsafe(state.em(cl));
 
       // Strip up to fence_indent columns (tab-aware, tShift-aware)
       (mut(first) : i32) = line_start;
       (mut(col) : i32) = i32(0);
-      (line_tshift : i32) = state.ts(cl);
+      (line_tshift : i32) = unsafe(state.ts(cl));
       while((first < line_end) && (col < indent), {
-        (ch : u8) = (state.*.src_ptr.add(usize(first))).*;
+        (ch : u8) = unsafe((state.*.src_ptr.add(usize(first))).*);
         if(ch == u8(0x09), {
-          col = (col + (i32(4) - ((col + state.bs(cl)) % i32(4))));
+          col = (col + (i32(4) - ((col + unsafe(state.bs(cl))) % i32(4))));
           first = (first + i32(1));
         }, if(ch == u8(0x20), {
           col = (col + i32(1));
@@ -63,19 +63,19 @@ emit_fence_content :: (fn(state : *BlockState, first_line : i32, last_line : i32
         (extra : i32) = (col - indent);
         (mut(sp) : i32) = i32(0);
         while(sp < extra, {
-          r.*.byte(u8(0x20));
+          unsafe(r.*.byte(u8(0x20)));
           sp = (sp + i32(1));
         });
       });
 
       // Emit escaped content + newline (only if source has a newline at this position)
       if(escaper, {
-        escape_html_escaper_buf(addr_of(r.*.buf), state.*.src_ptr, first, line_end);
+        unsafe(escape_html_escaper_buf(addr_of(r.*.buf), state.*.src_ptr, first, line_end));
       }, {
-        r.*.escaped(first, line_end);
+        unsafe(r.*.escaped(first, line_end));
       });
-      if(state.em(cl) < state.*.src_len, {
-        r.*.byte(u8(0x0A));
+      if(unsafe(state.em(cl)) < unsafe(state.*.src_len), {
+        unsafe(r.*.byte(u8(0x0A)));
       });
 
       cl = (cl + i32(1));
@@ -84,13 +84,13 @@ emit_fence_content :: (fn(state : *BlockState, first_line : i32, last_line : i32
 });
 
 block_fence :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent : bool) -> bool)({
-  (bm : i32) = state.bm(start_line);
-  (ts : i32) = state.ts(start_line);
-  (em : i32) = state.em(start_line);
+  (bm : i32) = unsafe(state.bm(start_line));
+  (ts : i32) = unsafe(state.ts(start_line));
+  (em : i32) = unsafe(state.em(start_line));
   (pos : i32) = (bm + ts);
 
   // Must not be indented >3 spaces
-  if((state.sc(start_line) - state.*.blk_indent) >= i32(4), {
+  if((unsafe(state.sc(start_line)) - unsafe(state.*.blk_indent)) >= i32(4), {
     return(false);
   });
 
@@ -98,7 +98,7 @@ block_fence :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent
     return(false);
   });
 
-  (marker : u8) = (state.*.src_ptr.add(usize(pos))).*;
+  (marker : u8) = unsafe((state.*.src_ptr.add(usize(pos))).*);
 
   // Must be ` or ~
   if((marker != u8(0x60)) && (marker != u8(0x7E)), {
@@ -108,7 +108,7 @@ block_fence :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent
   // Count marker chars
   (mut(marker_count) : i32) = i32(0);
   (mut(p) : i32) = pos;
-  while((p < em) && ((state.*.src_ptr.add(usize(p))).* == marker), {
+  while((p < em) && (unsafe((state.*.src_ptr.add(usize(p))).*) == marker), {
     marker_count = (marker_count + i32(1));
     p = (p + i32(1));
   });
@@ -123,7 +123,7 @@ block_fence :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent
   if(marker == u8(0x60), {
     (mut(check) : i32) = p;
     while(check < em, {
-      if((state.*.src_ptr.add(usize(check))).* == u8(0x60), {
+      if(unsafe((state.*.src_ptr.add(usize(check))).*) == u8(0x60), {
         return(false);
       });
       check = (check + i32(1));
@@ -131,7 +131,7 @@ block_fence :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent
   });
 
   // Skip leading spaces in info string
-  while((info_start < em) && is_space(i32((state.*.src_ptr.add(usize(info_start))).*)), {
+  while((info_start < em) && is_space(i32(unsafe((state.*.src_ptr.add(usize(info_start))).*))), {
     info_start = (info_start + i32(1));
   });
 
@@ -142,11 +142,11 @@ block_fence :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent
   (mut(found_ws) : bool) = false;
   (mut(tmp) : ArrayList(u8)) = ArrayList(u8).with_capacity(usize(4));
   while((lang_end < em) && !found_ws, {
-    (b : u8) = (state.*.src_ptr.add(usize(lang_end))).*;
+    (b : u8) = unsafe((state.*.src_ptr.add(usize(lang_end))).*);
     if(b == u8(0x26), {
       // Try to decode entity and check if it's whitespace
       tmp.clear();
-      (entity_end : i32) = try_decode_entity(state.*.src_ptr, lang_end, em, addr_of(tmp));
+      (entity_end : i32) = unsafe(try_decode_entity(state.*.src_ptr, lang_end, em, addr_of(tmp)));
       if(entity_end > i32(0), {
         // Check if the decoded character is whitespace (<=0x20 covers space, tab, ff, etc.)
         if((tmp.len() == usize(1)) && (i32(tmp(usize(0))) <= i32(0x20)), {
@@ -175,7 +175,7 @@ block_fence :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent
   });
 
   // Save fence indent for content stripping (getLines logic)
-  (fence_indent : i32) = state.sc(start_line);
+  (fence_indent : i32) = unsafe(state.sc(start_line));
 
   // Find closing fence
   (mut(next_line) : i32) = (start_line + i32(1));
@@ -183,31 +183,31 @@ block_fence :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent
   (mut(broke_outdented) : bool) = false;
 
   while((next_line < end_line) && !found_close && !broke_outdented, {
-    (nbm : i32) = state.bm(next_line);
-    (nts : i32) = state.ts(next_line);
-    (nem : i32) = state.em(next_line);
+    (nbm : i32) = unsafe(state.bm(next_line));
+    (nts : i32) = unsafe(state.ts(next_line));
+    (nem : i32) = unsafe(state.em(next_line));
     (npos : i32) = (nbm + nts);
 
     // Non-empty outdented line: stop looking for closing fence
     // (sCount < blkIndent includes lazy continuation lines with sCount = -1)
-    if((npos < nem) && (state.sc(next_line) < state.*.blk_indent), {
+    if((npos < nem) && (unsafe(state.sc(next_line)) < unsafe(state.*.blk_indent)), {
       broke_outdented = true;
     }, {
       // Closing fence: same marker, >= count, nothing else
-      if((state.sc(next_line) - state.*.blk_indent) < i32(4), {
+      if((unsafe(state.sc(next_line)) - unsafe(state.*.blk_indent)) < i32(4), {
         if(npos < nem, {
-          (nch : u8) = (state.*.src_ptr.add(usize(npos))).*;
+          (nch : u8) = unsafe((state.*.src_ptr.add(usize(npos))).*);
           if(nch == marker, {
             (mut(nc) : i32) = i32(0);
             (mut(np) : i32) = npos;
-            while((np < nem) && ((state.*.src_ptr.add(usize(np))).* == marker), {
+            while((np < nem) && (unsafe((state.*.src_ptr.add(usize(np))).*) == marker), {
               nc = (nc + i32(1));
               np = (np + i32(1));
             });
 
             if(nc >= marker_count, {
               // Check rest of line is spaces only
-              np = state.*.skip_spaces(np);
+              np = unsafe(state.*.skip_spaces(np));
               if(np >= nem, {
                 found_close = true;
               });
@@ -232,43 +232,45 @@ block_fence :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent
 
   // Emit the fence: crossnote's code-block role shape when
   // enable_code_block_role is on, markdown-it's <pre><code> otherwise
-  (r : *HtmlRenderer) = state.*.renderer;
-  (use_role : bool) = state.*.options.*.enable_code_block_role;
+  (r : *HtmlRenderer) = unsafe(state.*.renderer);
+  (use_role : bool) = unsafe(state.*.options.*.enable_code_block_role);
   if(use_role, {
     // crossnote's renderCodeBlockToken. data-info is token.info.trim() — the
     // raw info string, leading spaces included, not the language scan below
     (mut(info_list) : ArrayList(u8)) = ArrayList(u8).with_capacity(usize(em - p));
-    info_list.extend_from_ptr(state.*.src_ptr.add(usize(p)), usize(em - p));
+    unsafe(info_list.extend_from_ptr(state.*.src_ptr.add(usize(p)), usize(em - p)));
     (mut(raw_info) : String) = String.from_bytes(info_list);
-    r.*.code_block_role_open(&raw_info);
+    unsafe(r.*.code_block_role_open(&raw_info));
   }, {
     // markdown-it's <pre><code>; crossnote's fence renderer is a raw string
     // rule, so no data-source-line here
-    r.*.marker_para_clear();
-    r.*.lit("<pre");
+    unsafe(r.*.marker_para_clear());
+    unsafe(r.*.lit("<pre"));
     if(lang_start < lang_end, {
-      r.*.lit("><code class=\"");
-      r.*.push_string(&r.*.options.*.lang_prefix);
-      r.*.escaped_unesc(lang_start, lang_end);
-      r.*.lit("\">");
+      unsafe(r.*.lit("><code class=\""));
+      unsafe(r.*.push_string(&r.*.options.*.lang_prefix));
+      unsafe(r.*.escaped_unesc(lang_start, lang_end));
+      unsafe(r.*.lit("\">"));
     }, {
-      r.*.lit("><code>");
+      unsafe(r.*.lit("><code>"));
     });
   });
 
   // Emit content with indent stripping (markdown-it getLines logic)
-  emit_fence_content(state, content_first_line, content_last_line, fence_indent, use_role);
+  unsafe(emit_fence_content(state, content_first_line, content_last_line, fence_indent, use_role));
 
   if(use_role, {
-    r.*.code_block_role_close();
+    unsafe(r.*.code_block_role_close());
   }, {
-    r.*.lit("</code></pre>\n");
+    unsafe(r.*.lit("</code></pre>\n"));
   });
 
-  state.*.line = cond(
-    found_close => (next_line + i32(1)),
-    broke_outdented => next_line,
-    true => end_line
+  unsafe(
+    state.*.line = cond(
+      found_close => (next_line + i32(1)),
+      broke_outdented => next_line,
+      true => end_line
+    )
   );
   true
 });

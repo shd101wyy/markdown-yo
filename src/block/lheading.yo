@@ -12,25 +12,25 @@ import("std/string");
 
 // Build inline content from multiple lines into the reusable _line_buf
 _build_lheading_inline_buf :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> unit)({
-  state.*._line_buf.clear();
+  unsafe(state.*._line_buf.clear());
   (mut(line) : i32) = start_line;
   while(line < end_line, {
-    (bm : i32) = state.bm(line);
-    (ts : i32) = state.ts(line);
-    (em : i32) = state.em(line);
+    (bm : i32) = unsafe(state.bm(line));
+    (ts : i32) = unsafe(state.ts(line));
+    (em : i32) = unsafe(state.em(line));
     (content_start : i32) = (bm + ts);
 
     // Trim trailing spaces
     (mut(content_end) : i32) = em;
-    while((content_end > content_start) && is_space(i32((state.*.src_ptr.add(usize(content_end - i32(1)))).*)), {
+    while((content_end > content_start) && is_space(i32(unsafe((state.*.src_ptr.add(usize(content_end - i32(1)))).*))), {
       content_end = (content_end - i32(1));
     });
 
     if(content_end > content_start, {
       if(line > start_line, {
-        _ := state.*._line_buf.push(u8(0x0A));
+        _ := unsafe(state.*._line_buf.push(u8(0x0A)));
       });
-      state.*._line_buf.extend_from_ptr(state.*.src_ptr.add(usize(content_start)), usize(content_end - content_start));
+      unsafe(state.*._line_buf.extend_from_ptr(state.*.src_ptr.add(usize(content_start)), usize(content_end - content_start)));
     });
 
     line = (line + i32(1));
@@ -39,40 +39,40 @@ _build_lheading_inline_buf :: (fn(state : *BlockState, start_line : i32, end_lin
 
 block_lheading :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent : bool) -> bool)({
   // Must not be indented >3 spaces
-  if((state.sc(start_line) - state.*.blk_indent) >= i32(4), {
+  if((unsafe(state.sc(start_line)) - unsafe(state.*.blk_indent)) >= i32(4), {
     return(false);
   });
 
-  (old_parent_type : ParentType) = state.*.parent_type;
-  state.*.parent_type = .Paragraph;
+  (old_parent_type : ParentType) = unsafe(state.*.parent_type);
+  unsafe(state.*.parent_type = .Paragraph);
 
   // Scan forward looking for === or --- underline
   (mut(level) : i32) = i32(0);
   (mut(next_line) : i32) = (start_line + i32(1));
 
   (mut(searching) : bool) = true;
-  while((next_line < end_line) && !state.*.is_empty(next_line) && searching, {
-    if((state.sc(next_line) - state.*.blk_indent) > i32(3), {
+  while((next_line < end_line) && !unsafe(state.*.is_empty(next_line)) && searching, {
+    if((unsafe(state.sc(next_line)) - unsafe(state.*.blk_indent)) > i32(3), {
       // Lazy continuation
       next_line = (next_line + i32(1));
     }, {
       // Check for underline
       (mut(found_underline) : bool) = false;
-      if(state.sc(next_line) >= state.*.blk_indent, {
-        (pos : i32) = (state.bm(next_line) + state.ts(next_line));
-        (max : i32) = state.em(next_line);
+      if(unsafe(state.sc(next_line)) >= unsafe(state.*.blk_indent), {
+        (pos : i32) = (unsafe(state.bm(next_line)) + unsafe(state.ts(next_line)));
+        (max : i32) = unsafe(state.em(next_line));
 
         if(pos < max, {
-          (marker : i32) = i32((state.*.src_ptr.add(usize(pos))).*);
+          (marker : i32) = i32(unsafe((state.*.src_ptr.add(usize(pos))).*));
 
           if((marker == i32(0x2D)) || (marker == i32(0x3D)), {
             // Skip marker chars
             (mut(p) : i32) = pos;
-            while((p < max) && (i32((state.*.src_ptr.add(usize(p))).*) == marker), {
+            while((p < max) && (i32(unsafe((state.*.src_ptr.add(usize(p))).*)) == marker), {
               p = (p + i32(1));
             });
             // Skip trailing spaces
-            p = state.*.skip_spaces(p);
+            p = unsafe(state.*.skip_spaces(p));
 
             if(p >= max, {
               level = cond(
@@ -89,11 +89,11 @@ block_lheading :: (fn(state : *BlockState, start_line : i32, end_line : i32, sil
         searching = false;
       }, {
         // Blockquote quirk: sCount < 0 means continuation line
-        if(state.sc(next_line) < i32(0), {
+        if(unsafe(state.sc(next_line)) < i32(0), {
           next_line = (next_line + i32(1));
         }, {
           // Check terminator rules (silent mode)
-          if(_try_block_terminate(state, next_line, end_line), {
+          if(unsafe(_try_block_terminate(state, next_line, end_line)), {
             searching = false;
           }, {
             next_line = (next_line + i32(1));
@@ -104,47 +104,47 @@ block_lheading :: (fn(state : *BlockState, start_line : i32, end_line : i32, sil
   });
 
   if(level == i32(0), {
-    state.*.parent_type = old_parent_type;
+    unsafe(state.*.parent_type = old_parent_type);
     return(false);
   });
 
   if(silent, {
-    state.*.parent_type = old_parent_type;
+    unsafe(state.*.parent_type = old_parent_type);
     return(true);
   });
 
   // Emit heading
-  state.*.renderer.*.set_source_line(start_line);
-  state.*.renderer.*.open_heading(level);
+  unsafe(state.*.renderer.*.set_source_line(start_line));
+  unsafe(state.*.renderer.*.open_heading(level));
 
   // Build inline content and parse it
   // Single-line: zero-copy path
   if(next_line == (start_line + i32(1)), {
-    (bm : i32) = state.bm(start_line);
-    (ts : i32) = state.ts(start_line);
-    (em : i32) = state.em(start_line);
+    (bm : i32) = unsafe(state.bm(start_line));
+    (ts : i32) = unsafe(state.ts(start_line));
+    (em : i32) = unsafe(state.em(start_line));
     (content_start : i32) = (bm + ts);
     (mut(content_end) : i32) = em;
-    while((content_end > content_start) && ((state.*.src_ptr.add(usize(content_end - i32(1)))).* == u8(0x20)), {
+    while((content_end > content_start) && (unsafe((state.*.src_ptr.add(usize(content_end - i32(1)))).*) == u8(0x20)), {
       content_end = (content_end - i32(1));
     });
     if(content_end > content_start, {
-      inline_parse_range(addr_of(state.*._inline_state), state.*.src_ptr, content_start, content_end);
+      unsafe(inline_parse_range(addr_of(state.*._inline_state), state.*.src_ptr, content_start, content_end));
     }, {
       // an empty heading takes no attributes; the pass never runs to cancel
-      state.*.renderer.*.cancel_heading_attrs();
+      unsafe(state.*.renderer.*.cancel_heading_attrs());
     });
   }, {
-    _build_lheading_inline_buf(state, start_line, next_line);
-    (buf_ptr : *u8) = state.*._line_buf.ptr().unwrap();
-    (buf_len : i32) = i32(state.*._line_buf.len());
-    inline_parse_range(addr_of(state.*._inline_state), buf_ptr, i32(0), buf_len);
+    unsafe(_build_lheading_inline_buf(state, start_line, next_line));
+    (buf_ptr : *u8) = unsafe(state.*._line_buf.ptr().unwrap());
+    (buf_len : i32) = i32(unsafe(state.*._line_buf.len()));
+    unsafe(inline_parse_range(addr_of(state.*._inline_state), buf_ptr, i32(0), buf_len));
   });
 
-  state.*.renderer.*.close_heading(level);
+  unsafe(state.*.renderer.*.close_heading(level));
 
-  state.*.line = (next_line + i32(1));
-  state.*.parent_type = old_parent_type;
+  unsafe(state.*.line = (next_line + i32(1)));
+  unsafe(state.*.parent_type = old_parent_type);
   true
 });
 

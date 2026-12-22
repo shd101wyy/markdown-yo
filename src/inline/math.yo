@@ -22,7 +22,7 @@ math_starts_with :: (fn(p : *u8, at : i32, hi : i32, s : &String) -> bool)({
   (mut(k) : i32) = i32(0);
   (mut(same) : bool) = true;
   while((k < n) && same, {
-    if((p.add(usize(at + k))).* != s.byte_at(usize(k)), {
+    if(unsafe((p.add(usize(at + k))).*) != s.byte_at(usize(k)), {
       same = false;
     });
     k = (k + i32(1));
@@ -36,9 +36,9 @@ math_starts_with :: (fn(p : *u8, at : i32, hi : i32, s : &String) -> bool)({
 _math_rule_body :: (
   fn(state : *InlineState, open : &String, close : &String, is_block : bool) -> bool
 )({
-  (pos : i32) = state.*.pos;
-  (max : i32) = state.*.pos_max;
-  (src : *u8) = state.*.src_ptr;
+  (pos : i32) = unsafe(state.*.pos);
+  (max : i32) = unsafe(state.*.pos_max);
+  (src : *u8) = unsafe(state.*.src_ptr);
   (open_len : i32) = i32(open.len());
   (close_len : i32) = i32(close.len());
 
@@ -46,11 +46,11 @@ _math_rule_body :: (
   (mut(i) : i32) = (pos + open_len);
   (mut(end) : i32) = i32(-1);
   while(i < max, {
-    if(math_starts_with(src, i, max, close), {
+    if(unsafe(math_starts_with(src, i, max, close)), {
       end = i;
       i = max;
     }, {
-      if((src.add(usize(i))).* == u8(0x5C), {
+      if(unsafe((src.add(usize(i))).*) == u8(0x5C), {
         i = (i + i32(1));
       });
       i = (i + i32(1));
@@ -63,7 +63,7 @@ _math_rule_body :: (
   // A currency `$` is text: returning false lets the parser emit it
   // literally and retry from the next `$`
   if(math_is_dollar_pair(open, close), {
-    if(!is_dollar_math_span(src, i32(0), max, pos, end), {
+    if(!unsafe(is_dollar_math_span(src, i32(0), max, pos, end)), {
       return(false);
     });
   });
@@ -76,70 +76,76 @@ _math_rule_body :: (
   // The content trims (`token.content = content.trim()`)
   (mut(cs) : i32) = i32(0);
   (mut(ce) : i32) = i32(0);
-  math_trim_range(src, pos + open_len, end, addr_of(cs), addr_of(ce));
+  unsafe(math_trim_range(src, pos + open_len, end, addr_of(cs), addr_of(ce)));
 
   // Store `openTag content closeTag` — newlines read as spaces, as
   // parseMath's `.replace(/\n/g, ' ')` does — as the token's text
-  (content_idx : i32) = i32(state.*._str_offsets.len());
-  _ := state.*._str_offsets.push(i32(state.*._str_buf.len()));
-  math_append_delim(addr_of(state.*._str_buf), open);
+  (content_idx : i32) = i32(unsafe(state.*._str_offsets.len()));
+  _ := unsafe(state.*._str_offsets.push(i32(state.*._str_buf.len())));
+  unsafe(math_append_delim(addr_of(state.*._str_buf), open));
   (mut(w) : i32) = cs;
   while(w < ce, {
-    (b : u8) = (src.add(usize(w))).*;
-    _ := state.*._str_buf.push(cond((b == u8(0x0A)) => u8(0x20), true => b));
+    (b : u8) = unsafe((src.add(usize(w))).*);
+    _ := unsafe(state.*._str_buf.push(cond((b == u8(0x0A)) => u8(0x20), true => b)));
     w = (w + i32(1));
   });
-  math_append_delim(addr_of(state.*._str_buf), close);
+  unsafe(math_append_delim(addr_of(state.*._str_buf), close));
 
-  state.*.push_pending();
-  _ := state.*.tokens.push(
-    InlineToken(
-      type_name : cond(is_block => InlineType.MathBlock, true => InlineType.MathInline),
-      start : pos,
-      end : (end + close_len),
-      nesting : i32(0),
-      level : state.*.level,
-      info_start : i32(0),
-      info_end : i32(0),
-      title_start : i32(0),
-      title_end : i32(0),
-      markup_char : u8(0x24),
-      markup_len : cond(is_block => u8(2), true => u8(1)),
-      block : is_block,
-      hidden : false,
-      content_idx : content_idx,
-      href_idx : (i32(0) - i32(1)),
-      title_idx : (i32(0) - i32(1))
+  unsafe(state.*.push_pending());
+  _ := unsafe(
+    state.*.tokens.push(
+      InlineToken(
+        type_name : cond(is_block => InlineType.MathBlock, true => InlineType.MathInline),
+        start : pos,
+        end : (end + close_len),
+        nesting : i32(0),
+        level : state.*.level,
+        info_start : i32(0),
+        info_end : i32(0),
+        title_start : i32(0),
+        title_end : i32(0),
+        markup_char : u8(0x24),
+        markup_len : cond(is_block => u8(2), true => u8(1)),
+        block : is_block,
+        hidden : false,
+        content_idx : content_idx,
+        href_idx : (i32(0) - i32(1)),
+        title_idx : (i32(0) - i32(1))
+      )
     )
   );
-  state.*.pos = (end + close_len);
-  state.*.pending_start = state.*.pos;
-  state.*.pending_end = state.*.pos;
+  unsafe(state.*.pos = (end + close_len));
+  unsafe(state.*.pending_start = state.*.pos);
+  unsafe(state.*.pending_end = state.*.pos);
   true
 });
 
 inline_math :: (fn(state : *InlineState) -> bool)({
-  (pos : i32) = state.*.pos;
-  (max : i32) = state.*.pos_max;
-  (src : *u8) = state.*.src_ptr;
+  (pos : i32) = unsafe(state.*.pos);
+  (max : i32) = unsafe(state.*.pos_max);
+  (src : *u8) = unsafe(state.*.src_ptr);
 
   // The block pairs first — a `$$` opener is display mode and wins over `$`;
   // an opener with no closer fails the whole rule, as in the original
   (mut(pair_idx) : i32) = i32(-1);
   (mut(is_block) : bool) = false;
   (mut(pi) : usize) = usize(0);
-  while(pi < state.*.options.*.math_block_delimiters.len(), {
-    if((pair_idx < i32(0)) && pair_open_at(src, pos, max, &state.*.options.*.math_block_delimiters(pi)), {
-      pair_idx = i32(pi);
-      is_block = true;
-    });
+  while(pi < unsafe(state.*.options.*.math_block_delimiters.len()), {
+    unsafe(
+      if((pair_idx < i32(0)) && pair_open_at(src, pos, max, &state.*.options.*.math_block_delimiters(pi)), {
+        pair_idx = i32(pi);
+        is_block = true;
+      })
+    );
     pi = (pi + usize(1));
   });
   pi = usize(0);
-  while(pi < state.*.options.*.math_inline_delimiters.len(), {
-    if((pair_idx < i32(0)) && pair_open_at(src, pos, max, &state.*.options.*.math_inline_delimiters(pi)), {
-      pair_idx = i32(pi);
-    });
+  while(pi < unsafe(state.*.options.*.math_inline_delimiters.len()), {
+    unsafe(
+      if((pair_idx < i32(0)) && pair_open_at(src, pos, max, &state.*.options.*.math_inline_delimiters(pi)), {
+        pair_idx = i32(pi);
+      })
+    );
     pi = (pi + usize(1));
   });
   if(pair_idx < i32(0), {
@@ -148,10 +154,14 @@ inline_math :: (fn(state : *InlineState) -> bool)({
 
   if(is_block, {
     return(
-      match(&state.*.options.*.math_block_delimiters(usize(pair_idx)), { open, close } => _math_rule_body(state, open, close, true))
+      unsafe(
+        match(&state.*.options.*.math_block_delimiters(usize(pair_idx)), { open, close } => _math_rule_body(state, open, close, true))
+      )
     );
   });
-  match(&state.*.options.*.math_inline_delimiters(usize(pair_idx)), { open, close } => _math_rule_body(state, open, close, false))
+  unsafe(
+    match(&state.*.options.*.math_inline_delimiters(usize(pair_idx)), { open, close } => _math_rule_body(state, open, close, false))
+  )
 });
 
 export(inline_math);

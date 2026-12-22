@@ -25,7 +25,7 @@ _is_js_space_cp :: (fn(cp : i32) -> bool)(
 
 // The code point at byte `i` of `p` ([lo, hi) is the readable range)
 _cp_at :: (fn(p : *u8, i : i32, hi : i32) -> i32)({
-  (b0 : i32) = i32((p.add(usize(i))).*);
+  (b0 : i32) = i32(unsafe((p.add(usize(i))).*));
   if(b0 < i32(0x80), {
     return(b0);
   });
@@ -33,16 +33,16 @@ _cp_at :: (fn(p : *u8, i : i32, hi : i32) -> i32)({
   if((width < i32(2)) || ((i + width) > hi), {
     return(i32(0xFFFD));
   });
-  (b1 : i32) = i32((p.add(usize(i + i32(1)))).*);
+  (b1 : i32) = i32(unsafe((p.add(usize(i + i32(1)))).*));
   cond(
     (width == i32(2)) => ((((b0 - i32(0xC0)) * i32(64)) + b1) - i32(0x80)),
     (width == i32(3)) => {
-      (b2 : i32) = i32((p.add(usize(i + i32(2)))).*);
+      (b2 : i32) = i32(unsafe((p.add(usize(i + i32(2)))).*));
       (((b0 - i32(0xE0)) * i32(4096)) + ((b1 - i32(0x80)) * i32(64)) + b2) - i32(0x80)
     },
     true => {
-      (b2b : i32) = i32((p.add(usize(i + i32(2)))).*);
-      (b3 : i32) = i32((p.add(usize(i + i32(3)))).*);
+      (b2b : i32) = i32(unsafe((p.add(usize(i + i32(2)))).*));
+      (b3 : i32) = i32(unsafe((p.add(usize(i + i32(3)))).*));
       (((b0 - i32(0xF0)) * i32(262144)) + ((b1 - i32(0x80)) * i32(4096)) + ((b2b - i32(0x80)) * i32(64)) + b3) - i32(0x80)
     }
   )
@@ -50,10 +50,10 @@ _cp_at :: (fn(p : *u8, i : i32, hi : i32) -> i32)({
 
 // Whether the code point at byte `i` is JavaScript whitespace
 _is_js_space_at :: (fn(p : *u8, i : i32, hi : i32) -> bool)({
-  (c : u8) = (p.add(usize(i))).*;
+  (c : u8) = unsafe((p.add(usize(i))).*);
   cond(
     (c < u8(0x80)) => ((c == u8(0x20)) || ((c >= u8(0x09)) && (c <= u8(0x0D)))),
-    true => _is_js_space_cp(_cp_at(p, i, hi))
+    true => _is_js_space_cp(unsafe(_cp_at(p, i, hi)))
   )
 });
 
@@ -61,7 +61,7 @@ _is_js_space_at :: (fn(p : *u8, i : i32, hi : i32) -> bool)({
 // UTF-8 continuation bytes, never below `lo`)
 _cp_start_back :: (fn(p : *u8, end : i32, lo : i32) -> i32)({
   (mut(i) : i32) = (end - i32(1));
-  while((i > lo) && (((p.add(usize(i))).* & u8(0xC0)) == u8(0x80)), {
+  while((i > lo) && ((unsafe((p.add(usize(i))).*) & u8(0xC0)) == u8(0x80)), {
     i = (i - i32(1));
   });
   i
@@ -72,13 +72,13 @@ _starts_with_amount :: (fn(p : *u8, at : i32, hi : i32) -> bool)({
   if(at >= hi, {
     return(false);
   });
-  (c0 : u8) = (p.add(usize(at))).*;
+  (c0 : u8) = unsafe((p.add(usize(at))).*);
   if((c0 >= u8(0x30)) && (c0 <= u8(0x39)), {
     return(true);
   });
-  if(_is_js_space_at(p, at, hi), {
+  if(unsafe(_is_js_space_at(p, at, hi)), {
     if((at + i32(1)) < hi, {
-      (c1 : u8) = (p.add(usize(at + i32(1)))).*;
+      (c1 : u8) = unsafe((p.add(usize(at + i32(1)))).*);
       if((c1 >= u8(0x30)) && (c1 <= u8(0x39)), {
         return(true);
       });
@@ -108,10 +108,10 @@ is_dollar_math_span :: (fn(p : *u8, lo : i32, hi : i32, open : i32, close : i32)
   (mut(cp1) : i32) = i32(-1);
   (mut(cp2) : i32) = i32(-1);
   if(open > lo, {
-    (s1 : i32) = _cp_start_back(p, open, lo);
-    cp1 = _cp_at(p, s1, hi);
+    (s1 : i32) = unsafe(_cp_start_back(p, open, lo));
+    cp1 = unsafe(_cp_at(p, s1, hi));
     if(s1 > lo, {
-      cp2 = _cp_at(p, _cp_start_back(p, s1, lo), hi);
+      cp2 = unsafe(_cp_at(p, _cp_start_back(p, s1, lo), hi));
     });
   });
   (glued_to_word : bool) = ((cp1 >= i32(0)) && math_word_char(cp1));
@@ -122,7 +122,7 @@ is_dollar_math_span :: (fn(p : *u8, lo : i32, hi : i32, open : i32, close : i32)
     if((open + i32(1)) >= hi, {
       return(false);
     });
-    (c : u8) = (p.add(usize(open + i32(1)))).*;
+    (c : u8) = unsafe((p.add(usize(open + i32(1)))).*);
     if(!((c == u8(0x5E)) || (c == u8(0x5F)) || (c == u8(0x5C)) || (c == u8(0x7B))), {
       return(false);
     });
@@ -137,11 +137,11 @@ is_dollar_math_span :: (fn(p : *u8, lo : i32, hi : i32, open : i32, close : i32)
   (mut(has_spaceless) : bool) = false;
   (mut(w) : i32) = content_start;
   while(w < content_end, {
-    (c : u8) = (p.add(usize(w))).*;
+    (c : u8) = unsafe((p.add(usize(w))).*);
     if(c < u8(0x80), {
       // SPACE: any JavaScript whitespace; TEX_CHARS: \ ^ _ { } = + - * / < >
       // TEX_MARKUP: \ ^ _ { }
-      if(_is_js_space_at(p, w, content_end), {
+      if(unsafe(_is_js_space_at(p, w, content_end)), {
         has_space = true;
       });
       cond(
@@ -156,7 +156,7 @@ is_dollar_math_span :: (fn(p : *u8, lo : i32, hi : i32, open : i32, close : i32)
       );
     }, {
       // Multi-byte: only the spaceless scripts and JS whitespace match
-      (cp : i32) = _cp_at(p, w, content_end);
+      (cp : i32) = unsafe(_cp_at(p, w, content_end));
       if(math_spaceless_script(cp), {
         has_spaceless = true;
       });
@@ -168,23 +168,23 @@ is_dollar_math_span :: (fn(p : *u8, lo : i32, hi : i32, open : i32, close : i32)
   });
   (prose : bool) =
     ((has_space && !has_tex_chars) || (glued_to_spaceless && has_spaceless && !has_tex_markup));
-  if(_starts_with_amount(p, content_start, content_end) && prose, {
+  if(unsafe(_starts_with_amount(p, content_start, content_end)) && prose, {
     return(false);
   });
 
   // A space before the closer alone is Pandoc's rule for prose between two
   // signs (`$HOME or $PATH`); on either side of the formula it is padding
   if(close > content_start, {
-    (last : i32) = _cp_start_back(p, close, content_start);
-    if(_is_js_space_at(p, last, close), {
-      if(!(((open + i32(1)) < hi) && _is_js_space_at(p, open + i32(1), hi)), {
+    (last : i32) = unsafe(_cp_start_back(p, close, content_start));
+    if(unsafe(_is_js_space_at(p, last, close)), {
+      if(!(((open + i32(1)) < hi) && unsafe(_is_js_space_at(p, open + i32(1), hi))), {
         return(false);
       });
     });
   });
 
   // An amount right after the closer (`$0.204 … US$ 0,0017`) is currency
-  if(_starts_with_amount(p, close + i32(1), hi), {
+  if(unsafe(_starts_with_amount(p, close + i32(1), hi)), {
     return(false);
   });
   true
@@ -199,18 +199,18 @@ is_dollar_math_span :: (fn(p : *u8, lo : i32, hi : i32, open : i32, close : i32)
 _append_escaped_math_text :: (fn(out : *ArrayList(u8), p : *u8, start : i32, end : i32) -> unit)({
   (mut(i) : i32) = start;
   while(i < end, {
-    (c : u8) = (p.add(usize(i))).*;
+    (c : u8) = unsafe((p.add(usize(i))).*);
     cond(
-      (c == u8(0x26)) => out.*.extend_from_ptr((*u8)("&amp;"), usize(5)),
-      (c == u8(0x3C)) => out.*.extend_from_ptr((*u8)("&lt;"), usize(4)),
-      (c == u8(0x3E)) => out.*.extend_from_ptr((*u8)("&gt;"), usize(4)),
-      (c == u8(0x22)) => out.*.extend_from_ptr((*u8)("&quot;"), usize(6)),
-      (c == u8(0x27)) => out.*.extend_from_ptr((*u8)("&#39;"), usize(5)),
+      (c == u8(0x26)) => unsafe(out.*.extend_from_ptr((*u8)("&amp;"), usize(5))),
+      (c == u8(0x3C)) => unsafe(out.*.extend_from_ptr((*u8)("&lt;"), usize(4))),
+      (c == u8(0x3E)) => unsafe(out.*.extend_from_ptr((*u8)("&gt;"), usize(4))),
+      (c == u8(0x22)) => unsafe(out.*.extend_from_ptr((*u8)("&quot;"), usize(6))),
+      (c == u8(0x27)) => unsafe(out.*.extend_from_ptr((*u8)("&#39;"), usize(5))),
       (c == u8(0x0A)) => {
-        _ := out.*.push(u8(0x20));
+        _ := unsafe(out.*.push(u8(0x20)));
       },
       true => {
-        _ := out.*.push(c);
+        _ := unsafe(out.*.push(c));
       }
     );
     i = (i + i32(1));
@@ -221,24 +221,24 @@ _append_escaped_math_text :: (fn(out : *ArrayList(u8), p : *u8, start : i32, end
 math_append_delim :: (fn(out : *ArrayList(u8), s : &String) -> unit)({
   (mut(k) : usize) = usize(0);
   while(k < s.len(), {
-    _ := out.*.push(s.byte_at(k));
+    _ := unsafe(out.*.push(s.byte_at(k)));
     k = (k + usize(1));
   });
 });
 
 _mathjax_exps_open :: (fn(out : *ArrayList(u8), display : bool) -> unit)({
   if(display, {
-    out.*.extend_from_ptr((*u8)("<div class=\"mathjax-exps\">"), usize(26));
+    unsafe(out.*.extend_from_ptr((*u8)("<div class=\"mathjax-exps\">"), usize(26)));
   }, {
-    out.*.extend_from_ptr((*u8)("<span class=\"mathjax-exps\">"), usize(27));
+    unsafe(out.*.extend_from_ptr((*u8)("<span class=\"mathjax-exps\">"), usize(27)));
   });
 });
 
 _mathjax_exps_close :: (fn(out : *ArrayList(u8), display : bool) -> unit)({
   if(display, {
-    out.*.extend_from_ptr((*u8)("</div>"), usize(6));
+    unsafe(out.*.extend_from_ptr((*u8)("</div>"), usize(6)));
   }, {
-    out.*.extend_from_ptr((*u8)("</span>"), usize(7));
+    unsafe(out.*.extend_from_ptr((*u8)("</span>"), usize(7)));
   });
 });
 
@@ -259,11 +259,11 @@ append_mathjax_exps :: (
   if(content_start >= content_end, {
     return();
   });
-  _mathjax_exps_open(out, display);
-  math_append_delim(out, &pair.open);
-  _append_escaped_math_text(out, p, content_start, content_end);
-  math_append_delim(out, &pair.close);
-  _mathjax_exps_close(out, display);
+  unsafe(_mathjax_exps_open(out, display));
+  unsafe(math_append_delim(out, &pair.open));
+  unsafe(_append_escaped_math_text(out, p, content_start, content_end));
+  unsafe(math_append_delim(out, &pair.close));
+  unsafe(_mathjax_exps_close(out, display));
 });
 
 // The same wrapper around a finished text (the inline tokens carry
@@ -273,9 +273,9 @@ append_mathjax_exps_text :: (fn(out : *ArrayList(u8), display : bool, p : *u8, l
   if(len <= i32(0), {
     return();
   });
-  _mathjax_exps_open(out, display);
-  _append_escaped_math_text(out, p, i32(0), len);
-  _mathjax_exps_close(out, display);
+  unsafe(_mathjax_exps_open(out, display));
+  unsafe(_append_escaped_math_text(out, p, i32(0), len));
+  unsafe(_mathjax_exps_close(out, display));
 });
 
 // ---------------------------------------------------------------------------
@@ -291,8 +291,8 @@ _ci_equals :: (fn(p : *u8, at : i32, hi : i32, name : &(str, static), n : i32) -
   (mut(k) : i32) = i32(0);
   (mut(same) : bool) = true;
   while((k < n) && same, {
-    (c : u8) = (p.add(usize(at + k))).*;
-    (nc : u8) = (name.ptr().add(usize(k))).*;
+    (c : u8) = unsafe((p.add(usize(at + k))).*);
+    (nc : u8) = unsafe((name.ptr().add(usize(k))).*);
     (lc : u8) = cond(
       ((c >= u8(0x41)) && (c <= u8(0x5A))) => (c + u8(0x20)),
       true => c
@@ -318,10 +318,10 @@ _is_word_byte :: (fn(c : u8) -> bool)(
 // code, pre, script, style — or 0 when none matches
 _protected_name_len :: (fn(p : *u8, at : i32, hi : i32) -> i32)({
   cond(
-    _ci_equals(p, at, hi, "code", i32(4)) => i32(4),
-    _ci_equals(p, at, hi, "pre", i32(3)) => i32(3),
-    _ci_equals(p, at, hi, "script", i32(6)) => i32(6),
-    _ci_equals(p, at, hi, "style", i32(5)) => i32(5),
+    unsafe(_ci_equals(p, at, hi, "code", i32(4))) => i32(4),
+    unsafe(_ci_equals(p, at, hi, "pre", i32(3))) => i32(3),
+    unsafe(_ci_equals(p, at, hi, "script", i32(6))) => i32(6),
+    unsafe(_ci_equals(p, at, hi, "style", i32(5))) => i32(5),
     true => i32(0)
   )
 });
@@ -329,8 +329,8 @@ _protected_name_len :: (fn(p : *u8, at : i32, hi : i32) -> i32)({
 // The length of the placeholder open tag's name at `at` — div or span — or 0
 _placeholder_name_len :: (fn(p : *u8, at : i32, hi : i32) -> i32)({
   cond(
-    _ci_equals(p, at, hi, "div", i32(3)) => i32(3),
-    _ci_equals(p, at, hi, "span", i32(4)) => i32(4),
+    unsafe(_ci_equals(p, at, hi, "div", i32(3))) => i32(3),
+    unsafe(_ci_equals(p, at, hi, "span", i32(4))) => i32(4),
     true => i32(0)
   )
 });
@@ -339,11 +339,11 @@ _placeholder_name_len :: (fn(p : *u8, at : i32, hi : i32) -> i32)({
 // or -1. `\b` after the name and the `[^\n>]*` interior of `[^>]*>`.
 _tag_gt :: (fn(p : *u8, at : i32, hi : i32, name_len : i32) -> i32)({
   (after : i32) = (at + name_len);
-  if((after < hi) && _is_word_byte((p.add(usize(after))).*), {
+  if((after < hi) && _is_word_byte(unsafe((p.add(usize(after))).*)), {
     return(i32(-1));
   });
   (mut(gt) : i32) = after;
-  while((gt < hi) && ((p.add(usize(gt))).* != u8(0x3E)), {
+  while((gt < hi) && (unsafe((p.add(usize(gt))).*) != u8(0x3E)), {
     gt = (gt + i32(1));
   });
   if(gt >= hi, {
@@ -360,8 +360,8 @@ _scan_close_tag :: (
 )({
   (mut(s) : i32) = (gt + i32(1));
   while(s < hi, {
-    if(((p.add(usize(s))).* == u8(0x3C)) && ((s + i32(2) + name_len) < hi), {
-      if(((p.add(usize(s + i32(1)))).* == u8(0x2F)) && (_ci_equals(p, s + i32(2), hi, name, name_len) && ((p.add(usize(s + i32(2) + name_len))).* == u8(0x3E))), {
+    if((unsafe((p.add(usize(s))).*) == u8(0x3C)) && ((s + i32(2) + name_len) < hi), {
+      if((unsafe((p.add(usize(s + i32(1)))).*) == u8(0x2F)) && (unsafe(_ci_equals(p, s + i32(2), hi, name, name_len)) && (unsafe((p.add(usize(s + i32(2) + name_len))).*) == u8(0x3E))), {
         return(s + i32(2) + (name_len + i32(1)));
       });
     });
@@ -375,14 +375,14 @@ _scan_close_tag :: (
 _close_tag_len :: (fn(p : *u8, gt : i32, hi : i32, name_len : i32, protected : bool) -> i32)({
   cond(
     protected => cond(
-      (name_len == i32(3)) => _scan_close_tag(p, gt, hi, "pre", name_len),
-      (name_len == i32(4)) => _scan_close_tag(p, gt, hi, "code", name_len),
-      (name_len == i32(5)) => _scan_close_tag(p, gt, hi, "style", name_len),
-      true => _scan_close_tag(p, gt, hi, "script", name_len)
+      (name_len == i32(3)) => unsafe(_scan_close_tag(p, gt, hi, "pre", name_len)),
+      (name_len == i32(4)) => unsafe(_scan_close_tag(p, gt, hi, "code", name_len)),
+      (name_len == i32(5)) => unsafe(_scan_close_tag(p, gt, hi, "style", name_len)),
+      true => unsafe(_scan_close_tag(p, gt, hi, "script", name_len))
     ),
     true => cond(
-      (name_len == i32(3)) => _scan_close_tag(p, gt, hi, "div", name_len),
-      true => _scan_close_tag(p, gt, hi, "span", name_len)
+      (name_len == i32(3)) => unsafe(_scan_close_tag(p, gt, hi, "div", name_len)),
+      true => unsafe(_scan_close_tag(p, gt, hi, "span", name_len))
     )
   )
 });
@@ -390,11 +390,11 @@ _close_tag_len :: (fn(p : *u8, gt : i32, hi : i32, name_len : i32, protected : b
 // The `>` of a `<div|span …>` open tag carrying a `class="…mathjax-exps…"`
 // attribute (a placeholder the block-delimiter pass wrote), or -1
 _placeholder_tag_gt :: (fn(p : *u8, at : i32, hi : i32) -> i32)({
-  (name_len : i32) = _placeholder_name_len(p, at, hi);
+  (name_len : i32) = unsafe(_placeholder_name_len(p, at, hi));
   if(name_len == i32(0), {
     return(i32(-1));
   });
-  (gt : i32) = _tag_gt(p, at, hi, name_len);
+  (gt : i32) = unsafe(_tag_gt(p, at, hi, name_len));
   if(gt < i32(0), {
     return(i32(-1));
   });
@@ -402,22 +402,22 @@ _placeholder_tag_gt :: (fn(p : *u8, at : i32, hi : i32) -> i32)({
   // (the regex's greedy `[^>]*class`)
   (mut(pos) : i32) = (gt - i32(5));
   while(pos >= (at + name_len), {
-    if(_ci_equals(p, pos, hi, "class", i32(5)), {
+    if(unsafe(_ci_equals(p, pos, hi, "class", i32(5))), {
       (mut(r) : i32) = (pos + i32(5));
-      while((r < gt) && _is_js_space_at(p, r, gt), {
+      while((r < gt) && unsafe(_is_js_space_at(p, r, gt)), {
         r = (r + i32(1));
       });
-      if((r < gt) && ((p.add(usize(r))).* == u8(0x3D)), {
+      if((r < gt) && (unsafe((p.add(usize(r))).*) == u8(0x3D)), {
         r = (r + i32(1));
-        while((r < gt) && _is_js_space_at(p, r, gt), {
+        while((r < gt) && unsafe(_is_js_space_at(p, r, gt)), {
           r = (r + i32(1));
         });
-        if((r < gt) && ((p.add(usize(r))).* == u8(0x22)), {
+        if((r < gt) && (unsafe((p.add(usize(r))).*) == u8(0x22)), {
           // The value runs to the next `"` and must hold the word
           // `mathjax-exps` with word boundaries on both sides
           (value_start : i32) = (r + i32(1));
           (mut(q) : i32) = value_start;
-          while((q < gt) && ((p.add(usize(q))).* != u8(0x22)), {
+          while((q < gt) && (unsafe((p.add(usize(q))).*) != u8(0x22)), {
             q = (q + i32(1));
           });
           if((q < gt) && ((q - value_start) >= i32(12)), {
@@ -425,10 +425,10 @@ _placeholder_tag_gt :: (fn(p : *u8, at : i32, hi : i32) -> i32)({
             (mut(m) : i32) = (q - i32(12));
             (mut(found) : bool) = false;
             while((m >= value_start) && !found, {
-              if(_ci_equals(p, m, hi, "mathjax-exps", i32(12)), {
-                (before_ok : bool) = ((m == value_start) || !_is_word_byte((p.add(usize(m - i32(1)))).*));
+              if(unsafe(_ci_equals(p, m, hi, "mathjax-exps", i32(12))), {
+                (before_ok : bool) = ((m == value_start) || !_is_word_byte(unsafe((p.add(usize(m - i32(1)))).*)));
                 (after_at : i32) = (m + i32(12));
-                (after_ok : bool) = ((after_at >= q) || !_is_word_byte((p.add(usize(after_at))).*));
+                (after_ok : bool) = ((after_at >= q) || !_is_word_byte(unsafe((p.add(usize(after_at))).*)));
                 if(before_ok && after_ok, {
                   found = true;
                 });
@@ -451,7 +451,7 @@ _placeholder_tag_gt :: (fn(p : *u8, at : i32, hi : i32) -> i32)({
 
 // Whether `at` starts the pair's `open` delimiter
 pair_open_at :: (fn(p : *u8, at : i32, hi : i32, pair : &MathDelimiter) -> bool)(
-  math_delim_starts_with(p, at, hi, &pair.open)
+  unsafe(math_delim_starts_with(p, at, hi, &pair.open))
 );
 
 // Whether `at` starts the `s` delimiter within [_, hi)
@@ -463,7 +463,7 @@ math_delim_starts_with :: (fn(p : *u8, at : i32, hi : i32, s : &String) -> bool)
   (mut(k) : i32) = i32(0);
   (mut(same) : bool) = true;
   while((k < n) && same, {
-    if((p.add(usize(at + k))).* != s.byte_at(usize(k)), {
+    if(unsafe((p.add(usize(at + k))).*) != s.byte_at(usize(k)), {
       same = false;
     });
     k = (k + i32(1));
@@ -475,18 +475,18 @@ math_delim_starts_with :: (fn(p : *u8, at : i32, hi : i32, s : &String) -> bool)
 math_trim_range :: (fn(p : *u8, start : i32, end : i32, out_start : *i32, out_end : *i32) -> unit)({
   (mut(s) : i32) = start;
   (mut(e) : i32) = end;
-  while((s < e) && _is_js_space_at(p, s, end), {
-    s = (s + utf8_byte_len((p.add(usize(s))).*));
+  while((s < e) && unsafe(_is_js_space_at(p, s, end)), {
+    s = (s + utf8_byte_len(unsafe((p.add(usize(s))).*)));
   });
   while(e > s, {
-    (last : i32) = _cp_start_back(p, e, s);
-    if(!_is_js_space_at(p, last, end), {
+    (last : i32) = unsafe(_cp_start_back(p, e, s));
+    if(!unsafe(_is_js_space_at(p, last, end)), {
       break;
     });
     e = last;
   });
-  out_start.* = s;
-  out_end.* = e;
+  unsafe(out_start.* = s);
+  unsafe(out_end.* = e);
 });
 
 // Whether the pair is the `$`…`$` the currency heuristics read
@@ -514,19 +514,19 @@ _replace_delimited :: (
   (close_len : i32) = i32(pair.close.len());
   (mut(i) : i32) = s;
   while(i < e, {
-    if(!math_delim_starts_with(p, i, e, &pair.open), {
-      _ := out.*.push((p.add(usize(i))).*);
+    if(!unsafe(math_delim_starts_with(p, i, e, &pair.open)), {
+      _ := unsafe(out.*.push((p.add(usize(i))).*));
       i = (i + i32(1));
     }, {
       // Scan for the closer, honouring `\` escapes
       (mut(j) : i32) = (i + open_len);
       (mut(end) : i32) = i32(-1);
       while(j < e, {
-        if(math_delim_starts_with(p, j, e, &pair.close), {
+        if(unsafe(math_delim_starts_with(p, j, e, &pair.close)), {
           end = j;
           j = e;
         }, {
-          if((p.add(usize(j))).* == u8(0x5C), {
+          if(unsafe((p.add(usize(j))).*) == u8(0x5C), {
             j = (j + i32(1));
           });
           j = (j + i32(1));
@@ -536,20 +536,20 @@ _replace_delimited :: (
         // Unmatched opener — emit literally and move on
         (mut(k) : i32) = i32(0);
         while(k < open_len, {
-          _ := out.*.push((p.add(usize(i + k))).*);
+          _ := unsafe(out.*.push((p.add(usize(i + k))).*));
           k = (k + i32(1));
         });
         i = (i + open_len);
       }, {
         // A currency `$` is text, same as in the inline rule
-        if(math_is_dollar_pair(&pair.open, &pair.close) && !is_dollar_math_span(p, lo, e, i, end), {
-          _ := out.*.push((p.add(usize(i))).*);
+        if(math_is_dollar_pair(&pair.open, &pair.close) && !unsafe(is_dollar_math_span(p, lo, e, i, end)), {
+          _ := unsafe(out.*.push((p.add(usize(i))).*));
           i = (i + i32(1));
         }, {
           (mut(cs) : i32) = i32(0);
           (mut(ce) : i32) = i32(0);
-          math_trim_range(p, i + open_len, end, addr_of(cs), addr_of(ce));
-          append_mathjax_exps(out, display, pair, p, cs, ce);
+          unsafe(math_trim_range(p, i + open_len, end, addr_of(cs), addr_of(ce)));
+          unsafe(append_mathjax_exps(out, display, pair, p, cs, ce));
           i = (end + close_len);
         });
       });
@@ -562,26 +562,26 @@ _replace_delimited :: (
 _inline_passes :: (
   fn(p : *u8, s : i32, e : i32, options : *Options, out : *ArrayList(u8), w2 : *ArrayList(u8), w3 : *ArrayList(u8)) -> unit
 )({
-  (npairs : usize) = options.*.math_inline_delimiters.len();
+  (npairs : usize) = unsafe(options.*.math_inline_delimiters.len());
   if(npairs == usize(0), {
-    out.*.extend_from_ptr(p.add(usize(s)), usize(e - s));
+    unsafe(out.*.extend_from_ptr(p.add(usize(s)), usize(e - s)));
     return();
   });
-  w2.*.clear();
-  _replace_delimited(p, s, s, e, &options.*.math_inline_delimiters(usize(0)), false, w2);
+  unsafe(w2.*.clear());
+  unsafe(_replace_delimited(p, s, s, e, &options.*.math_inline_delimiters(usize(0)), false, w2));
   (mut(k) : usize) = usize(1);
   while(k < npairs, {
-    w3.*.clear();
-    (w2_ptr : *u8) = match(w2.*.ptr(), .Some(bp) => bp, .None => (*u8)(""));
-    _replace_delimited(w2_ptr, i32(0), i32(0), i32(w2.*.len()), &options.*.math_inline_delimiters(k), false, w3);
+    unsafe(w3.*.clear());
+    (w2_ptr : *u8) = unsafe(match(w2.*.ptr(), .Some(bp) => bp, .None => (*u8)("")));
+    unsafe(_replace_delimited(w2_ptr, i32(0), i32(0), i32(w2.*.len()), &options.*.math_inline_delimiters(k), false, w3));
     // w2 takes w3's bytes for the next pass
-    w2.*.clear();
-    (w3_ptr : *u8) = match(w3.*.ptr(), .Some(cp) => cp, .None => (*u8)(""));
-    w2.*.extend_from_ptr(w3_ptr, w3.*.len());
+    unsafe(w2.*.clear());
+    (w3_ptr : *u8) = unsafe(match(w3.*.ptr(), .Some(cp) => cp, .None => (*u8)("")));
+    unsafe(w2.*.extend_from_ptr(w3_ptr, w3.*.len()));
     k = (k + usize(1));
   });
-  (w2_final : *u8) = match(w2.*.ptr(), .Some(fp) => fp, .None => (*u8)(""));
-  out.*.extend_from_ptr(w2_final, w2.*.len());
+  (w2_final : *u8) = unsafe(match(w2.*.ptr(), .Some(fp) => fp, .None => (*u8)("")));
+  unsafe(out.*.extend_from_ptr(w2_final, w2.*.len()));
 });
 
 // One scan segment of the html_block output: the block delimiters first
@@ -602,27 +602,27 @@ _render_segment :: (
   ) -> unit
 )({
   // Phase A: the block delimiter passes, result in w1
-  w1.*.clear();
-  (nblocks : usize) = options.*.math_block_delimiters.len();
+  unsafe(w1.*.clear());
+  (nblocks : usize) = unsafe(options.*.math_block_delimiters.len());
   if(nblocks == usize(0), {
-    w1.*.extend_from_ptr(p.add(usize(s)), usize(e - s));
+    unsafe(w1.*.extend_from_ptr(p.add(usize(s)), usize(e - s)));
   }, {
-    _replace_delimited(p, lo, s, e, &options.*.math_block_delimiters(usize(0)), true, w1);
+    unsafe(_replace_delimited(p, lo, s, e, &options.*.math_block_delimiters(usize(0)), true, w1));
     (mut(bi) : usize) = usize(1);
     while(bi < nblocks, {
-      w2.*.clear();
-      (w1_ptr : *u8) = match(w1.*.ptr(), .Some(bp) => bp, .None => (*u8)(""));
-      _replace_delimited(w1_ptr, i32(0), i32(0), i32(w1.*.len()), &options.*.math_block_delimiters(bi), true, w2);
-      w1.*.clear();
-      (w2_ptr : *u8) = match(w2.*.ptr(), .Some(cp) => cp, .None => (*u8)(""));
-      w1.*.extend_from_ptr(w2_ptr, w2.*.len());
+      unsafe(w2.*.clear());
+      (w1_ptr : *u8) = unsafe(match(w1.*.ptr(), .Some(bp) => bp, .None => (*u8)("")));
+      unsafe(_replace_delimited(w1_ptr, i32(0), i32(0), i32(w1.*.len()), &options.*.math_block_delimiters(bi), true, w2));
+      unsafe(w1.*.clear());
+      (w2_ptr : *u8) = unsafe(match(w2.*.ptr(), .Some(cp) => cp, .None => (*u8)("")));
+      unsafe(w1.*.extend_from_ptr(w2_ptr, w2.*.len()));
       bi = (bi + usize(1));
     });
   });
 
   // Phase B: protect the placeholders, inline-replace what is around them
-  (w1_len : i32) = i32(w1.*.len());
-  (w1_ptr : *u8) = match(w1.*.ptr(), .Some(fp) => fp, .None => (*u8)(""));
+  (w1_len : i32) = i32(unsafe(w1.*.len()));
+  (w1_ptr : *u8) = unsafe(match(w1.*.ptr(), .Some(fp) => fp, .None => (*u8)("")));
   (mut(last) : i32) = i32(0);
   (mut(scan) : i32) = i32(0);
   (mut(done) : bool) = false;
@@ -632,11 +632,11 @@ _render_segment :: (
     (mut(me) : i32) = i32(-1);
     (mut(q) : i32) = scan;
     while((q < w1_len) && (ms < i32(0)), {
-      if((w1_ptr.add(usize(q))).* == u8(0x3C), {
-        (gt : i32) = _placeholder_tag_gt(w1_ptr, q + i32(1), w1_len);
+      if(unsafe((w1_ptr.add(usize(q))).*) == u8(0x3C), {
+        (gt : i32) = unsafe(_placeholder_tag_gt(w1_ptr, q + i32(1), w1_len));
         if(gt >= i32(0), {
-          (nl : i32) = _placeholder_name_len(w1_ptr, q + i32(1), w1_len);
-          (ce : i32) = _close_tag_len(w1_ptr, gt, w1_len, nl, false);
+          (nl : i32) = unsafe(_placeholder_name_len(w1_ptr, q + i32(1), w1_len));
+          (ce : i32) = unsafe(_close_tag_len(w1_ptr, gt, w1_len, nl, false));
           if(ce >= i32(0), {
             ms = q;
             me = ce;
@@ -651,11 +651,11 @@ _render_segment :: (
       });
     });
     if(ms < i32(0), {
-      _inline_passes(w1_ptr, last, w1_len, options, out, w2, w3);
+      unsafe(_inline_passes(w1_ptr, last, w1_len, options, out, w2, w3));
       done = true;
     }, {
-      _inline_passes(w1_ptr, last, ms, options, out, w2, w3);
-      out.*.extend_from_ptr(w1_ptr.add(usize(ms)), usize(me - ms));
+      unsafe(_inline_passes(w1_ptr, last, ms, options, out, w2, w3));
+      unsafe(out.*.extend_from_ptr(w1_ptr.add(usize(ms)), usize(me - ms)));
       last = me;
       scan = me;
     });
@@ -670,17 +670,17 @@ _render_segment :: (
 render_math_in_html :: (
   fn(buf : *ArrayList(u8), start : usize, options : *Options, out : *ArrayList(u8), w1 : *ArrayList(u8), w2 : *ArrayList(u8), w3 : *ArrayList(u8)) -> unit
 )({
-  if(!options.*.enable_math, {
+  if(!unsafe(options.*.enable_math), {
     return();
   });
-  (total : usize) = buf.*.len();
+  (total : usize) = unsafe(buf.*.len());
   if(start >= total, {
     return();
   });
-  (base : *u8) = match(buf.*.ptr(), .Some(bp) => bp.add(start), .None => (*u8)(""));
+  (base : *u8) = unsafe(match(buf.*.ptr(), .Some(bp) => bp.add(start), .None => (*u8)("")));
   (html_len : i32) = i32(total - start);
 
-  out.*.clear();
+  unsafe(out.*.clear());
   (mut(last) : i32) = i32(0);
   (mut(scan) : i32) = i32(0);
   (mut(done) : bool) = false;
@@ -690,12 +690,12 @@ render_math_in_html :: (
     (mut(me) : i32) = i32(-1);
     (mut(q) : i32) = scan;
     while((q < html_len) && (ms < i32(0)), {
-      if((base.add(usize(q))).* == u8(0x3C), {
-        (nl : i32) = _protected_name_len(base, q + i32(1), html_len);
+      if(unsafe((base.add(usize(q))).*) == u8(0x3C), {
+        (nl : i32) = unsafe(_protected_name_len(base, q + i32(1), html_len));
         if(nl > i32(0), {
-          (gt : i32) = _tag_gt(base, q + i32(1), html_len, nl);
+          (gt : i32) = unsafe(_tag_gt(base, q + i32(1), html_len, nl));
           if(gt >= i32(0), {
-            (ce : i32) = _close_tag_len(base, gt, html_len, nl, true);
+            (ce : i32) = unsafe(_close_tag_len(base, gt, html_len, nl, true));
             if(ce >= i32(0), {
               ms = q;
               me = ce;
@@ -713,20 +713,20 @@ render_math_in_html :: (
       });
     });
     if(ms < i32(0), {
-      _render_segment(base, i32(0), last, html_len, options, out, w1, w2, w3);
+      unsafe(_render_segment(base, i32(0), last, html_len, options, out, w1, w2, w3));
       done = true;
     }, {
-      _render_segment(base, i32(0), last, ms, options, out, w1, w2, w3);
-      out.*.extend_from_ptr(base.add(usize(ms)), usize(me - ms));
+      unsafe(_render_segment(base, i32(0), last, ms, options, out, w1, w2, w3));
+      unsafe(out.*.extend_from_ptr(base.add(usize(ms)), usize(me - ms)));
       last = me;
       scan = me;
     });
   });
 
   // Rewrite the block's bytes with the processed output
-  buf.*.truncate(start);
-  (out_ptr : *u8) = match(out.*.ptr(), .Some(op) => op, .None => (*u8)(""));
-  buf.*.extend_from_ptr(out_ptr, out.*.len());
+  unsafe(buf.*.truncate(start));
+  (out_ptr : *u8) = unsafe(match(out.*.ptr(), .Some(op) => op, .None => (*u8)("")));
+  unsafe(buf.*.extend_from_ptr(out_ptr, out.*.len()));
 });
 
 export(

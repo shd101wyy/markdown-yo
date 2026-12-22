@@ -17,27 +17,27 @@ import("std/string");
 // Parse a single abbreviation definition line.
 // Returns the number of bytes consumed, or 0 if not a valid definition.
 _parse_abbr_def :: (fn(state : *BlockState, line : i32) -> bool)({
-  (src : *u8) = state.*.src_ptr;
+  (src : *u8) = unsafe(state.*.src_ptr);
 
-  (line_start : i32) = state.bm(line);
-  (line_end : i32) = state.em(line);
-  (shift : i32) = state.ts(line);
+  (line_start : i32) = unsafe(state.bm(line));
+  (line_end : i32) = unsafe(state.em(line));
+  (shift : i32) = unsafe(state.ts(line));
 
   // No indent allowed for abbreviation definitions (use sCount for tab-awareness)
-  if(state.sc(line) >= i32(4), return(false));
+  if(unsafe(state.sc(line)) >= i32(4), return(false));
   if(shift > i32(0), return(false));
 
   (pos : i32) = (line_start + shift);
 
   // Must start with *[
   if((pos + i32(4)) > line_end, return(false));
-  if(i32((src.add(usize(pos))).*) != i32(0x2A), return(false)); // *
-  if(i32((src.add(usize(pos + i32(1)))).*) != i32(0x5B), return(false)); // [
+  if(i32(unsafe((src.add(usize(pos))).*)) != i32(0x2A), return(false)); // *
+  if(i32(unsafe((src.add(usize(pos + i32(1)))).*)) != i32(0x5B), return(false)); // [
   // Find closing ]
   (label_start : i32) = (pos + i32(2));
   (mut(label_end) : i32) = label_start;
   while(label_end < line_end, {
-    if(i32((src.add(usize(label_end))).*) == i32(0x5D), {
+    if(i32(unsafe((src.add(usize(label_end))).*)) == i32(0x5D), {
       break;
     });
     label_end = (label_end + i32(1));
@@ -50,11 +50,11 @@ _parse_abbr_def :: (fn(state : *BlockState, line : i32) -> bool)({
   // Must be followed by ]: with space
   (after_bracket : i32) = (label_end + i32(1));
   if(after_bracket >= line_end, return(false));
-  if(i32((src.add(usize(after_bracket))).*) != i32(0x3A), return(false)); // :
+  if(i32(unsafe((src.add(usize(after_bracket))).*)) != i32(0x3A), return(false)); // :
   // Title starts after ": " — skip the colon and optional space
   // Title starts after ": " — skip the colon and leading whitespace
   (mut(title_start) : i32) = (after_bracket + i32(1));
-  while((title_start < line_end) && (i32((src.add(usize(title_start))).*) == i32(0x20)), {
+  while((title_start < line_end) && (i32(unsafe((src.add(usize(title_start))).*)) == i32(0x20)), {
     title_start = (title_start + i32(1));
   });
   (title_end : i32) = line_end;
@@ -70,10 +70,10 @@ _parse_abbr_def :: (fn(state : *BlockState, line : i32) -> bool)({
     title_end : title_end,
     pattern_len : (label_end - label_start)
   );
-  _ := state.*.renderer.*.abbrs.push(entry);
+  _ := unsafe(state.*.renderer.*.abbrs.push(entry));
 
   // Advance past this line
-  state.*.line = (line + i32(1));
+  unsafe(state.*.line = (line + i32(1)));
   return(true);
 });
 
@@ -82,17 +82,17 @@ _parse_abbr_def :: (fn(state : *BlockState, line : i32) -> bool)({
 // prescan consumed, and as a paragraph terminator (markdown-it-abbr's
 // abbr_def has alt: paragraph, reference). Skips lines consumed by prescan.
 block_abbr :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent : bool) -> bool)({
-  if(!state.*.options.*.enable_abbr, return(false));
+  if(!unsafe(state.*.options.*.enable_abbr), return(false));
 
   // Check if this line was already consumed by prescan_abbr
-  if(state.is_abbr_def(start_line), {
+  if(unsafe(state.is_abbr_def(start_line)), {
     if(silent, return(true));
     // Skip all consecutive consumed lines
     (mut(line) : i32) = start_line;
-    while((line < end_line) && state.is_abbr_def(line), {
+    while((line < end_line) && unsafe(state.is_abbr_def(line)), {
       line = (line + i32(1));
     });
-    state.*.line = line;
+    unsafe(state.*.line = line);
     return(true);
   });
 
@@ -103,35 +103,35 @@ block_abbr :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent 
 // Called before block tokenization so abbreviations defined anywhere in the
 // document (even at the end) are available during inline rendering.
 prescan_abbr :: (fn(state : *BlockState) -> unit)({
-  if(!state.*.options.*.enable_abbr, return());
+  if(!unsafe(state.*.options.*.enable_abbr), return());
 
   (mut(line) : i32) = i32(0);
-  (max : i32) = state.*.line_max;
+  (max : i32) = unsafe(state.*.line_max);
   while(line < max, {
-    if(state.*.is_empty(line), {
+    if(unsafe(state.*.is_empty(line)), {
       line = (line + i32(1));
     }, {
-      (old_line : i32) = state.*.line;
-      state.*.line = line;
-      (matched : bool) = _parse_abbr_def(state, line);
+      (old_line : i32) = unsafe(state.*.line);
+      unsafe(state.*.line = line);
+      (matched : bool) = unsafe(_parse_abbr_def(state, line));
       if(matched, {
         // Mark consumed lines so block_tokenize skips them. The mark is a
         // per-line flag, not a line-marker value: the line's offsets stay
         // what every other rule expects to read.
-        (consumed : i32) = state.*.line;
+        (consumed : i32) = unsafe(state.*.line);
         (mut(cl) : i32) = line;
         while(cl < consumed, {
-          state.*.mark_abbr_def(cl);
+          unsafe(state.*.mark_abbr_def(cl));
           cl = (cl + i32(1));
         });
         line = consumed;
       }, {
-        state.*.line = old_line;
+        unsafe(state.*.line = old_line);
         line = (line + i32(1));
       });
     });
   });
-  state.*.line = i32(0);
+  unsafe(state.*.line = i32(0));
 });
 
 export(block_abbr, prescan_abbr);

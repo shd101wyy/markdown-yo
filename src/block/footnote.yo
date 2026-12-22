@@ -21,8 +21,8 @@ check_footnote_def :: (
     content_start_out : *i32
   ) -> bool
 )({
-  (start : i32) = (state.bm(line) + state.ts(line));
-  (max : i32) = state.em(line);
+  (start : i32) = (unsafe(state.bm(line)) + unsafe(state.ts(line)));
+  (max : i32) = unsafe(state.em(line));
 
   // Need at least "[^x]:" = 5 chars
   if((start + i32(5)) > max, {
@@ -30,17 +30,17 @@ check_footnote_def :: (
   });
 
   // Check for '[^'
-  if((state.*.src_ptr.add(usize(start))).* != u8(0x5B), {
+  if(unsafe((state.*.src_ptr.add(usize(start))).*) != u8(0x5B), {
     return(false);
   }); // [
-  if((state.*.src_ptr.add(usize(start + i32(1)))).* != u8(0x5E), {
+  if(unsafe((state.*.src_ptr.add(usize(start + i32(1)))).*) != u8(0x5E), {
     return(false);
   }); // ^
   // Parse label: everything until ']', no spaces or newlines
   (mut(pos) : i32) = (start + i32(2));
   (ls : i32) = pos;
-  while((pos < max) && ((state.*.src_ptr.add(usize(pos))).* != u8(0x5D)), {
-    (ch : u8) = (state.*.src_ptr.add(usize(pos))).*;
+  while((pos < max) && (unsafe((state.*.src_ptr.add(usize(pos))).*) != u8(0x5D)), {
+    (ch : u8) = unsafe((state.*.src_ptr.add(usize(pos))).*);
     // No spaces or newlines in label
     if((ch == u8(0x20)) || ((ch == u8(0x09)) || ((ch == u8(0x0A)) || (ch == u8(0x0D)))), {
       return(false);
@@ -58,26 +58,26 @@ check_footnote_def :: (
   if(pos >= max, {
     return(false);
   });
-  if((state.*.src_ptr.add(usize(pos))).* != u8(0x5D), {
+  if(unsafe((state.*.src_ptr.add(usize(pos))).*) != u8(0x5D), {
     return(false);
   }); // ]
   pos = (pos + i32(1));
   if(pos >= max, {
     return(false);
   });
-  if((state.*.src_ptr.add(usize(pos))).* != u8(0x3A), {
+  if(unsafe((state.*.src_ptr.add(usize(pos))).*) != u8(0x3A), {
     return(false);
   }); // :
   pos = (pos + i32(1));
 
   // Skip spaces after colon
-  while((pos < max) && ((state.*.src_ptr.add(usize(pos))).* == u8(0x20)), {
+  while((pos < max) && (unsafe((state.*.src_ptr.add(usize(pos))).*) == u8(0x20)), {
     pos = (pos + i32(1));
   });
 
-  label_start_out.* = ls;
-  label_end_out.* = le;
-  content_start_out.* = pos;
+  unsafe(label_start_out.* = ls);
+  unsafe(label_end_out.* = le);
+  unsafe(content_start_out.* = pos);
   true
 });
 

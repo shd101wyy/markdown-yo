@@ -26,29 +26,29 @@ pragma(Pragma.AllowUnsafe);
 // WhiteSpace plus LineTerminator: 0x09–0x0D, space, U+00A0, U+1680,
 // U+2000–U+200A, U+2028, U+2029, U+202F, U+205F, U+3000 and U+FEFF.
 _trim_ws_len :: (fn(src : *u8, i : i32, max : i32) -> i32)({
-  (b : u8) = (src.add(usize(i))).*;
+  (b : u8) = unsafe((src.add(usize(i))).*);
   cond(
     ((b >= u8(0x09)) && (b <= u8(0x0D))) => i32(1),
     (b == u8(0x20)) => i32(1),
     // U+00A0 NBSP
-    ((b == u8(0xC2)) && ((i + i32(1)) < max) && ((src.add(usize(i + i32(1)))).* == u8(0xA0))) => i32(2),
+    ((b == u8(0xC2)) && ((i + i32(1)) < max) && (unsafe((src.add(usize(i + i32(1)))).*) == u8(0xA0))) => i32(2),
     // U+1680 OGHAM SPACE MARK
-    ((b == u8(0xE1)) && ((i + i32(2)) < max) && ((src.add(usize(i + i32(1)))).* == u8(0xA2)) && ((src.add(usize(i + i32(2)))).* == u8(0x80))) => i32(3),
+    ((b == u8(0xE1)) && ((i + i32(2)) < max) && (unsafe((src.add(usize(i + i32(1)))).*) == u8(0xA2)) && (unsafe((src.add(usize(i + i32(2)))).*) == u8(0x80))) => i32(3),
     // U+2000–U+200A EN QUAD through HAIR SPACE, U+2028, U+2029, U+202F
     (
-      (b == u8(0xE2)) && ((i + i32(2)) < max) && ((src.add(usize(i + i32(1)))).* == u8(0x80)) && (
-        (((src.add(usize(i + i32(2)))).* >= u8(0x80)) && ((src.add(usize(i + i32(2)))).* <= u8(0x8A)))
-        || ((src.add(usize(i + i32(2)))).* == u8(0xA8))
-        || ((src.add(usize(i + i32(2)))).* == u8(0xA9))
-        || ((src.add(usize(i + i32(2)))).* == u8(0xAF))
+      (b == u8(0xE2)) && ((i + i32(2)) < max) && (unsafe((src.add(usize(i + i32(1)))).*) == u8(0x80)) && (
+        ((unsafe((src.add(usize(i + i32(2)))).*) >= u8(0x80)) && (unsafe((src.add(usize(i + i32(2)))).*) <= u8(0x8A)))
+        || (unsafe((src.add(usize(i + i32(2)))).*) == u8(0xA8))
+        || (unsafe((src.add(usize(i + i32(2)))).*) == u8(0xA9))
+        || (unsafe((src.add(usize(i + i32(2)))).*) == u8(0xAF))
       )
     ) => i32(3),
     // U+205F MEDIUM MATHEMATICAL SPACE
-    ((b == u8(0xE2)) && ((i + i32(2)) < max) && ((src.add(usize(i + i32(1)))).* == u8(0x81)) && ((src.add(usize(i + i32(2)))).* == u8(0x9F))) => i32(3),
+    ((b == u8(0xE2)) && ((i + i32(2)) < max) && (unsafe((src.add(usize(i + i32(1)))).*) == u8(0x81)) && (unsafe((src.add(usize(i + i32(2)))).*) == u8(0x9F))) => i32(3),
     // U+3000 IDEOGRAPHIC SPACE
-    ((b == u8(0xE3)) && ((i + i32(2)) < max) && ((src.add(usize(i + i32(1)))).* == u8(0x80)) && ((src.add(usize(i + i32(2)))).* == u8(0x80))) => i32(3),
+    ((b == u8(0xE3)) && ((i + i32(2)) < max) && (unsafe((src.add(usize(i + i32(1)))).*) == u8(0x80)) && (unsafe((src.add(usize(i + i32(2)))).*) == u8(0x80))) => i32(3),
     // U+FEFF ZERO WIDTH NO-BREAK SPACE
-    ((b == u8(0xEF)) && ((i + i32(2)) < max) && ((src.add(usize(i + i32(1)))).* == u8(0xBB)) && ((src.add(usize(i + i32(2)))).* == u8(0xBF))) => i32(3),
+    ((b == u8(0xEF)) && ((i + i32(2)) < max) && (unsafe((src.add(usize(i + i32(1)))).*) == u8(0xBB)) && (unsafe((src.add(usize(i + i32(2)))).*) == u8(0xBF))) => i32(3),
     true => i32(0)
   )
 });
@@ -57,8 +57,8 @@ _trim_ws_len :: (fn(src : *u8, i : i32, max : i32) -> i32)({
 // Walks whole code points, never a bare byte.
 _trimmed_start :: (fn(src : *u8, start : i32, end : i32) -> i32)({
   (mut(s) : i32) = start;
-  while((s < end) && (_trim_ws_len(src, s, end) > i32(0)), {
-    s = (s + _trim_ws_len(src, s, end));
+  while((s < end) && (unsafe(_trim_ws_len(src, s, end)) > i32(0)), {
+    s = (s + unsafe(_trim_ws_len(src, s, end)));
   });
   s
 });
@@ -70,10 +70,10 @@ _trimmed_end :: (fn(src : *u8, start : i32, end : i32) -> i32)({
   while(trim_tail && (e > start), {
     // The first byte of the last code point in [start, e)
     (mut(p) : i32) = (e - i32(1));
-    while((p > start) && ((i32((src.add(usize(p))).*) & i32(0xC0)) == i32(0x80)), {
+    while((p > start) && ((i32(unsafe((src.add(usize(p))).*)) & i32(0xC0)) == i32(0x80)), {
       p = (p - i32(1));
     });
-    if(_trim_ws_len(src, p, end) > i32(0), {
+    if(unsafe(_trim_ws_len(src, p, end)) > i32(0), {
       e = p;
     }, {
       trim_tail = false;
@@ -85,10 +85,10 @@ _trimmed_end :: (fn(src : *u8, start : i32, end : i32) -> i32)({
 // Trim JavaScript whitespace off both ends of [start, end) and append the
 // rest to out.
 _append_trimmed :: (fn(src : *u8, start : i32, end : i32, out : *ArrayList(u8)) -> unit)({
-  (s : i32) = _trimmed_start(src, start, end);
-  (e : i32) = _trimmed_end(src, s, end);
+  (s : i32) = unsafe(_trimmed_start(src, start, end));
+  (e : i32) = unsafe(_trimmed_end(src, s, end));
   if(e > s, {
-    out.*.extend_from_ptr(src.add(usize(s)), usize(e - s));
+    unsafe(out.*.extend_from_ptr(src.add(usize(s)), usize(e - s)));
   });
 });
 
@@ -104,7 +104,7 @@ format_wikilink_display_bytes :: (fn(raw_ptr : *u8, raw_len : i32, out : *ArrayL
   (mut(block_idx) : i32) = (i32(0) - i32(1));
   (mut(i) : i32) = i32(0);
   while(i < raw_len, {
-    (b : u8) = (raw_ptr.add(usize(i))).*;
+    (b : u8) = unsafe((raw_ptr.add(usize(i))).*);
     if((hash_idx < i32(0)) && (b == u8(0x23)), {
       hash_idx = i;
     });
@@ -170,11 +170,11 @@ format_wikilink_display_bytes :: (fn(raw_ptr : *u8, raw_len : i32, out : *ArrayL
     );
     if((s >= i32(0)) && (e > s), {
       if(!first, {
-        _ := out.*.push(u8(0x20));
-        _ := out.*.push(u8(0x3E));
-        _ := out.*.push(u8(0x20));
+        _ := unsafe(out.*.push(u8(0x20)));
+        _ := unsafe(out.*.push(u8(0x3E)));
+        _ := unsafe(out.*.push(u8(0x20)));
       });
-      out.*.extend_from_ptr(raw_ptr.add(usize(s)), usize(e - s));
+      unsafe(out.*.extend_from_ptr(raw_ptr.add(usize(s)), usize(e - s)));
       first = false;
     });
     pi = (pi + i32(1));
@@ -191,7 +191,7 @@ wikilink_display_bytes :: (fn(content_ptr : *u8, content_len : i32, github_style
   (mut(pipe2) : i32) = (i32(0) - i32(1));
   (mut(i) : i32) = i32(0);
   while(i < content_len, {
-    if((content_ptr.add(usize(i))).* == u8(0x7C), {
+    if(unsafe((content_ptr.add(usize(i))).*) == u8(0x7C), {
       if(pipe1 < i32(0), {
         pipe1 = i;
       }, if(pipe2 < i32(0), {
@@ -216,16 +216,16 @@ wikilink_display_bytes :: (fn(content_ptr : *u8, content_len : i32, github_style
   });
 
   (trimmed : ArrayList(u8)) = ArrayList(u8).new();
-  _append_trimmed(content_ptr, s, e, addr_of(trimmed));
+  unsafe(_append_trimmed(content_ptr, s, e, addr_of(trimmed)));
 
   if(pipe1 < i32(0), {
     // No alias: the trimmed content, formatted Obsidian-style
     (t_ptr : *u8) = match(trimmed.ptr(), .Some(p) => p, .None => (*u8)(""));
-    format_wikilink_display_bytes(t_ptr, i32(trimmed.len()), out);
+    unsafe(format_wikilink_display_bytes(t_ptr, i32(trimmed.len()), out));
     return(false);
   });
 
-  out.*.extend_from_ptr(match(trimmed.ptr(), .Some(p) => p, .None => (*u8)("")), trimmed.len());
+  unsafe(out.*.extend_from_ptr(match(trimmed.ptr(), .Some(p) => p, .None => (*u8)("")), trimmed.len()));
   true
 });
 
@@ -233,25 +233,25 @@ wikilink_display_bytes :: (fn(content_ptr : *u8, content_len : i32, github_style
 wikilink_display_text :: (fn(content : &String, github_style : bool) -> String)({
   (mut(out) : ArrayList(u8)) = ArrayList(u8).new();
   (ptr : *u8) = match(content.*.ptr(), .Some(p) => p, .None => (*u8)(""));
-  _ := wikilink_display_bytes(ptr, i32(content.*.len()), github_style, addr_of(out));
+  _ := unsafe(wikilink_display_bytes(ptr, i32(content.*.len()), github_style, addr_of(out)));
   String.from_bytes(out)
 });
 
 format_wikilink_display :: (fn(raw : &String) -> String)({
   (mut(out) : ArrayList(u8)) = ArrayList(u8).new();
   (ptr : *u8) = match(raw.*.ptr(), .Some(p) => p, .None => (*u8)(""));
-  format_wikilink_display_bytes(ptr, i32(raw.*.len()), addr_of(out));
+  unsafe(format_wikilink_display_bytes(ptr, i32(raw.*.len()), addr_of(out)));
   String.from_bytes(out)
 });
 
 inline_wikilink :: (fn(state : *InlineState) -> bool)({
-  (src : *u8) = state.*.src_ptr;
-  max := state.*.pos_max;
-  pos := state.*.pos;
+  (src : *u8) = unsafe(state.*.src_ptr);
+  max := unsafe(state.*.pos_max);
+  pos := unsafe(state.*.pos);
 
   // Must start with [[
-  if(i32((src.add(usize(pos))).*) != i32(0x5B), return(false));
-  if(i32((src.add(usize(pos + i32(1)))).*) != i32(0x5B), return(false));
+  if(i32(unsafe((src.add(usize(pos))).*)) != i32(0x5B), return(false));
+  if(i32(unsafe((src.add(usize(pos + i32(1)))).*)) != i32(0x5B), return(false));
 
   // Scan for ]] — a backslash escapes the next character, a newline does
   // not stop the scan (crossnote's rule runs to the end of state.src)
@@ -261,13 +261,13 @@ inline_wikilink :: (fn(state : *InlineState) -> bool)({
   (mut(scan) : i32) = (pos + i32(2));
 
   while((scan < max) && (end < i32(0)), {
-    (ch : i32) = i32((src.add(usize(scan))).*);
+    (ch : i32) = i32(unsafe((src.add(usize(scan))).*));
 
     if(ch == i32(0x5C), {
       // \ escapes the next character
       scan = (scan + i32(2));
     }, {
-      if((ch == i32(0x5D)) && (((scan + i32(1)) < max) && (i32((src.add(usize(scan + i32(1)))).*) == i32(0x5D))), {
+      if((ch == i32(0x5D)) && (((scan + i32(1)) < max) && (i32(unsafe((src.add(usize(scan + i32(1)))).*)) == i32(0x5D))), {
         end = scan;
       }, {
         if(ch == i32(0x7C), {
@@ -304,18 +304,18 @@ inline_wikilink :: (fn(state : *InlineState) -> bool)({
   (mut(title_end) : i32) = content_end;
   (content_len : i32) = (content_end - content_start);
   (mut(display) : ArrayList(u8)) = ArrayList(u8).new();
-  _ := wikilink_display_bytes(src.add(usize(content_start)), content_len, state.*.options.*.wikilink_github_style, addr_of(display));
+  _ := unsafe(wikilink_display_bytes(src.add(usize(content_start)), content_len, state.*.options.*.wikilink_github_style, addr_of(display)));
   (mut(same) : bool) = (i32(display.len()) == content_len);
   (mut(di) : i32) = i32(0);
   while(same && (di < content_len), {
-    if(display(usize(di)) != (src.add(usize(content_start + di))).*, {
+    if(display(usize(di)) != unsafe((src.add(usize(content_start + di))).*), {
       same = false;
     });
     di = (di + i32(1));
   });
   if(!same, {
     (display_str : String) = String.from_bytes(display);
-    title_idx = state.*.store_string(&display_str);
+    title_idx = unsafe(state.*.store_string(&display_str));
   });
 
   // The target as written: crossnote's processWikilink splits the content
@@ -324,28 +324,28 @@ inline_wikilink :: (fn(state : *InlineState) -> bool)({
   // as it reads it. Resolving the address against the notebook stays with
   // the host (crossnote's markdown-yo post-processing).
   (side_start : i32) = cond(
-    (state.*.options.*.wikilink_github_style && (pipe_pos >= i32(0))) => (pipe_pos + i32(1)),
+    (unsafe(state.*.options.*.wikilink_github_style) && (pipe_pos >= i32(0))) => (pipe_pos + i32(1)),
     true => content_start
   );
   (side_end : i32) = cond(
     (pipe_pos < i32(0)) => content_end,
-    state.*.options.*.wikilink_github_style => cond(
+    unsafe(state.*.options.*.wikilink_github_style) => cond(
       (pipe2_pos >= i32(0)) => pipe2_pos,
       true => content_end
     ),
     true => pipe_pos
   );
-  (href_start : i32) = _trimmed_start(src, side_start, side_end);
-  (href_end : i32) = _trimmed_end(src, href_start, side_end);
+  (href_start : i32) = unsafe(_trimmed_start(src, side_start, side_end));
+  (href_end : i32) = unsafe(_trimmed_end(src, href_start, side_end));
 
   // Create a single Wikilink token storing href in info and display in title
-  state.*.push_pending();
+  unsafe(state.*.push_pending());
   tok := InlineToken(
     type_name : .Wikilink,
     start : pos,
     end : (end + i32(2)),
     nesting : i32(0),
-    level : state.*.level,
+    level : unsafe(state.*.level),
     info_start : href_start,
     info_end : href_end,
     title_start : title_start,
@@ -359,10 +359,10 @@ inline_wikilink :: (fn(state : *InlineState) -> bool)({
     title_idx : title_idx
   );
 
-  _ := state.*.tokens.push(tok);
-  state.*.pos = (end + i32(2));
-  state.*.pending_start = state.*.pos;
-  state.*.pending_end = state.*.pos;
+  _ := unsafe(state.*.tokens.push(tok));
+  unsafe(state.*.pos = (end + i32(2)));
+  unsafe(state.*.pending_start = state.*.pos);
+  unsafe(state.*.pending_end = state.*.pos);
   return(true);
 });
 

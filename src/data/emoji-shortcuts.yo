@@ -12,528 +12,528 @@ EMOJI_SHORTCUT_MAX_LEN :: i32(5);
 // Whether [alias_ptr, alias_ptr + alias_len) is an emoticon alias; the
 // matching alias emoji characters are appended to buf.
 lookup_emoji_shortcut :: (fn(alias_ptr : *u8, alias_len : i32, buf : *ArrayList(u8)) -> bool)({
-  (ch0 : i32) = i32((alias_ptr.add(usize(0))).*);
+  (ch0 : i32) = i32(unsafe((alias_ptr.add(usize(0))).*));
   cond(
     (ch0 == i32(0x2c)) => cond(
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x3a)) && ((alias_ptr.add(usize(2))).* == u8(0x28)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x93));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x3a)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x28)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x93)));
         return(true);
       },
-      ((alias_len == i32(4)) && (((alias_ptr.add(usize(1))).* == u8(0x3a)) && ((alias_ptr.add(usize(2))).* == u8(0x2d)) && ((alias_ptr.add(usize(3))).* == u8(0x28)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x93));
+      ((alias_len == i32(4)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x3a)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(3))).*) == u8(0x28)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x93)));
         return(true);
       },
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x3a)) && ((alias_ptr.add(usize(2))).* == u8(0x29)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x85));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x3a)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x29)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x85)));
         return(true);
       },
-      ((alias_len == i32(4)) && (((alias_ptr.add(usize(1))).* == u8(0x3a)) && ((alias_ptr.add(usize(2))).* == u8(0x2d)) && ((alias_ptr.add(usize(3))).* == u8(0x29)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x85));
+      ((alias_len == i32(4)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x3a)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(3))).*) == u8(0x29)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x85)));
         return(true);
       },
       true => false
     ),
     (ch0 == i32(0x30)) => cond(
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x3a)) && ((alias_ptr.add(usize(2))).* == u8(0x29)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x87));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x3a)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x29)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x87)));
         return(true);
       },
-      ((alias_len == i32(4)) && (((alias_ptr.add(usize(1))).* == u8(0x3a)) && ((alias_ptr.add(usize(2))).* == u8(0x2d)) && ((alias_ptr.add(usize(3))).* == u8(0x29)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x87));
+      ((alias_len == i32(4)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x3a)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(3))).*) == u8(0x29)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x87)));
         return(true);
       },
       true => false
     ),
     (ch0 == i32(0x38)) => cond(
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x2d)) && ((alias_ptr.add(usize(2))).* == u8(0x29)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x8e));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x29)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x8e)));
         return(true);
       },
       true => false
     ),
     (ch0 == i32(0x3a)) => cond(
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x22)) && ((alias_ptr.add(usize(2))).* == u8(0x29)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x8a));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x22)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x29)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x8a)));
         return(true);
       },
-      ((alias_len == i32(4)) && (((alias_ptr.add(usize(1))).* == u8(0x2d)) && ((alias_ptr.add(usize(2))).* == u8(0x22)) && ((alias_ptr.add(usize(3))).* == u8(0x29)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x8a));
+      ((alias_len == i32(4)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x22)) && (unsafe((alias_ptr.add(usize(3))).*) == u8(0x29)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x8a)));
         return(true);
       },
-      ((alias_len == i32(2)) && ((alias_ptr.add(usize(1))).* == u8(0x2f))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x95));
+      ((alias_len == i32(2)) && (unsafe((alias_ptr.add(usize(1))).*) == u8(0x2f))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x95)));
         return(true);
       },
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x2d)) && ((alias_ptr.add(usize(2))).* == u8(0x2f)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x95));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x2f)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x95)));
         return(true);
       },
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x27)) && ((alias_ptr.add(usize(2))).* == u8(0x28)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0xa2));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x27)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x28)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0xa2)));
         return(true);
       },
-      ((alias_len == i32(4)) && (((alias_ptr.add(usize(1))).* == u8(0x27)) && ((alias_ptr.add(usize(2))).* == u8(0x2d)) && ((alias_ptr.add(usize(3))).* == u8(0x28)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0xa2));
+      ((alias_len == i32(4)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x27)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(3))).*) == u8(0x28)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0xa2)));
         return(true);
       },
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x2c)) && ((alias_ptr.add(usize(2))).* == u8(0x28)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0xa2));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2c)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x28)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0xa2)));
         return(true);
       },
-      ((alias_len == i32(4)) && (((alias_ptr.add(usize(1))).* == u8(0x2c)) && ((alias_ptr.add(usize(2))).* == u8(0x2d)) && ((alias_ptr.add(usize(3))).* == u8(0x28)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0xa2));
+      ((alias_len == i32(4)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2c)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(3))).*) == u8(0x28)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0xa2)));
         return(true);
       },
-      ((alias_len == i32(2)) && ((alias_ptr.add(usize(1))).* == u8(0x28))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0xa6));
+      ((alias_len == i32(2)) && (unsafe((alias_ptr.add(usize(1))).*) == u8(0x28))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0xa6)));
         return(true);
       },
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x2d)) && ((alias_ptr.add(usize(2))).* == u8(0x28)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0xa6));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x28)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0xa6)));
         return(true);
       },
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x27)) && ((alias_ptr.add(usize(2))).* == u8(0x29)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x82));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x27)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x29)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x82)));
         return(true);
       },
-      ((alias_len == i32(4)) && (((alias_ptr.add(usize(1))).* == u8(0x27)) && ((alias_ptr.add(usize(2))).* == u8(0x2d)) && ((alias_ptr.add(usize(3))).* == u8(0x29)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x82));
+      ((alias_len == i32(4)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x27)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(3))).*) == u8(0x29)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x82)));
         return(true);
       },
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x2c)) && ((alias_ptr.add(usize(2))).* == u8(0x29)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x82));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2c)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x29)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x82)));
         return(true);
       },
-      ((alias_len == i32(4)) && (((alias_ptr.add(usize(1))).* == u8(0x2c)) && ((alias_ptr.add(usize(2))).* == u8(0x2d)) && ((alias_ptr.add(usize(3))).* == u8(0x29)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x82));
+      ((alias_len == i32(4)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2c)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(3))).*) == u8(0x29)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x82)));
         return(true);
       },
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x27)) && ((alias_ptr.add(usize(2))).* == u8(0x44)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x82));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x27)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x44)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x82)));
         return(true);
       },
-      ((alias_len == i32(4)) && (((alias_ptr.add(usize(1))).* == u8(0x27)) && ((alias_ptr.add(usize(2))).* == u8(0x2d)) && ((alias_ptr.add(usize(3))).* == u8(0x44)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x82));
+      ((alias_len == i32(4)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x27)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(3))).*) == u8(0x44)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x82)));
         return(true);
       },
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x2c)) && ((alias_ptr.add(usize(2))).* == u8(0x44)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x82));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2c)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x44)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x82)));
         return(true);
       },
-      ((alias_len == i32(4)) && (((alias_ptr.add(usize(1))).* == u8(0x2c)) && ((alias_ptr.add(usize(2))).* == u8(0x2d)) && ((alias_ptr.add(usize(3))).* == u8(0x44)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x82));
+      ((alias_len == i32(4)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2c)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(3))).*) == u8(0x44)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x82)));
         return(true);
       },
-      ((alias_len == i32(2)) && ((alias_ptr.add(usize(1))).* == u8(0x2a))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x97));
+      ((alias_len == i32(2)) && (unsafe((alias_ptr.add(usize(1))).*) == u8(0x2a))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x97)));
         return(true);
       },
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x2d)) && ((alias_ptr.add(usize(2))).* == u8(0x2a)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x97));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x2a)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x97)));
         return(true);
       },
-      ((alias_len == i32(2)) && ((alias_ptr.add(usize(1))).* == u8(0x7c))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x90));
+      ((alias_len == i32(2)) && (unsafe((alias_ptr.add(usize(1))).*) == u8(0x7c))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x90)));
         return(true);
       },
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x2d)) && ((alias_ptr.add(usize(2))).* == u8(0x7c)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x90));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x7c)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x90)));
         return(true);
       },
-      ((alias_len == i32(2)) && ((alias_ptr.add(usize(1))).* == u8(0x6f))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0xae));
+      ((alias_len == i32(2)) && (unsafe((alias_ptr.add(usize(1))).*) == u8(0x6f))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0xae)));
         return(true);
       },
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x2d)) && ((alias_ptr.add(usize(2))).* == u8(0x6f)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0xae));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x6f)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0xae)));
         return(true);
       },
-      ((alias_len == i32(2)) && ((alias_ptr.add(usize(1))).* == u8(0x4f))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0xae));
+      ((alias_len == i32(2)) && (unsafe((alias_ptr.add(usize(1))).*) == u8(0x4f))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0xae)));
         return(true);
       },
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x2d)) && ((alias_ptr.add(usize(2))).* == u8(0x4f)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0xae));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x4f)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0xae)));
         return(true);
       },
-      ((alias_len == i32(2)) && ((alias_ptr.add(usize(1))).* == u8(0x40))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0xa1));
+      ((alias_len == i32(2)) && (unsafe((alias_ptr.add(usize(1))).*) == u8(0x40))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0xa1)));
         return(true);
       },
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x2d)) && ((alias_ptr.add(usize(2))).* == u8(0x40)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0xa1));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x40)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0xa1)));
         return(true);
       },
-      ((alias_len == i32(2)) && ((alias_ptr.add(usize(1))).* == u8(0x44))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x84));
+      ((alias_len == i32(2)) && (unsafe((alias_ptr.add(usize(1))).*) == u8(0x44))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x84)));
         return(true);
       },
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x2d)) && ((alias_ptr.add(usize(2))).* == u8(0x44)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x84));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x44)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x84)));
         return(true);
       },
-      ((alias_len == i32(2)) && ((alias_ptr.add(usize(1))).* == u8(0x29))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x83));
+      ((alias_len == i32(2)) && (unsafe((alias_ptr.add(usize(1))).*) == u8(0x29))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x83)));
         return(true);
       },
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x2d)) && ((alias_ptr.add(usize(2))).* == u8(0x29)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x83));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x29)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x83)));
         return(true);
       },
-      ((alias_len == i32(4)) && (((alias_ptr.add(usize(1))).* == u8(0x2c)) && ((alias_ptr.add(usize(2))).* == u8(0x27)) && ((alias_ptr.add(usize(3))).* == u8(0x28)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0xad));
+      ((alias_len == i32(4)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2c)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x27)) && (unsafe((alias_ptr.add(usize(3))).*) == u8(0x28)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0xad)));
         return(true);
       },
-      ((alias_len == i32(5)) && (((alias_ptr.add(usize(1))).* == u8(0x2c)) && ((alias_ptr.add(usize(2))).* == u8(0x27)) && ((alias_ptr.add(usize(3))).* == u8(0x2d)) && ((alias_ptr.add(usize(4))).* == u8(0x28)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0xad));
+      ((alias_len == i32(5)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2c)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x27)) && (unsafe((alias_ptr.add(usize(3))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(4))).*) == u8(0x28)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0xad)));
         return(true);
       },
-      ((alias_len == i32(2)) && ((alias_ptr.add(usize(1))).* == u8(0x50))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x9b));
+      ((alias_len == i32(2)) && (unsafe((alias_ptr.add(usize(1))).*) == u8(0x50))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x9b)));
         return(true);
       },
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x2d)) && ((alias_ptr.add(usize(2))).* == u8(0x50)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x9b));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x50)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x9b)));
         return(true);
       },
-      ((alias_len == i32(2)) && ((alias_ptr.add(usize(1))).* == u8(0x73))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x92));
+      ((alias_len == i32(2)) && (unsafe((alias_ptr.add(usize(1))).*) == u8(0x73))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x92)));
         return(true);
       },
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x2d)) && ((alias_ptr.add(usize(2))).* == u8(0x53)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x92));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x53)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x92)));
         return(true);
       },
-      ((alias_len == i32(2)) && ((alias_ptr.add(usize(1))).* == u8(0x7a))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x92));
+      ((alias_len == i32(2)) && (unsafe((alias_ptr.add(usize(1))).*) == u8(0x7a))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x92)));
         return(true);
       },
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x2d)) && ((alias_ptr.add(usize(2))).* == u8(0x5a)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x92));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x5a)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x92)));
         return(true);
       },
-      ((alias_len == i32(2)) && ((alias_ptr.add(usize(1))).* == u8(0x24))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x92));
+      ((alias_len == i32(2)) && (unsafe((alias_ptr.add(usize(1))).*) == u8(0x24))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x92)));
         return(true);
       },
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x2d)) && ((alias_ptr.add(usize(2))).* == u8(0x24)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x92));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x24)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x92)));
         return(true);
       },
       true => false
     ),
     (ch0 == i32(0x3b)) => cond(
-      ((alias_len == i32(2)) && ((alias_ptr.add(usize(1))).* == u8(0x28))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0xad));
+      ((alias_len == i32(2)) && (unsafe((alias_ptr.add(usize(1))).*) == u8(0x28))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0xad)));
         return(true);
       },
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x2d)) && ((alias_ptr.add(usize(2))).* == u8(0x28)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0xad));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x28)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0xad)));
         return(true);
       },
-      ((alias_len == i32(2)) && ((alias_ptr.add(usize(1))).* == u8(0x29))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x89));
+      ((alias_len == i32(2)) && (unsafe((alias_ptr.add(usize(1))).*) == u8(0x29))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x89)));
         return(true);
       },
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x2d)) && ((alias_ptr.add(usize(2))).* == u8(0x29)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x89));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x29)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x89)));
         return(true);
       },
       true => false
     ),
     (ch0 == i32(0x3c)) => cond(
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x2f)) && ((alias_ptr.add(usize(2))).* == u8(0x33)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x92));
-        _ := buf.*.push(u8(0x94));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2f)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x33)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x92)));
+        _ := unsafe(buf.*.push(u8(0x94)));
         return(true);
       },
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x5c)) && ((alias_ptr.add(usize(2))).* == u8(0x33)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x92));
-        _ := buf.*.push(u8(0x94));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x5c)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x33)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x92)));
+        _ := unsafe(buf.*.push(u8(0x94)));
         return(true);
       },
-      ((alias_len == i32(2)) && ((alias_ptr.add(usize(1))).* == u8(0x33))) => {
-        _ := buf.*.push(u8(0xe2));
-        _ := buf.*.push(u8(0x9d));
-        _ := buf.*.push(u8(0xa4));
-        _ := buf.*.push(u8(0xef));
-        _ := buf.*.push(u8(0xb8));
-        _ := buf.*.push(u8(0x8f));
+      ((alias_len == i32(2)) && (unsafe((alias_ptr.add(usize(1))).*) == u8(0x33))) => {
+        _ := unsafe(buf.*.push(u8(0xe2)));
+        _ := unsafe(buf.*.push(u8(0x9d)));
+        _ := unsafe(buf.*.push(u8(0xa4)));
+        _ := unsafe(buf.*.push(u8(0xef)));
+        _ := unsafe(buf.*.push(u8(0xb8)));
+        _ := unsafe(buf.*.push(u8(0x8f)));
         return(true);
       },
       true => false
     ),
     (ch0 == i32(0x3e)) => cond(
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x3a)) && ((alias_ptr.add(usize(2))).* == u8(0x28)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0xa0));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x3a)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x28)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0xa0)));
         return(true);
       },
-      ((alias_len == i32(4)) && (((alias_ptr.add(usize(1))).* == u8(0x3a)) && ((alias_ptr.add(usize(2))).* == u8(0x2d)) && ((alias_ptr.add(usize(3))).* == u8(0x28)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0xa0));
+      ((alias_len == i32(4)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x3a)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(3))).*) == u8(0x28)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0xa0)));
         return(true);
       },
       true => false
     ),
     (ch0 == i32(0x42)) => cond(
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x2d)) && ((alias_ptr.add(usize(2))).* == u8(0x29)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x8e));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x29)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x8e)));
         return(true);
       },
       true => false
     ),
     (ch0 == i32(0x4f)) => cond(
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x3a)) && ((alias_ptr.add(usize(2))).* == u8(0x29)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x87));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x3a)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x29)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x87)));
         return(true);
       },
-      ((alias_len == i32(4)) && (((alias_ptr.add(usize(1))).* == u8(0x3a)) && ((alias_ptr.add(usize(2))).* == u8(0x2d)) && ((alias_ptr.add(usize(3))).* == u8(0x29)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x87));
+      ((alias_len == i32(4)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x3a)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(3))).*) == u8(0x29)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x87)));
         return(true);
       },
       true => false
     ),
     (ch0 == i32(0x58)) => cond(
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x2d)) && ((alias_ptr.add(usize(2))).* == u8(0x29)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x86));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x29)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x86)));
         return(true);
       },
       true => false
     ),
     (ch0 == i32(0x5d)) => cond(
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x3a)) && ((alias_ptr.add(usize(2))).* == u8(0x28)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x91));
-        _ := buf.*.push(u8(0xbf));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x3a)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x28)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x91)));
+        _ := unsafe(buf.*.push(u8(0xbf)));
         return(true);
       },
-      ((alias_len == i32(4)) && (((alias_ptr.add(usize(1))).* == u8(0x3a)) && ((alias_ptr.add(usize(2))).* == u8(0x2d)) && ((alias_ptr.add(usize(3))).* == u8(0x28)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x91));
-        _ := buf.*.push(u8(0xbf));
+      ((alias_len == i32(4)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x3a)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(3))).*) == u8(0x28)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x91)));
+        _ := unsafe(buf.*.push(u8(0xbf)));
         return(true);
       },
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x3a)) && ((alias_ptr.add(usize(2))).* == u8(0x29)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x88));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x3a)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x29)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x88)));
         return(true);
       },
-      ((alias_len == i32(4)) && (((alias_ptr.add(usize(1))).* == u8(0x3a)) && ((alias_ptr.add(usize(2))).* == u8(0x2d)) && ((alias_ptr.add(usize(3))).* == u8(0x29)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x88));
+      ((alias_len == i32(4)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x3a)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(3))).*) == u8(0x29)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x88)));
         return(true);
       },
       true => false
     ),
     (ch0 == i32(0x6f)) => cond(
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x3a)) && ((alias_ptr.add(usize(2))).* == u8(0x29)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x87));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x3a)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x29)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x87)));
         return(true);
       },
-      ((alias_len == i32(4)) && (((alias_ptr.add(usize(1))).* == u8(0x3a)) && ((alias_ptr.add(usize(2))).* == u8(0x2d)) && ((alias_ptr.add(usize(3))).* == u8(0x29)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x87));
+      ((alias_len == i32(4)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x3a)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(3))).*) == u8(0x29)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x87)));
         return(true);
       },
       true => false
     ),
     (ch0 == i32(0x78)) => cond(
-      ((alias_len == i32(3)) && (((alias_ptr.add(usize(1))).* == u8(0x2d)) && ((alias_ptr.add(usize(2))).* == u8(0x29)))) => {
-        _ := buf.*.push(u8(0xf0));
-        _ := buf.*.push(u8(0x9f));
-        _ := buf.*.push(u8(0x98));
-        _ := buf.*.push(u8(0x86));
+      ((alias_len == i32(3)) && ((unsafe((alias_ptr.add(usize(1))).*) == u8(0x2d)) && (unsafe((alias_ptr.add(usize(2))).*) == u8(0x29)))) => {
+        _ := unsafe(buf.*.push(u8(0xf0)));
+        _ := unsafe(buf.*.push(u8(0x9f)));
+        _ := unsafe(buf.*.push(u8(0x98)));
+        _ := unsafe(buf.*.push(u8(0x86)));
         return(true);
       },
       true => false

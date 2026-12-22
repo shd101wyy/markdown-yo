@@ -12,8 +12,8 @@ import("std/string");
 // Parse footnote reference: [^label]
 // Called when '[' is detected and footnotes are enabled.
 inline_footnote_ref :: (fn(state : *InlineState) -> bool)({
-  (start : i32) = state.*.pos;
-  (max : i32) = state.*.pos_max;
+  (start : i32) = unsafe(state.*.pos);
+  (max : i32) = unsafe(state.*.pos_max);
 
   // Need at least 4 chars: [^x]
   if((start + i32(4)) > max, {
@@ -21,10 +21,10 @@ inline_footnote_ref :: (fn(state : *InlineState) -> bool)({
   });
 
   // Check for [^
-  if((state.*.src_ptr.add(usize(start))).* != u8(0x5B), {
+  if(unsafe((state.*.src_ptr.add(usize(start))).*) != u8(0x5B), {
     return(false);
   }); // [
-  if((state.*.src_ptr.add(usize(start + i32(1)))).* != u8(0x5E), {
+  if(unsafe((state.*.src_ptr.add(usize(start + i32(1)))).*) != u8(0x5E), {
     return(false);
   }); // ^
   // Parse label: everything until ], no spaces or newlines
@@ -32,7 +32,7 @@ inline_footnote_ref :: (fn(state : *InlineState) -> bool)({
   (label_start : i32) = pos;
   (mut(found_close) : bool) = false;
   while((pos < max) && !found_close, {
-    (ch : u8) = (state.*.src_ptr.add(usize(pos))).*;
+    (ch : u8) = unsafe((state.*.src_ptr.add(usize(pos))).*);
     if(ch == u8(0x5D), {
       // ]
       found_close = true;
@@ -56,46 +56,48 @@ inline_footnote_ref :: (fn(state : *InlineState) -> bool)({
 
   // Look up the label in footnote definitions
   // Pass inline state's src_ptr as the base for label byte lookup
-  (def_idx : i32) = state.*.renderer.*.fn_find_def(label_start, label_end, state.*.src_ptr);
+  (def_idx : i32) = unsafe(state.*.renderer.*.fn_find_def(label_start, label_end, state.*.src_ptr));
   if(def_idx < i32(0), {
     return(false);
   });
 
   // Emit footnote reference token
-  state.*.push_pending();
-  _ := state.*.tokens.push(
-    InlineToken(
-      type_name : .FootnoteRef,
-      start : start,
-      end : (pos + i32(1)),
-      nesting : i32(0),
-      level : i32(0),
-      // store def index
-      info_start : def_idx,
-      info_end : i32(0),
-      title_start : i32(0),
-      title_end : i32(0),
-      markup_char : u8(0),
-      markup_len : u8(0),
-      block : false,
-      hidden : false,
-      content_idx : (i32(0) - i32(1)),
-      href_idx : (i32(0) - i32(1)),
-      title_idx : (i32(0) - i32(1))
+  unsafe(state.*.push_pending());
+  _ := unsafe(
+    state.*.tokens.push(
+      InlineToken(
+        type_name : .FootnoteRef,
+        start : start,
+        end : (pos + i32(1)),
+        nesting : i32(0),
+        level : i32(0),
+        // store def index
+        info_start : def_idx,
+        info_end : i32(0),
+        title_start : i32(0),
+        title_end : i32(0),
+        markup_char : u8(0),
+        markup_len : u8(0),
+        block : false,
+        hidden : false,
+        content_idx : (i32(0) - i32(1)),
+        href_idx : (i32(0) - i32(1)),
+        title_idx : (i32(0) - i32(1))
+      )
     )
   );
 
-  state.*.pos = (pos + i32(1)); // skip past ]
-  state.*.pending_start = state.*.pos;
-  state.*.pending_end = state.*.pos;
+  unsafe(state.*.pos = (pos + i32(1))); // skip past ]
+  unsafe(state.*.pending_start = state.*.pos);
+  unsafe(state.*.pending_end = state.*.pos);
   true
 });
 
 // Parse inline footnote: ^[content]
 // Called when '^' is detected and footnotes are enabled.
 inline_footnote_inline :: (fn(state : *InlineState) -> bool)({
-  (start : i32) = state.*.pos;
-  (max : i32) = state.*.pos_max;
+  (start : i32) = unsafe(state.*.pos);
+  (max : i32) = unsafe(state.*.pos_max);
 
   // Need at least 3 chars: ^[x]
   if((start + i32(3)) > max, {
@@ -103,10 +105,10 @@ inline_footnote_inline :: (fn(state : *InlineState) -> bool)({
   });
 
   // Check for ^[
-  if((state.*.src_ptr.add(usize(start))).* != u8(0x5E), {
+  if(unsafe((state.*.src_ptr.add(usize(start))).*) != u8(0x5E), {
     return(false);
   }); // ^
-  if((state.*.src_ptr.add(usize(start + i32(1)))).* != u8(0x5B), {
+  if(unsafe((state.*.src_ptr.add(usize(start + i32(1)))).*) != u8(0x5B), {
     return(false);
   }); // [
   // Find matching ], handling nested brackets
@@ -115,7 +117,7 @@ inline_footnote_inline :: (fn(state : *InlineState) -> bool)({
   (mut(nesting) : i32) = i32(1);
   (mut(found) : bool) = false;
   while((pos < max) && !found, {
-    (ch : u8) = (state.*.src_ptr.add(usize(pos))).*;
+    (ch : u8) = unsafe((state.*.src_ptr.add(usize(pos))).*);
     cond(
       (ch == u8(0x5B)) => {
         nesting = (nesting + i32(1));
@@ -150,31 +152,33 @@ inline_footnote_inline :: (fn(state : *InlineState) -> bool)({
   });
 
   // Emit inline footnote token
-  state.*.push_pending();
-  _ := state.*.tokens.push(
-    InlineToken(
-      type_name : .FootnoteInline,
-      start : content_start,
-      end : content_end,
-      nesting : i32(0),
-      level : i32(0),
-      info_start : i32(0),
-      info_end : i32(0),
-      title_start : i32(0),
-      title_end : i32(0),
-      markup_char : u8(0),
-      markup_len : u8(0),
-      block : false,
-      hidden : false,
-      content_idx : (i32(0) - i32(1)),
-      href_idx : (i32(0) - i32(1)),
-      title_idx : (i32(0) - i32(1))
+  unsafe(state.*.push_pending());
+  _ := unsafe(
+    state.*.tokens.push(
+      InlineToken(
+        type_name : .FootnoteInline,
+        start : content_start,
+        end : content_end,
+        nesting : i32(0),
+        level : i32(0),
+        info_start : i32(0),
+        info_end : i32(0),
+        title_start : i32(0),
+        title_end : i32(0),
+        markup_char : u8(0),
+        markup_len : u8(0),
+        block : false,
+        hidden : false,
+        content_idx : (i32(0) - i32(1)),
+        href_idx : (i32(0) - i32(1)),
+        title_idx : (i32(0) - i32(1))
+      )
     )
   );
 
-  state.*.pos = (pos + i32(1)); // skip past ]
-  state.*.pending_start = state.*.pos;
-  state.*.pending_end = state.*.pos;
+  unsafe(state.*.pos = (pos + i32(1))); // skip past ]
+  unsafe(state.*.pending_start = state.*.pos);
+  unsafe(state.*.pending_end = state.*.pos);
   true
 });
 

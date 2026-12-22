@@ -12,13 +12,13 @@ import("std/string");
 
 // Search `[-+*][\n ]`, returns next pos after marker on success or -1.
 skip_bullet_list_marker :: (fn(state : *BlockState, start_line : i32) -> i32)({
-  (max : i32) = state.em(start_line);
-  (mut(pos) : i32) = (state.bm(start_line) + state.ts(start_line));
+  (max : i32) = unsafe(state.em(start_line));
+  (mut(pos) : i32) = (unsafe(state.bm(start_line)) + unsafe(state.ts(start_line)));
 
   if(pos >= max, {
     return(i32(0) - i32(1));
   });
-  (marker : i32) = i32((state.*.src_ptr.add(usize(pos))).*);
+  (marker : i32) = i32(unsafe((state.*.src_ptr.add(usize(pos))).*));
   pos = (pos + i32(1));
 
   if((marker != i32(0x2A)) && ((marker != i32(0x2D)) && (marker != i32(0x2B))), {
@@ -26,7 +26,7 @@ skip_bullet_list_marker :: (fn(state : *BlockState, start_line : i32) -> i32)({
   });
 
   if(pos < max, {
-    (ch : i32) = i32((state.*.src_ptr.add(usize(pos))).*);
+    (ch : i32) = i32(unsafe((state.*.src_ptr.add(usize(pos))).*));
     if(!is_space(ch), {
       return(i32(0) - i32(1));
     });
@@ -37,15 +37,15 @@ skip_bullet_list_marker :: (fn(state : *BlockState, start_line : i32) -> i32)({
 
 // Search `\d+[.)][\n ]`, returns next pos after marker on success or -1.
 skip_ordered_list_marker :: (fn(state : *BlockState, start_line : i32) -> i32)({
-  (start : i32) = (state.bm(start_line) + state.ts(start_line));
-  (max : i32) = state.em(start_line);
+  (start : i32) = (unsafe(state.bm(start_line)) + unsafe(state.ts(start_line)));
+  (max : i32) = unsafe(state.em(start_line));
   (mut(pos) : i32) = start;
 
   if((pos + i32(1)) >= max, {
     return(i32(0) - i32(1));
   });
 
-  (mut(ch) : i32) = i32((state.*.src_ptr.add(usize(pos))).*);
+  (mut(ch) : i32) = i32(unsafe((state.*.src_ptr.add(usize(pos))).*));
   pos = (pos + i32(1));
 
   if((ch < i32(0x30)) || (ch > i32(0x39)), {
@@ -57,7 +57,7 @@ skip_ordered_list_marker :: (fn(state : *BlockState, start_line : i32) -> i32)({
     if(pos >= max, {
       return(i32(0) - i32(1));
     });
-    ch = i32((state.*.src_ptr.add(usize(pos))).*);
+    ch = i32(unsafe((state.*.src_ptr.add(usize(pos))).*));
     pos = (pos + i32(1));
 
     if((ch >= i32(0x30)) && (ch <= i32(0x39)), {
@@ -74,7 +74,7 @@ skip_ordered_list_marker :: (fn(state : *BlockState, start_line : i32) -> i32)({
   });
 
   if(pos < max, {
-    ch = i32((state.*.src_ptr.add(usize(pos))).*);
+    ch = i32(unsafe((state.*.src_ptr.add(usize(pos))).*));
     if(!is_space(ch), {
       return(i32(0) - i32(1));
     });
@@ -88,7 +88,7 @@ parse_list_number :: (fn(src_ptr : *u8, start : i32, end : i32) -> i32)({
   (mut(n) : i32) = i32(0);
   (mut(p) : i32) = start;
   while(p < end, {
-    n = ((n * i32(10)) + (i32((src_ptr.add(usize(p))).*) - i32(0x30)));
+    n = ((n * i32(10)) + (i32(unsafe((src_ptr.add(usize(p))).*)) - i32(0x30)));
     p = (p + i32(1));
   });
   n
@@ -103,22 +103,22 @@ block_list :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent 
   (next_line : i32) = start_line;
 
   // If indented more than 3 spaces, it should be a code block
-  if((state.sc(next_line) - state.*.blk_indent) >= i32(4), {
+  if((unsafe(state.sc(next_line)) - unsafe(state.*.blk_indent)) >= i32(4), {
     return(false);
   });
 
   // Special case: deeply nested list items that should be paragraph continuation
-  if((state.*.list_indent >= i32(0)) &&
+  if((unsafe(state.*.list_indent) >= i32(0)) &&
     (
-      ((state.sc(next_line) - state.*.list_indent) >= i32(4)) &&
-        (state.sc(next_line) < state.*.blk_indent)
+      ((unsafe(state.sc(next_line)) - unsafe(state.*.list_indent)) >= i32(4)) &&
+        (unsafe(state.sc(next_line)) < unsafe(state.*.blk_indent))
     ), {
     return(false);
   });
 
   (mut(is_terminating_paragraph) : bool) = false;
-  if(silent && (i32(state.*.parent_type) == i32(ParentType.Paragraph)), {
-    if(state.sc(next_line) >= state.*.blk_indent, {
+  if(silent && (i32(unsafe(state.*.parent_type)) == i32(ParentType.Paragraph)), {
+    if(unsafe(state.sc(next_line)) >= unsafe(state.*.blk_indent), {
       is_terminating_paragraph = true;
     });
   });
@@ -126,18 +126,18 @@ block_list :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent 
   // Detect list type and position after marker
   (mut(is_ordered) : bool) = false;
   (mut(marker_value) : i32) = i32(0);
-  (mut(pos_after_marker) : i32) = skip_ordered_list_marker(state, next_line);
+  (mut(pos_after_marker) : i32) = unsafe(skip_ordered_list_marker(state, next_line));
 
   if(pos_after_marker >= i32(0), {
     is_ordered = true;
-    (s : i32) = (state.bm(next_line) + state.ts(next_line));
-    marker_value = parse_list_number(state.*.src_ptr, s, pos_after_marker - i32(1));
+    (s : i32) = (unsafe(state.bm(next_line)) + unsafe(state.ts(next_line)));
+    marker_value = unsafe(parse_list_number(state.*.src_ptr, s, pos_after_marker - i32(1)));
 
     if(is_terminating_paragraph && (marker_value != i32(1)), {
       return(false);
     });
   }, {
-    pos_after_marker = skip_bullet_list_marker(state, next_line);
+    pos_after_marker = unsafe(skip_bullet_list_marker(state, next_line));
     if(pos_after_marker < i32(0), {
       return(false);
     });
@@ -145,7 +145,7 @@ block_list :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent 
 
   // If starting a new unordered list after a paragraph, first line should not be empty
   if(is_terminating_paragraph, {
-    if(state.*.skip_spaces(pos_after_marker) >= state.em(next_line), {
+    if(unsafe(state.*.skip_spaces(pos_after_marker)) >= unsafe(state.em(next_line)), {
       return(false);
     });
   });

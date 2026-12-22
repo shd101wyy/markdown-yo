@@ -39,21 +39,21 @@ emit_codepoint :: (fn(out : *ArrayList(u8), code : i32) -> unit)({
     cp = i32(0xFFFD);
   });
   if(cp < i32(0x80), {
-    _ := out.*.push(u8(cp));
+    _ := unsafe(out.*.push(u8(cp)));
   }, {
     if(cp < i32(0x800), {
-      _ := out.*.push(u8((cp >> i32(6)) | i32(0xC0)));
-      _ := out.*.push(u8((cp & i32(0x3F)) | i32(0x80)));
+      _ := unsafe(out.*.push(u8((cp >> i32(6)) | i32(0xC0))));
+      _ := unsafe(out.*.push(u8((cp & i32(0x3F)) | i32(0x80))));
     }, {
       if(cp < i32(0x10000), {
-        _ := out.*.push(u8((cp >> i32(12)) | i32(0xE0)));
-        _ := out.*.push(u8(((cp >> i32(6)) & i32(0x3F)) | i32(0x80)));
-        _ := out.*.push(u8((cp & i32(0x3F)) | i32(0x80)));
+        _ := unsafe(out.*.push(u8((cp >> i32(12)) | i32(0xE0))));
+        _ := unsafe(out.*.push(u8(((cp >> i32(6)) & i32(0x3F)) | i32(0x80))));
+        _ := unsafe(out.*.push(u8((cp & i32(0x3F)) | i32(0x80))));
       }, {
-        _ := out.*.push(u8((cp >> i32(18)) | i32(0xF0)));
-        _ := out.*.push(u8(((cp >> i32(12)) & i32(0x3F)) | i32(0x80)));
-        _ := out.*.push(u8(((cp >> i32(6)) & i32(0x3F)) | i32(0x80)));
-        _ := out.*.push(u8((cp & i32(0x3F)) | i32(0x80)));
+        _ := unsafe(out.*.push(u8((cp >> i32(18)) | i32(0xF0))));
+        _ := unsafe(out.*.push(u8(((cp >> i32(12)) & i32(0x3F)) | i32(0x80))));
+        _ := unsafe(out.*.push(u8(((cp >> i32(6)) & i32(0x3F)) | i32(0x80))));
+        _ := unsafe(out.*.push(u8((cp & i32(0x3F)) | i32(0x80))));
       });
     });
   });
@@ -66,18 +66,18 @@ try_decode_entity :: (fn(src : *u8, i : i32, end : i32, out : *ArrayList(u8)) ->
   if((i + i32(2)) >= end, {
     return(i32(0) - i32(1));
   });
-  (next : u8) = (src.add(usize(i + i32(1)))).*;
+  (next : u8) = unsafe((src.add(usize(i + i32(1)))).*);
   if(next == u8(0x23), {
     // Numeric entity: &#...;
     (mut(p) : i32) = (i + i32(2));
-    (c2 : u8) = (src.add(usize(p))).*;
+    (c2 : u8) = unsafe((src.add(usize(p))).*);
     if((c2 == u8(0x78)) || (c2 == u8(0x58)), {
       // Hex: &#xHHHH;
       p = (p + i32(1));
       (mut(code) : i32) = i32(0);
       (mut(digits) : i32) = i32(0);
-      while((p < end) && (i32((src.add(usize(p))).*) != i32(0x3B)), {
-        (hc : u8) = (src.add(usize(p))).*;
+      while((p < end) && (i32(unsafe((src.add(usize(p))).*)) != i32(0x3B)), {
+        (hc : u8) = unsafe((src.add(usize(p))).*);
         if((hc >= u8(0x30)) && (hc <= u8(0x39)), {
           code = ((code * i32(16)) + (i32(hc) - i32(0x30)));
         }, {
@@ -100,14 +100,14 @@ try_decode_entity :: (fn(src : *u8, i : i32, end : i32, out : *ArrayList(u8)) ->
       if(!_is_valid_entity_code(code), {
         return(i32(0) - i32(1));
       });
-      emit_codepoint(out, code);
+      unsafe(emit_codepoint(out, code));
       return(p + i32(1));
     }, {
       // Decimal: &#DDD;
       (mut(code) : i32) = i32(0);
       (mut(digits) : i32) = i32(0);
-      while((p < end) && (i32((src.add(usize(p))).*) != i32(0x3B)), {
-        (dc : u8) = (src.add(usize(p))).*;
+      while((p < end) && (i32(unsafe((src.add(usize(p))).*)) != i32(0x3B)), {
+        (dc : u8) = unsafe((src.add(usize(p))).*);
         if((dc >= u8(0x30)) && (dc <= u8(0x39)), {
           code = ((code * i32(10)) + (i32(dc) - i32(0x30)));
         }, {
@@ -122,7 +122,7 @@ try_decode_entity :: (fn(src : *u8, i : i32, end : i32, out : *ArrayList(u8)) ->
       if(!_is_valid_entity_code(code), {
         return(i32(0) - i32(1));
       });
-      emit_codepoint(out, code);
+      unsafe(emit_codepoint(out, code));
       return(p + i32(1));
     });
     return(i32(0) - i32(1));
@@ -130,7 +130,7 @@ try_decode_entity :: (fn(src : *u8, i : i32, end : i32, out : *ArrayList(u8)) ->
     // Named entity: &name;
     (mut(p) : i32) = (i + i32(1));
     (name_start : i32) = p;
-    while((p < end) && (i32((src.add(usize(p))).*) != i32(0x3B)), {
+    while((p < end) && (i32(unsafe((src.add(usize(p))).*)) != i32(0x3B)), {
       p = (p + i32(1));
     });
     if(p >= end, {
@@ -140,7 +140,7 @@ try_decode_entity :: (fn(src : *u8, i : i32, end : i32, out : *ArrayList(u8)) ->
     if((name_len < i32(2)) || (name_len > i32(31)), {
       return(i32(0) - i32(1));
     });
-    (decoded : bool) = decode_named_entity(src.add(usize(name_start)), name_len, out);
+    (decoded : bool) = unsafe(decode_named_entity(src.add(usize(name_start)), name_len, out));
     if(decoded, {
       return(p + i32(1));
     });
@@ -160,9 +160,9 @@ unescaped_slice :: (fn(src : *u8, start : i32, end : i32) -> String)({
   (mut(result) : ArrayList(u8)) = ArrayList(u8).with_capacity(usize(len));
   (mut(i) : i32) = start;
   while(i < end, {
-    (b : u8) = (src.add(usize(i))).*;
+    (b : u8) = unsafe((src.add(usize(i))).*);
     if((b == u8(0x5C)) && ((i + i32(1)) < end), {
-      (next : u8) = (src.add(usize(i + i32(1)))).*;
+      (next : u8) = unsafe((src.add(usize(i + i32(1)))).*);
       // Check if next is ASCII punctuation (0x21-0x2F, 0x3A-0x40, 0x5B-0x60, 0x7B-0x7E)
       if(((next >= u8(0x21)) && (next <= u8(0x2F)))
       || ((next >= u8(0x3A)) && (next <= u8(0x40)))
@@ -177,7 +177,7 @@ unescaped_slice :: (fn(src : *u8, start : i32, end : i32) -> String)({
     }, {
       if(b == u8(0x26), {
         // Try to decode HTML entity
-        (after : i32) = try_decode_entity(src, i, end, addr_of(result));
+        (after : i32) = unsafe(try_decode_entity(src, i, end, addr_of(result)));
         if(after > i32(0), {
           i = after;
         }, {
@@ -195,36 +195,36 @@ unescaped_slice :: (fn(src : *u8, start : i32, end : i32) -> String)({
 
 // Buffer-based unescaped_slice — writes to caller-provided buffer, avoiding allocation.
 unescaped_slice_buf :: (fn(src : *u8, start : i32, end : i32, out : *ArrayList(u8)) -> unit)({
-  out.*.clear();
+  unsafe(out.*.clear());
   if(end <= start, {
     return();
   });
   (mut(i) : i32) = start;
   while(i < end, {
-    (b : u8) = (src.add(usize(i))).*;
+    (b : u8) = unsafe((src.add(usize(i))).*);
     if((b == u8(0x5C)) && ((i + i32(1)) < end), {
-      (next : u8) = (src.add(usize(i + i32(1)))).*;
+      (next : u8) = unsafe((src.add(usize(i + i32(1)))).*);
       if(((next >= u8(0x21)) && (next <= u8(0x2F)))
       || ((next >= u8(0x3A)) && (next <= u8(0x40)))
       || ((next >= u8(0x5B)) && (next <= u8(0x60)))
       || ((next >= u8(0x7B)) && (next <= u8(0x7E))), {
-        _ := out.*.push(next);
+        _ := unsafe(out.*.push(next));
         i = (i + i32(2));
       }, {
-        _ := out.*.push(b);
+        _ := unsafe(out.*.push(b));
         i = (i + i32(1));
       });
     }, {
       if(b == u8(0x26), {
-        (after : i32) = try_decode_entity(src, i, end, out);
+        (after : i32) = unsafe(try_decode_entity(src, i, end, out));
         if(after > i32(0), {
           i = after;
         }, {
-          _ := out.*.push(b);
+          _ := unsafe(out.*.push(b));
           i = (i + i32(1));
         });
       }, {
-        _ := out.*.push(b);
+        _ := unsafe(out.*.push(b));
         i = (i + i32(1));
       });
     });

@@ -38,8 +38,8 @@ check_admonition_marker :: (
     collapsible_out : *i32
   ) -> bool
 )({
-  (start : i32) = (state.bm(line) + state.ts(line));
-  (max : i32) = state.em(line);
+  (start : i32) = (unsafe(state.bm(line)) + unsafe(state.ts(line)));
+  (max : i32) = unsafe(state.em(line));
 
   // Need at least "!!! t" or "??? t"
   if((start + i32(4)) > max, {
@@ -47,22 +47,22 @@ check_admonition_marker :: (
   });
 
   // Marker must be '!' (0x21) or '?' (0x3F); bail on first byte for ordinary lines
-  (marker : u8) = (state.*.src_ptr.add(usize(start))).*;
+  (marker : u8) = unsafe((state.*.src_ptr.add(usize(start))).*);
   if((marker != u8(0x21)) && (marker != u8(0x3F)), {
     return(false);
   });
 
   // Require 3 identical marker bytes (homogeneous run — !?! must not match)
-  if((state.*.src_ptr.add(usize(start + i32(1)))).* != marker, {
+  if(unsafe((state.*.src_ptr.add(usize(start + i32(1)))).*) != marker, {
     return(false);
   });
-  if((state.*.src_ptr.add(usize(start + i32(2)))).* != marker, {
+  if(unsafe((state.*.src_ptr.add(usize(start + i32(2)))).*) != marker, {
     return(false);
   });
 
   // Skip any additional identical marker chars
   (mut(pos) : i32) = (start + i32(3));
-  while((pos < max) && ((state.*.src_ptr.add(usize(pos))).* == marker), {
+  while((pos < max) && (unsafe((state.*.src_ptr.add(usize(pos))).*) == marker), {
     pos = (pos + i32(1));
   });
 
@@ -70,7 +70,7 @@ check_admonition_marker :: (
   (mut(collapsible) : i32) = i32(0);
   if(marker == u8(0x3F), {
     collapsible = i32(-1);
-    if((pos < max) && ((state.*.src_ptr.add(usize(pos))).* == u8(0x2B)), {
+    if((pos < max) && (unsafe((state.*.src_ptr.add(usize(pos))).*) == u8(0x2B)), {
       collapsible = i32(1);
       pos = (pos + i32(1));
     });
@@ -80,12 +80,12 @@ check_admonition_marker :: (
   if(pos >= max, {
     return(false);
   });
-  if((state.*.src_ptr.add(usize(pos))).* != u8(0x20), {
+  if(unsafe((state.*.src_ptr.add(usize(pos))).*) != u8(0x20), {
     return(false);
   });
 
   // Skip spaces
-  pos = state.skip_spaces(pos);
+  pos = unsafe(state.skip_spaces(pos));
   if(pos >= max, {
     return(false);
   });
@@ -93,11 +93,11 @@ check_admonition_marker :: (
   // Parse type word (alphanumeric chars)
   (ts : i32) = pos;
   while((pos < max) && (
-    (((state.*.src_ptr.add(usize(pos))).* >= u8(0x61)) && ((state.*.src_ptr.add(usize(pos))).* <= u8(0x7A))) ||
-      (((state.*.src_ptr.add(usize(pos))).* >= u8(0x41)) && ((state.*.src_ptr.add(usize(pos))).* <= u8(0x5A))) ||
-        (((state.*.src_ptr.add(usize(pos))).* >= u8(0x30)) && ((state.*.src_ptr.add(usize(pos))).* <= u8(0x39))) ||
-          ((state.*.src_ptr.add(usize(pos))).* == u8(0x2D)) ||
-            ((state.*.src_ptr.add(usize(pos))).* == u8(0x5F))
+    ((unsafe((state.*.src_ptr.add(usize(pos))).*) >= u8(0x61)) && (unsafe((state.*.src_ptr.add(usize(pos))).*) <= u8(0x7A))) ||
+      ((unsafe((state.*.src_ptr.add(usize(pos))).*) >= u8(0x41)) && (unsafe((state.*.src_ptr.add(usize(pos))).*) <= u8(0x5A))) ||
+        ((unsafe((state.*.src_ptr.add(usize(pos))).*) >= u8(0x30)) && (unsafe((state.*.src_ptr.add(usize(pos))).*) <= u8(0x39))) ||
+          (unsafe((state.*.src_ptr.add(usize(pos))).*) == u8(0x2D)) ||
+            (unsafe((state.*.src_ptr.add(usize(pos))).*) == u8(0x5F))
   ), {
     pos = (pos + i32(1));
   });
@@ -107,17 +107,17 @@ check_admonition_marker :: (
   });
 
   // Rest is optional title (after skipping spaces)
-  pos = state.skip_spaces(pos);
-  type_start_out.* = ts;
-  type_end_out.* = te;
-  title_start_out.* = pos;
+  pos = unsafe(state.skip_spaces(pos));
+  unsafe(type_start_out.* = ts);
+  unsafe(type_end_out.* = te);
+  unsafe(title_start_out.* = pos);
   // Trim trailing spaces from title
   (mut(title_end) : i32) = max;
-  while((title_end > pos) && ((state.*.src_ptr.add(usize(title_end - i32(1)))).* == u8(0x20)), {
+  while((title_end > pos) && (unsafe((state.*.src_ptr.add(usize(title_end - i32(1)))).*) == u8(0x20)), {
     title_end = (title_end - i32(1));
   });
-  title_end_out.* = title_end;
-  collapsible_out.* = collapsible;
+  unsafe(title_end_out.* = title_end);
+  unsafe(collapsible_out.* = collapsible);
   true
 });
 
@@ -139,19 +139,19 @@ check_admonition_bang :: (
     title_end_out : *i32
   ) -> bool
 )({
-  (start : i32) = (state.bm(line) + state.ts(line));
-  (max : i32) = state.em(line);
+  (start : i32) = (unsafe(state.bm(line)) + unsafe(state.ts(line)));
+  (max : i32) = unsafe(state.em(line));
 
   if((start + i32(3)) > max, {
     return(false);
   });
 
   // Marker must be '!' (0x21) and run 3+ times (skipChars semantics)
-  if((state.*.src_ptr.add(usize(start))).* != u8(0x21), {
+  if(unsafe((state.*.src_ptr.add(usize(start))).*) != u8(0x21), {
     return(false);
   });
   (mut(pos) : i32) = (start + i32(1));
-  while((pos < max) && ((state.*.src_ptr.add(usize(pos))).* == u8(0x21)), {
+  while((pos < max) && (unsafe((state.*.src_ptr.add(usize(pos))).*) == u8(0x21)), {
     pos = (pos + i32(1));
   });
   if((pos - start) < i32(3), {
@@ -161,28 +161,28 @@ check_admonition_bang :: (
   // Trim the remainder like String.prototype.trim (spaces and tabs; the line
   // holds no other whitespace here)
   (mut(s) : i32) = pos;
-  while((s < max) && _admonition_is_trim_ws((state.*.src_ptr.add(usize(s))).*), {
+  while((s < max) && _admonition_is_trim_ws(unsafe((state.*.src_ptr.add(usize(s))).*)), {
     s = (s + i32(1));
   });
   (mut(e) : i32) = max;
-  while((e > s) && _admonition_is_trim_ws((state.*.src_ptr.add(usize(e - i32(1)))).*), {
+  while((e > s) && _admonition_is_trim_ws(unsafe((state.*.src_ptr.add(usize(e - i32(1)))).*)), {
     e = (e - i32(1));
   });
 
   // Type = up to the first space; title = after it (keeps inner spaces, so
   // `!!! note  Title` renders " Title" with the extra one)
   (mut(t) : i32) = s;
-  while((t < e) && ((state.*.src_ptr.add(usize(t))).* != u8(0x20)), {
+  while((t < e) && (unsafe((state.*.src_ptr.add(usize(t))).*) != u8(0x20)), {
     t = (t + i32(1));
   });
-  type_start_out.* = s;
-  type_end_out.* = t;
+  unsafe(type_start_out.* = s);
+  unsafe(type_end_out.* = t);
   if(t < e, {
-    title_start_out.* = (t + i32(1));
-    title_end_out.* = e;
+    unsafe(title_start_out.* = (t + i32(1)));
+    unsafe(title_end_out.* = e);
   }, {
-    title_start_out.* = e;
-    title_end_out.* = e;
+    unsafe(title_start_out.* = e);
+    unsafe(title_end_out.* = e);
   });
   true
 });

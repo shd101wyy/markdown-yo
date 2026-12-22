@@ -40,7 +40,7 @@ _cp_at :: (fn(src : *u8, pos : i32, max : i32, out_len : &mut i32) -> i32)({
     out_len.* = i32(0);
     return(i32(0) - i32(1));
   });
-  (b : i32) = i32((src.add(usize(pos))).*);
+  (b : i32) = i32(unsafe((src.add(usize(pos))).*));
   (mut(len) : i32) = cond(
     ((b >= i32(0xC0)) && (b < i32(0xE0))) => i32(2),
     ((b >= i32(0xE0)) && (b < i32(0xF0))) => i32(3),
@@ -51,14 +51,14 @@ _cp_at :: (fn(src : *u8, pos : i32, max : i32, out_len : &mut i32) -> i32)({
     len = (max - pos);
   });
   out_len.* = len;
-  read_utf8_codepoint(src, pos, max)
+  unsafe(read_utf8_codepoint(src, pos, max))
 });
 
 // The code point at pos alone, for the lookaheads that never step over one.
 _cp_only :: (fn(src : *u8, pos : i32, max : i32) -> i32)(
   cond(
     ((pos < i32(0)) || (pos >= max)) => (i32(0) - i32(1)),
-    true => read_utf8_codepoint(src, pos, max)
+    true => unsafe(read_utf8_codepoint(src, pos, max))
   )
 );
 
@@ -112,7 +112,7 @@ _is_scheme_char :: (fn(b : u8) -> bool)(
 _byte_at :: (fn(src : *u8, pos : i32, max : i32) -> i32)(
   cond(
     ((pos < i32(0)) || (pos >= max)) => (i32(0) - i32(1)),
-    true => i32((src.add(usize(pos))).*)
+    true => i32(unsafe((src.add(usize(pos))).*))
   )
 );
 
@@ -136,7 +136,7 @@ _entry_cp_at :: (fn(bs : *u8, pos : i32, len : i32, out_len : &mut i32) -> i32)(
     out_len.* = i32(0);
     return(i32(0) - i32(1));
   });
-  (b : i32) = i32((bs.add(usize(pos))).*);
+  (b : i32) = i32(unsafe((bs.add(usize(pos))).*));
   (mut(n) : i32) = cond(
     ((b >= i32(0xC0)) && (b < i32(0xE0))) => i32(2),
     ((b >= i32(0xE0)) && (b < i32(0xF0))) => i32(3),
@@ -148,18 +148,18 @@ _entry_cp_at :: (fn(bs : *u8, pos : i32, len : i32, out_len : &mut i32) -> i32)(
   });
   (mut(cp) : i32) = i32(b);
   if(n == i32(2), {
-    (b1 : i32) = (i32((bs.add(usize(pos + i32(1)))).*) - i32(0x80));
+    (b1 : i32) = (i32(unsafe((bs.add(usize(pos + i32(1)))).*)) - i32(0x80));
     cp = (((b - i32(0xC0)) * i32(64)) + b1);
   }, {
     if(n == i32(3), {
-      (b1 : i32) = (i32((bs.add(usize(pos + i32(1)))).*) - i32(0x80));
-      (b2 : i32) = (i32((bs.add(usize(pos + i32(2)))).*) - i32(0x80));
+      (b1 : i32) = (i32(unsafe((bs.add(usize(pos + i32(1)))).*)) - i32(0x80));
+      (b2 : i32) = (i32(unsafe((bs.add(usize(pos + i32(2)))).*)) - i32(0x80));
       cp = (((b - i32(0xE0)) * i32(4096)) + (b1 * i32(64)) + b2);
     }, {
       if(n == i32(4), {
-        (b1 : i32) = (i32((bs.add(usize(pos + i32(1)))).*) - i32(0x80));
-        (b2 : i32) = (i32((bs.add(usize(pos + i32(2)))).*) - i32(0x80));
-        (b3 : i32) = (i32((bs.add(usize(pos + i32(3)))).*) - i32(0x80));
+        (b1 : i32) = (i32(unsafe((bs.add(usize(pos + i32(1)))).*)) - i32(0x80));
+        (b2 : i32) = (i32(unsafe((bs.add(usize(pos + i32(2)))).*)) - i32(0x80));
+        (b3 : i32) = (i32(unsafe((bs.add(usize(pos + i32(3)))).*)) - i32(0x80));
         cp = (((b - i32(0xF0)) * i32(262144)) + (b1 * i32(4096)) + (b2 * i32(64)) + b3);
       });
     });
@@ -180,9 +180,9 @@ _tld_cmp :: (fn(src : *u8, pos : i32, max : i32, entry : i32) -> i32)({
   (mut(j) : i32) = i32(0);
   while((i < max) && (j < entry_len), {
     (mut(l1) : i32) = i32(0);
-    (mut(c1) : i32) = _cp_at(src, i, max, &mut l1);
+    (mut(c1) : i32) = unsafe(_cp_at(src, i, max, &mut l1));
     (mut(l2) : i32) = i32(0);
-    (mut(c2) : i32) = _entry_cp_at(pk.add(usize(start)), j, entry_len, &mut l2);
+    (mut(c2) : i32) = unsafe(_entry_cp_at(pk.add(usize(start)), j, entry_len, &mut l2));
     c1 = _fold_cp(c1);
     c2 = _fold_cp(c2);
     if(c1 != c2, {
@@ -210,7 +210,7 @@ _tld_list_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
   (mut(best) : i32) = (i32(0) - i32(1));
   while(lo < hi, {
     (mid : i32) = ((lo + hi) / i32(2));
-    (cmp : i32) = _tld_cmp(src, pos, max, mid);
+    (cmp : i32) = unsafe(_tld_cmp(src, pos, max, mid));
     if(cmp == i32(0), {
       // The text ends at the entry: no longer entry can be a prefix.
       return(TLDS_OFFSETS(usize(mid + i32(1))) - TLDS_OFFSETS(usize(mid)) - i32(1));
@@ -237,19 +237,19 @@ _tld_list_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
 _xn_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
   if(((pos + i32(4)) <= max)
   && (
-    (_to_lower_b((src.add(usize(pos))).*) == u8(0x78))
+    (_to_lower_b(unsafe((src.add(usize(pos))).*)) == u8(0x78))
     && (
-      (_to_lower_b((src.add(usize(pos + i32(1)))).*) == u8(0x6E))
+      (_to_lower_b(unsafe((src.add(usize(pos + i32(1)))).*)) == u8(0x6E))
       && (
-        (_to_lower_b((src.add(usize(pos + i32(2)))).*) == u8(0x2D))
-        && (_to_lower_b((src.add(usize(pos + i32(3)))).*) == u8(0x2D))
+        (_to_lower_b(unsafe((src.add(usize(pos + i32(2)))).*)) == u8(0x2D))
+        && (_to_lower_b(unsafe((src.add(usize(pos + i32(3)))).*)) == u8(0x2D))
       )
     )
   ), {
     (mut(j) : i32) = (pos + i32(4));
     (mut(k) : i32) = i32(0);
     while((j < max) && (k < i32(59))
-    && (_is_ascii_digit((src.add(usize(j))).*) || (_is_ascii_alpha((src.add(usize(j))).*) || ((src.add(usize(j))).* == u8(0x2D)))), {
+    && (_is_ascii_digit(unsafe((src.add(usize(j))).*)) || (_is_ascii_alpha(unsafe((src.add(usize(j))).*)) || (unsafe((src.add(usize(j))).*) == u8(0x2D)))), {
       j = (j + i32(1));
       k = (k + i32(1));
     });
@@ -263,11 +263,11 @@ _xn_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
 // get_tld: the list, or an `xn--` name — the xn-- alternative last, as in
 // the pattern.
 tld_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
-  (xn : i32) = _xn_len(src, pos, max);
+  (xn : i32) = unsafe(_xn_len(src, pos, max));
   if(xn >= i32(0), {
     return(xn);
   });
-  _tld_list_len(src, pos, max)
+  unsafe(_tld_list_len(src, pos, max))
 });
 
 // ---------------------------------------------------------------------------
@@ -280,13 +280,13 @@ ipv4_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
   (mut(p) : i32) = pos;
   (mut(octet) : i32) = i32(0);
   while(octet < i32(4), {
-    (olen : i32) = _ipv4_octet_len(src, p, max);
+    (olen : i32) = unsafe(_ipv4_octet_len(src, p, max));
     if(olen < i32(0), {
       return(i32(0) - i32(1));
     });
     p = (p + olen);
     if(octet < i32(3), {
-      if((p >= max) || ((src.add(usize(p))).* != u8(0x2E)), {
+      if((p >= max) || (unsafe((src.add(usize(p))).*) != u8(0x2E)), {
         return(i32(0) - i32(1));
       });
       p = (p + i32(1));
@@ -297,7 +297,7 @@ ipv4_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
 });
 
 _ipv4_octet_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
-  (b0 : i32) = _byte_at(src, pos, max);
+  (b0 : i32) = unsafe(_byte_at(src, pos, max));
   if(b0 < i32(0), {
     return(i32(0) - i32(1));
   });
@@ -305,13 +305,13 @@ _ipv4_octet_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
   // wins, so shorter matches follow longer ones on backtracking.
   cond(
     (b0 == i32(0x32)) => {
-      (b1 : i32) = _byte_at(src, pos + i32(1), max);
+      (b1 : i32) = unsafe(_byte_at(src, pos + i32(1), max));
       if(b1 == i32(0x35), {
-        (b2 : i32) = _byte_at(src, pos + i32(2), max);
+        (b2 : i32) = unsafe(_byte_at(src, pos + i32(2), max));
         cond(((b2 >= i32(0x30)) && (b2 <= i32(0x35))) => i32(3), true => i32(2))
       }, {
         if((b1 >= i32(0x30)) && (b1 <= i32(0x34)), {
-          (b2 : i32) = _byte_at(src, pos + i32(2), max);
+          (b2 : i32) = unsafe(_byte_at(src, pos + i32(2), max));
           cond(((b2 >= i32(0x30)) && (b2 <= i32(0x39))) => i32(3), true => i32(2))
         }, {
           i32(1)
@@ -319,16 +319,16 @@ _ipv4_octet_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
       })
     },
     (b0 == i32(0x31)) => {
-      (b1 : i32) = _byte_at(src, pos + i32(1), max);
+      (b1 : i32) = unsafe(_byte_at(src, pos + i32(1), max));
       if((b1 >= i32(0x30)) && (b1 <= i32(0x39)), {
-        (b2 : i32) = _byte_at(src, pos + i32(2), max);
+        (b2 : i32) = unsafe(_byte_at(src, pos + i32(2), max));
         cond(((b2 >= i32(0x30)) && (b2 <= i32(0x39))) => i32(3), true => i32(2))
       }, {
         i32(1)
       })
     },
     ((b0 >= i32(0x31)) && (b0 <= i32(0x39))) => {
-      (b1 : i32) = _byte_at(src, pos + i32(1), max);
+      (b1 : i32) = unsafe(_byte_at(src, pos + i32(1), max));
       cond(((b1 >= i32(0x30)) && (b1 <= i32(0x39))) => i32(2), true => i32(1))
     },
     (b0 == i32(0x30)) => i32(1),
@@ -340,7 +340,7 @@ _ipv4_octet_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
 _h16_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
   (mut(j) : i32) = pos;
   (mut(k) : i32) = i32(0);
-  while((j < max) && (k < i32(4)) && _is_hex_digit((src.add(usize(j))).*), {
+  while((j < max) && (k < i32(4)) && _is_hex_digit(unsafe((src.add(usize(j))).*)), {
     j = (j + i32(1));
     k = (k + i32(1));
   });
@@ -353,18 +353,18 @@ _h16_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
 
 // ls32: (h16:h16) | ipv4.
 _ls32_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
-  (h1 : i32) = _h16_len(src, pos, max);
-  if((h1 >= i32(0)) && (_byte_at(src, pos + h1, max) == i32(0x3A)), {
-    (h2 : i32) = _h16_len(src, pos + h1 + i32(1), max);
+  (h1 : i32) = unsafe(_h16_len(src, pos, max));
+  if((h1 >= i32(0)) && (unsafe(_byte_at(src, pos + h1, max)) == i32(0x3A)), {
+    (h2 : i32) = unsafe(_h16_len(src, pos + h1 + i32(1), max));
     if(h2 >= i32(0), {
       return(h1 + i32(1) + h2);
     });
   });
-  ipv4_len(src, pos, max)
+  unsafe(ipv4_len(src, pos, max))
 });
 
 _is_double_colon :: (fn(src : *u8, pos : i32, max : i32) -> bool)(
-  (_byte_at(src, pos, max) == i32(0x3A)) && (_byte_at(src, pos + i32(1), max) == i32(0x3A))
+  (unsafe(_byte_at(src, pos, max)) == i32(0x3A)) && (unsafe(_byte_at(src, pos + i32(1), max)) == i32(0x3A))
 );
 
 // `pairs` repetitions of (h16 ':').
@@ -372,8 +372,8 @@ _ipv6_pairs_len :: (fn(src : *u8, pos : i32, max : i32, pairs : i32) -> i32)({
   (mut(p) : i32) = pos;
   (mut(k) : i32) = i32(0);
   while(k < pairs, {
-    (h : i32) = _h16_len(src, p, max);
-    if((h < i32(0)) || (_byte_at(src, p + h, max) != i32(0x3A)), {
+    (h : i32) = unsafe(_h16_len(src, p, max));
+    if((h < i32(0)) || (unsafe(_byte_at(src, p + h, max)) != i32(0x3A)), {
       return(i32(0) - i32(1));
     });
     p = (p + h + i32(1));
@@ -385,11 +385,11 @@ _ipv6_pairs_len :: (fn(src : *u8, pos : i32, max : i32, pairs : i32) -> i32)({
 // `pairs` repetitions of (h16 ':') followed by one h16 — the left side
 // `(?:(h16:){0,k} h16)` for one pair count.
 _ipv6_pairs_h16_len :: (fn(src : *u8, pos : i32, max : i32, pairs : i32) -> i32)({
-  (pl : i32) = _ipv6_pairs_len(src, pos, max, pairs);
+  (pl : i32) = unsafe(_ipv6_pairs_len(src, pos, max, pairs));
   if(pl < i32(0), {
     return(i32(0) - i32(1));
   });
-  (h : i32) = _h16_len(src, pos + pl, max);
+  (h : i32) = unsafe(_h16_len(src, pos + pl, max));
   if(h < i32(0), {
     return(i32(0) - i32(1));
   });
@@ -401,17 +401,17 @@ _ipv6_pairs_h16_len :: (fn(src : *u8, pos : i32, max : i32, pairs : i32) -> i32)
 // :: … shapes with k = 0..6 and a right side shrinking from 4 pairs + ls32
 // down to nothing.
 ipv6_addr_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
-  (mut(l) : i32) = _ipv6_pairs_len(src, pos, max, i32(6));
+  (mut(l) : i32) = unsafe(_ipv6_pairs_len(src, pos, max, i32(6)));
   if(l >= i32(0), {
-    (ls : i32) = _ls32_len(src, pos + l, max);
+    (ls : i32) = unsafe(_ls32_len(src, pos + l, max));
     if(ls >= i32(0), {
       return(l + ls);
     });
   });
-  if(_is_double_colon(src, pos, max), {
-    l = _ipv6_pairs_len(src, pos + i32(2), max, i32(5));
+  if(unsafe(_is_double_colon(src, pos, max)), {
+    l = unsafe(_ipv6_pairs_len(src, pos + i32(2), max, i32(5)));
     if(l >= i32(0), {
-      (ls : i32) = _ls32_len(src, pos + i32(2) + l, max);
+      (ls : i32) = unsafe(_ls32_len(src, pos + i32(2) + l, max));
       if(ls >= i32(0), {
         return(i32(2) + l + ls);
       });
@@ -419,7 +419,7 @@ ipv6_addr_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
   });
   (mut(alt) : i32) = i32(2);
   while(alt <= i32(8), {
-    (len : i32) = _ipv6_alt_tail(src, pos, max, alt);
+    (len : i32) = unsafe(_ipv6_alt_tail(src, pos, max, alt));
     if(len >= i32(0), {
       return(len);
     });
@@ -436,16 +436,16 @@ _ipv6_alt_tail :: (fn(src : *u8, pos : i32, max : i32, alt : i32) -> i32)({
   // (0 pairs + h16), then the whole optional group absent.
   (mut(j) : i32) = left_cap;
   while(j >= i32(0), {
-    (ll : i32) = _ipv6_pairs_h16_len(src, pos, max, j);
+    (ll : i32) = unsafe(_ipv6_pairs_h16_len(src, pos, max, j));
     if(ll >= i32(0), {
-      (r : i32) = _ipv6_right_len(src, pos + ll, max, alt);
+      (r : i32) = unsafe(_ipv6_right_len(src, pos + ll, max, alt));
       if(r >= i32(0), {
         return(ll + r);
       });
     });
     j = (j - i32(1));
   });
-  (r2 : i32) = _ipv6_right_len(src, pos, max, alt);
+  (r2 : i32) = unsafe(_ipv6_right_len(src, pos, max, alt));
   if(r2 >= i32(0), {
     return(r2);
   });
@@ -454,7 +454,7 @@ _ipv6_alt_tail :: (fn(src : *u8, pos : i32, max : i32, alt : i32) -> i32)({
 
 // The right side of alternatives 2..8: `::` plus what follows it.
 _ipv6_right_len :: (fn(src : *u8, pos : i32, max : i32, alt : i32) -> i32)({
-  if(!_is_double_colon(src, pos, max), {
+  if(!unsafe(_is_double_colon(src, pos, max)), {
     return(i32(0) - i32(1));
   });
   (mut(p) : i32) = (pos + i32(2));
@@ -466,21 +466,21 @@ _ipv6_right_len :: (fn(src : *u8, pos : i32, max : i32, alt : i32) -> i32)({
     true => i32(0)
   );
   if(pairs > i32(0), {
-    (pl : i32) = _ipv6_pairs_len(src, p, max, pairs);
+    (pl : i32) = unsafe(_ipv6_pairs_len(src, p, max, pairs));
     if(pl < i32(0), {
       return(i32(0) - i32(1));
     });
     p = (p + pl);
   });
   if(alt <= i32(6), {
-    (ls : i32) = _ls32_len(src, p, max);
+    (ls : i32) = unsafe(_ls32_len(src, p, max));
     if(ls < i32(0), {
       return(i32(0) - i32(1));
     });
     return((p + ls) - pos);
   }, {
     if(alt == i32(7), {
-      (h : i32) = _h16_len(src, p, max);
+      (h : i32) = unsafe(_h16_len(src, p, max));
       if(h < i32(0), {
         return(i32(0) - i32(1));
       });
@@ -492,11 +492,11 @@ _ipv6_right_len :: (fn(src : *u8, pos : i32, max : i32, alt : i32) -> i32)({
 
 // get_ipv6_url_host: `[ipv6]`.
 ipv6_url_host_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
-  if(_byte_at(src, pos, max) != i32(0x5B), {
+  if(unsafe(_byte_at(src, pos, max)) != i32(0x5B), {
     return(i32(0) - i32(1));
   });
-  (l : i32) = ipv6_addr_len(src, pos + i32(1), max);
-  if((l < i32(0)) || (_byte_at(src, pos + i32(1) + l, max) != i32(0x5D)), {
+  (l : i32) = unsafe(ipv6_addr_len(src, pos + i32(1), max));
+  if((l < i32(0)) || (unsafe(_byte_at(src, pos + i32(1) + l, max)) != i32(0x5D)), {
     return(i32(0) - i32(1));
   });
   l + i32(2)
@@ -515,14 +515,14 @@ ipv6_mail_host_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
       (i == i32(4)) => i32(0x36),
       true => i32(0x3A)
     );
-    (b : i32) = _byte_at(src, pos + i, max);
+    (b : i32) = unsafe(_byte_at(src, pos + i, max));
     if((b < i32(0)) || (_to_lower_b(u8(b)) != u8(tag)), {
       return(i32(0) - i32(1));
     });
     i = (i + i32(1));
   });
-  (l : i32) = ipv6_addr_len(src, pos + i32(6), max);
-  if((l < i32(0)) || (_byte_at(src, pos + i32(6) + l, max) != i32(0x5D)), {
+  (l : i32) = unsafe(ipv6_addr_len(src, pos + i32(6), max));
+  if((l < i32(0)) || (unsafe(_byte_at(src, pos + i32(6) + l, max)) != i32(0x5D)), {
     return(i32(0) - i32(1));
   });
   l + i32(7)
@@ -530,17 +530,17 @@ ipv6_mail_host_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
 
 // get_port: `(?::(6…|[1-5]?\d{1,4}))?` — 0 where the group matches empty.
 port_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
-  if(_byte_at(src, pos, max) != i32(0x3A), {
+  if(unsafe(_byte_at(src, pos, max)) != i32(0x3A), {
     return(i32(0));
   });
   (mut(n) : i32) = i32(0);
-  while((n < i32(5)) && _is_ascii_digit(u8(_byte_at(src, pos + i32(1) + n, max))), {
+  while((n < i32(5)) && _is_ascii_digit(u8(unsafe(_byte_at(src, pos + i32(1) + n, max)))), {
     n = (n + i32(1));
   });
   if(n == i32(0), {
     return(i32(0));
   });
-  if(_is_ascii_digit(u8(_byte_at(src, pos + i32(1) + n, max))), {
+  if(_is_ascii_digit(u8(unsafe(_byte_at(src, pos + i32(1) + n, max)))), {
     // More than five digits: no number of the grammar reaches there, and a
     // shorter prefix always leaves a digit for the terminator.
     return(i32(0));
@@ -549,7 +549,7 @@ port_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
     return(n + i32(1));
   });
   // Five digits: [1-5]\d{4}, or the 6xxxx grammar (60000–65535).
-  (d0 : i32) = i32((src.add(usize(pos + i32(1)))).*);
+  (d0 : i32) = i32(unsafe((src.add(usize(pos + i32(1)))).*));
   if((d0 >= i32(0x31)) && (d0 <= i32(0x35)), {
     return(i32(6));
   }, {
@@ -557,7 +557,7 @@ port_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
       (mut(value) : i32) = i32(0);
       (mut(i) : i32) = i32(0);
       while(i < i32(5), {
-        value = (value + (i32((src.add(usize(pos + i32(1) + i))).*) - i32(0x30)));
+        value = (value + (i32(unsafe((src.add(usize(pos + i32(1) + i))).*)) - i32(0x30)));
         if(i < i32(4), {
           value = (value * i32(10));
         });
@@ -575,23 +575,23 @@ port_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
 // (?!-|_|:\d|\.-|\.(?!$|ZPCc))` — a lookahead pair, so it never consumes.
 host_terminator_ok :: (fn(src : *u8, pos : i32, max : i32) -> bool)({
   if(pos < max, {
-    (cp : i32) = _cp_only(src, pos, max);
+    (cp : i32) = unsafe(_cp_only(src, pos, max));
     if(!_is_text_sep(cp) && !_is_zpcc(cp), {
       return(false);
     });
-    (b : i32) = i32((src.add(usize(pos))).*);
+    (b : i32) = i32(unsafe((src.add(usize(pos))).*));
     if((b == i32(0x2D)) || (b == i32(0x5F)), {
       return(false);
     });
-    if((b == i32(0x3A)) && _is_ascii_digit(u8(_byte_at(src, pos + i32(1), max))), {
+    if((b == i32(0x3A)) && _is_ascii_digit(u8(unsafe(_byte_at(src, pos + i32(1), max)))), {
       return(false);
     });
     if(b == i32(0x2E), {
-      if(_byte_at(src, pos + i32(1), max) == i32(0x2D), {
+      if(unsafe(_byte_at(src, pos + i32(1), max)) == i32(0x2D), {
         return(false);
       });
       if((pos + i32(1)) < max, {
-        if(!_is_zpcc(_cp_only(src, pos + i32(1), max)), {
+        if(!_is_zpcc(unsafe(_cp_only(src, pos + i32(1), max))), {
           return(false);
         });
       });
@@ -605,12 +605,12 @@ host_terminator_ok :: (fn(src : *u8, pos : i32, max : i32) -> bool)({
 // backtracking alternation ends at for every follow set the callers use
 // (`.` and the terminator lookahead are both outside the label grammar).
 domain_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
-  (xn : i32) = _xn_len(src, pos, max);
+  (xn : i32) = unsafe(_xn_len(src, pos, max));
   if(xn >= i32(0), {
     return(xn);
   });
   (mut(len) : i32) = i32(0);
-  (cp : i32) = _cp_at(src, pos, max, &mut len);
+  (cp : i32) = unsafe(_cp_at(src, pos, max, &mut len));
   if(!_is_pseudo_letter(cp), {
     return(i32(0) - i32(1));
   });
@@ -623,8 +623,8 @@ domain_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
   (mut(rlen) : i32) = i32(0);
   (mut(best_end) : i32) = i32(0);
   while(j < max, {
-    (rcp : i32) = _cp_at(src, j, max, &mut rlen);
-    if((i32((src.add(usize(j))).*) != i32(0x2D)) && !_is_pseudo_letter(rcp), {
+    (rcp : i32) = unsafe(_cp_at(src, j, max, &mut rlen));
+    if((i32(unsafe((src.add(usize(j))).*)) != i32(0x2D)) && !_is_pseudo_letter(rcp), {
       break;
     });
     if((i <= i32(62)) && _is_pseudo_letter(rcp), {
@@ -642,7 +642,7 @@ domain_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
 
 // get_domain_root: `xn--[a-z0-9-]{1,59}` | pseudo{1,63}.
 domain_root_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
-  (xn : i32) = _xn_len(src, pos, max);
+  (xn : i32) = unsafe(_xn_len(src, pos, max));
   if(xn >= i32(0), {
     return(xn);
   });
@@ -650,7 +650,7 @@ domain_root_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
   (mut(k) : i32) = i32(0);
   (mut(rlen) : i32) = i32(0);
   while((j < max) && (k < i32(63)), {
-    (rcp : i32) = _cp_at(src, j, max, &mut rlen);
+    (rcp : i32) = unsafe(_cp_at(src, j, max, &mut rlen));
     if(!_is_pseudo_letter(rcp), {
       break;
     });
@@ -676,8 +676,8 @@ _labels_len :: (fn(src : *u8, pos : i32, max : i32, min : i32, last_kind : i32) 
   (mut(p) : i32) = pos;
   (mut(iter) : i32) = i32(0);
   while(true, {
-    (d : i32) = domain_len(src, p, max);
-    if((d < i32(0)) || ((p + d) >= max) || (i32((src.add(usize(p + d))).*) != i32(0x2E)), {
+    (d : i32) = unsafe(domain_len(src, p, max));
+    if((d < i32(0)) || ((p + d) >= max) || (i32(unsafe((src.add(usize(p + d))).*)) != i32(0x2E)), {
       break;
     });
     p = (p + d + i32(1));
@@ -688,14 +688,14 @@ _labels_len :: (fn(src : *u8, pos : i32, max : i32, min : i32, last_kind : i32) 
     (mut(q) : i32) = pos;
     (mut(k) : i32) = i32(0);
     while(k < iter, {
-      (d : i32) = domain_len(src, q, max);
+      (d : i32) = unsafe(domain_len(src, q, max));
       q = (q + d + i32(1));
       k = (k + i32(1));
     });
     (last : i32) = cond(
-      (last_kind == i32(0)) => tld_len(src, q, max),
-      (last_kind == i32(1)) => domain_len(src, q, max),
-      true => domain_root_len(src, q, max)
+      (last_kind == i32(0)) => unsafe(tld_len(src, q, max)),
+      (last_kind == i32(1)) => unsafe(domain_len(src, q, max)),
+      true => unsafe(domain_root_len(src, q, max))
     );
     if(last >= i32(0), {
       return((q + last) - pos);
@@ -714,9 +714,9 @@ _labels_len :: (fn(src : *u8, pos : i32, max : i32, min : i32, last_kind : i32) 
 _host_port_len :: (fn(src : *u8, pos : i32, max : i32, min : i32, last_kind : i32, with_port : bool) -> i32)({
   if(last_kind == i32(-1), {
     // An IPv6 host alternative, tried before the labels.
-    (h : i32) = ipv6_url_host_len(src, pos, max);
+    (h : i32) = unsafe(ipv6_url_host_len(src, pos, max));
     if(h >= i32(0), {
-      (r : i32) = _port_term_len(src, pos + h, max, with_port);
+      (r : i32) = unsafe(_port_term_len(src, pos + h, max, with_port));
       if(r >= i32(0), {
         return(h + r);
       });
@@ -726,8 +726,8 @@ _host_port_len :: (fn(src : *u8, pos : i32, max : i32, min : i32, last_kind : i3
   (mut(p) : i32) = pos;
   (mut(iter) : i32) = i32(0);
   while(true, {
-    (d : i32) = domain_len(src, p, max);
-    if((d < i32(0)) || ((p + d) >= max) || (i32((src.add(usize(p + d))).*) != i32(0x2E)), {
+    (d : i32) = unsafe(domain_len(src, p, max));
+    if((d < i32(0)) || ((p + d) >= max) || (i32(unsafe((src.add(usize(p + d))).*)) != i32(0x2E)), {
       break;
     });
     p = (p + d + i32(1));
@@ -737,17 +737,17 @@ _host_port_len :: (fn(src : *u8, pos : i32, max : i32, min : i32, last_kind : i3
     (mut(q) : i32) = pos;
     (mut(k) : i32) = i32(0);
     while(k < iter, {
-      (d : i32) = domain_len(src, q, max);
+      (d : i32) = unsafe(domain_len(src, q, max));
       q = (q + d + i32(1));
       k = (k + i32(1));
     });
     (last : i32) = cond(
-      (last_kind == i32(0)) => tld_len(src, q, max),
-      (last_kind == i32(1)) => domain_len(src, q, max),
-      true => domain_root_len(src, q, max)
+      (last_kind == i32(0)) => unsafe(tld_len(src, q, max)),
+      (last_kind == i32(1)) => unsafe(domain_len(src, q, max)),
+      true => unsafe(domain_root_len(src, q, max))
     );
     if(last >= i32(0), {
-      (r : i32) = _port_term_len(src, q + last, max, with_port);
+      (r : i32) = unsafe(_port_term_len(src, q + last, max, with_port));
       if(r >= i32(0), {
         return((q + last + r) - pos);
       });
@@ -761,12 +761,12 @@ _host_port_len :: (fn(src : *u8, pos : i32, max : i32, min : i32, last_kind : i3
 // tries the port filled, then empty, then backtracks the labels.
 _port_term_len :: (fn(src : *u8, pos : i32, max : i32, with_port : bool) -> i32)({
   if(with_port, {
-    (pl : i32) = port_len(src, pos, max);
-    if((pl > i32(0)) && host_terminator_ok(src, pos + pl, max), {
+    (pl : i32) = unsafe(port_len(src, pos, max));
+    if((pl > i32(0)) && unsafe(host_terminator_ok(src, pos + pl, max)), {
       return(pl);
     });
   });
-  if(host_terminator_ok(src, pos, max), {
+  if(unsafe(host_terminator_ok(src, pos, max)), {
     return(i32(0));
   });
   i32(0) - i32(1)
@@ -775,21 +775,21 @@ _port_term_len :: (fn(src : *u8, pos : i32, max : i32, with_port : bool) -> i32)
 // The `labels` shape without a port, plus the terminator: mail hosts.
 _host_term_len :: (fn(src : *u8, pos : i32, max : i32, min : i32, last_kind : i32, ipv6_mail : bool) -> i32)({
   if(ipv6_mail, {
-    (h : i32) = ipv6_mail_host_len(src, pos, max);
-    if((h >= i32(0)) && host_terminator_ok(src, pos + h, max), {
+    (h : i32) = unsafe(ipv6_mail_host_len(src, pos, max));
+    if((h >= i32(0)) && unsafe(host_terminator_ok(src, pos + h, max)), {
       return(h);
     });
   }, {
-    (h : i32) = ipv6_url_host_len(src, pos, max);
-    if((h >= i32(0)) && host_terminator_ok(src, pos + h, max), {
+    (h : i32) = unsafe(ipv6_url_host_len(src, pos, max));
+    if((h >= i32(0)) && unsafe(host_terminator_ok(src, pos + h, max)), {
       return(h);
     });
   });
   (mut(p) : i32) = pos;
   (mut(iter) : i32) = i32(0);
   while(true, {
-    (d : i32) = domain_len(src, p, max);
-    if((d < i32(0)) || ((p + d) >= max) || (i32((src.add(usize(p + d))).*) != i32(0x2E)), {
+    (d : i32) = unsafe(domain_len(src, p, max));
+    if((d < i32(0)) || ((p + d) >= max) || (i32(unsafe((src.add(usize(p + d))).*)) != i32(0x2E)), {
       break;
     });
     p = (p + d + i32(1));
@@ -799,16 +799,16 @@ _host_term_len :: (fn(src : *u8, pos : i32, max : i32, min : i32, last_kind : i3
     (mut(q) : i32) = pos;
     (mut(k) : i32) = i32(0);
     while(k < iter, {
-      (d : i32) = domain_len(src, q, max);
+      (d : i32) = unsafe(domain_len(src, q, max));
       q = (q + d + i32(1));
       k = (k + i32(1));
     });
     (last : i32) = cond(
-      (last_kind == i32(0)) => tld_len(src, q, max),
-      (last_kind == i32(1)) => domain_len(src, q, max),
-      true => domain_root_len(src, q, max)
+      (last_kind == i32(0)) => unsafe(tld_len(src, q, max)),
+      (last_kind == i32(1)) => unsafe(domain_len(src, q, max)),
+      true => unsafe(domain_root_len(src, q, max))
     );
-    if((last >= i32(0)) && host_terminator_ok(src, q + last, max), {
+    if((last >= i32(0)) && unsafe(host_terminator_ok(src, q + last, max)), {
       return((q + last) - pos);
     });
     iter = (iter - i32(1));
@@ -819,11 +819,11 @@ _host_term_len :: (fn(src : *u8, pos : i32, max : i32, min : i32, last_kind : i3
 // get_url_host_port of the overridden rebuilder: an IPv6 host, or any number
 // of labels and a domain, then the port.
 url_host_port_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
-  (h : i32) = _host_port_len(src, pos, max, i32(0), i32(1), true);
+  (h : i32) = unsafe(_host_port_len(src, pos, max, i32(0), i32(1), true));
   if(h >= i32(0), {
     return(h);
   });
-  (h2 : i32) = _host_port_len(src, pos, max, i32(0), i32(-1), true);
+  (h2 : i32) = unsafe(_host_port_len(src, pos, max, i32(0), i32(-1), true));
   if(h2 >= i32(0), {
     return(h2);
   });
@@ -833,31 +833,31 @@ url_host_port_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
 // get_fuzzy_url_host_port of the overridden rebuilder: labels(1, tld) plus
 // the port (no IPv4 — fuzzyIP stays off).
 fuzzy_url_host_port_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)(
-  _host_port_len(src, pos, max, i32(1), i32(0), true)
+  unsafe(_host_port_len(src, pos, max, i32(1), i32(0), true))
 );
 
 // get_mail_host of the overridden rebuilder: `[IPv6:host]` or any number of
 // labels and a domain (no port, no IPv4).
 mail_host_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
-  (h : i32) = _host_term_len(src, pos, max, i32(0), i32(1), true);
+  (h : i32) = unsafe(_host_term_len(src, pos, max, i32(0), i32(1), true));
   if(h >= i32(0), {
     return(h);
   });
-  _host_term_len(src, pos, max, i32(0), i32(1), false)
+  unsafe(_host_term_len(src, pos, max, i32(0), i32(1), false))
 });
 
 // get_fuzzy_mail_host of the overridden rebuilder: an IPv4 address,
 // `[IPv6:host]`, or labels(1, tld).
 fuzzy_mail_host_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
-  (h : i32) = ipv4_len(src, pos, max);
-  if((h >= i32(0)) && host_terminator_ok(src, pos + h, max), {
+  (h : i32) = unsafe(ipv4_len(src, pos, max));
+  if((h >= i32(0)) && unsafe(host_terminator_ok(src, pos + h, max)), {
     return(h);
   });
-  (h2 : i32) = ipv6_mail_host_len(src, pos, max);
-  if((h2 >= i32(0)) && host_terminator_ok(src, pos + h2, max), {
+  (h2 : i32) = unsafe(ipv6_mail_host_len(src, pos, max));
+  if((h2 >= i32(0)) && unsafe(host_terminator_ok(src, pos + h2, max)), {
     return(h2);
   });
-  _host_term_len(src, pos, max, i32(1), i32(0), false)
+  unsafe(_host_term_len(src, pos, max, i32(1), i32(0), false))
 });
 
 // get_auth: `(?:(?:(?!ZCc|[@/\[\]()]).){1,50}@)?` — 0 when it matches empty.
@@ -867,7 +867,7 @@ auth_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
   (mut(units) : i32) = i32(0);
   (mut(rlen) : i32) = i32(0);
   while(p < max, {
-    (rcp : i32) = _cp_at(src, p, max, &mut rlen);
+    (rcp : i32) = unsafe(_cp_at(src, p, max, &mut rlen));
     if(_is_zcc(rcp) || ((rcp == i32(0x40)) || ((rcp == i32(0x2F)) || ((rcp == i32(0x5B)) || ((rcp == i32(0x5D)) || ((rcp == i32(0x28)) || (rcp == i32(0x29))))))), {
       break;
     });
@@ -878,7 +878,7 @@ auth_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
     });
     p = (p + rlen);
   });
-  if((units >= i32(1)) && (i32((src.add(usize(p))).*) == i32(0x40)), {
+  if((units >= i32(1)) && (i32(unsafe((src.add(usize(p))).*)) == i32(0x40)), {
     return((p + i32(1)) - pos);
   });
   i32(0)
@@ -889,7 +889,7 @@ auth_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
 // without `"`, the rest (up to 63) from the set with it. The `@` that ends
 // the name is the caller's (the mailto validator's).
 mail_name_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
-  (b0 : i32) = _byte_at(src, pos, max);
+  (b0 : i32) = unsafe(_byte_at(src, pos, max));
   if(b0 < i32(0), {
     return(i32(0) - i32(1));
   });
@@ -897,10 +897,10 @@ mail_name_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
     return(i32(0) - i32(1));
   });
   (mut(n) : i32) = i32(0);
-  while((n < i32(63)) && _mail_name_char(i32(_byte_at(src, pos + i32(1) + n, max)), false), {
+  while((n < i32(63)) && _mail_name_char(i32(unsafe(_byte_at(src, pos + i32(1) + n, max))), false), {
     n = (n + i32(1));
   });
-  if(_mail_name_char(i32(_byte_at(src, pos + i32(1) + n, max)), false), {
+  if(_mail_name_char(i32(unsafe(_byte_at(src, pos + i32(1) + n, max))), false), {
     // More than 64 characters: the {0,63} can never reach an `@`.
     return(i32(0) - i32(1));
   });
@@ -944,16 +944,16 @@ mail_name_validator_len :: (fn(ptr : *u8, len : i32) -> i32)({
     (boundary : bool) = cond(
       (p == i32(0)) => true,
       true => {
-        (b : i32) = i32((ptr.add(usize(p - i32(1)))).*);
-        (cp : i32) = _cp_only(ptr, p - i32(1), len);
+        (b : i32) = i32(unsafe((ptr.add(usize(p - i32(1)))).*));
+        (cp : i32) = unsafe(_cp_only(ptr, p - i32(1), len));
         (b == i32(0x22)) || ((b == i32(0x28)) || (_is_text_sep(cp) || _is_zcc(cp)))
       }
     );
-    if(boundary && _mail_name_char(i32((ptr.add(usize(p))).*), true), {
+    if(boundary && _mail_name_char(i32(unsafe((ptr.add(usize(p))).*)), true), {
       // The name from p must reach len: 1..64 characters of the second set.
       (mut(q) : i32) = (p + i32(1));
       (mut(k) : i32) = i32(0);
-      while((q < len) && (k < i32(63)) && _mail_name_char(i32((ptr.add(usize(q))).*), false), {
+      while((q < len) && (k < i32(63)) && _mail_name_char(i32(unsafe((ptr.add(usize(q))).*)), false), {
         q = (q + i32(1));
         k = (k + i32(1));
       });
@@ -969,11 +969,11 @@ mail_name_validator_len :: (fn(ptr : *u8, len : i32) -> i32)({
 // get_mailto_validator: `mail_name @ mail_host` — the sticky validator of
 // the explicit `mailto:` schema.
 mailto_validate_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
-  (nl : i32) = mail_name_len(src, pos, max);
-  if((nl < i32(0)) || (i32((src.add(usize(pos + nl))).*) != i32(0x40)), {
+  (nl : i32) = unsafe(mail_name_len(src, pos, max));
+  if((nl < i32(0)) || (i32(unsafe((src.add(usize(pos + nl))).*)) != i32(0x40)), {
     return(i32(0));
   });
-  (hl : i32) = mail_host_len(src, pos + nl + i32(1), max);
+  (hl : i32) = unsafe(mail_host_len(src, pos + nl + i32(1), max));
   if(hl < i32(0), {
     return(i32(0));
   });
@@ -983,18 +983,18 @@ mailto_validate_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
 // The web schema validator of the `http:` / `https:` / `ftp:` schemas:
 // `//` + auth + url_host_port + path, sticky at pos.
 web_validate_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
-  if((_byte_at(src, pos, max) != i32(0x2F)) || (_byte_at(src, pos + i32(1), max) != i32(0x2F)), {
+  if((unsafe(_byte_at(src, pos, max)) != i32(0x2F)) || (unsafe(_byte_at(src, pos + i32(1), max)) != i32(0x2F)), {
     return(i32(0));
   });
   (mut(p) : i32) = (pos + i32(2));
-  (al : i32) = auth_len(src, p, max);
+  (al : i32) = unsafe(auth_len(src, p, max));
   p = (p + al);
-  (hl : i32) = url_host_port_len(src, p, max);
+  (hl : i32) = unsafe(url_host_port_len(src, p, max));
   if(hl < i32(0), {
     return(i32(0));
   });
   p = (p + hl);
-  path_end(src, p, max) - pos
+  unsafe(path_end(src, p, max)) - pos
 });
 
 // The `//` schema's validator: the relative-proto validator of the
@@ -1002,25 +1002,25 @@ web_validate_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
 // definition (a `:` or `/` right before `//` rejects the match).
 relative_validate_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
   if(pos >= i32(3), {
-    (prev : i32) = _byte_at(src, pos - i32(3), max);
+    (prev : i32) = unsafe(_byte_at(src, pos - i32(3), max));
     if((prev == i32(0x3A)) || (prev == i32(0x2F)), {
       return(i32(0));
     });
   });
   (mut(p) : i32) = pos;
-  (al : i32) = auth_len(src, p, max);
+  (al : i32) = unsafe(auth_len(src, p, max));
   p = (p + al);
   // localhost | [ipv6] | labels(1, domain_root), then port + terminator.
   (mut(found) : bool) = false;
-  if(_matches_ci(src, p, max, "localhost"), {
-    (r : i32) = _port_term_path_len(src, p + i32(9), max);
+  if(unsafe(_matches_ci(src, p, max, "localhost")), {
+    (r : i32) = unsafe(_port_term_path_len(src, p + i32(9), max));
     if(r >= i32(0), {
       return((p + i32(9) + r) - pos);
     });
   });
-  (h : i32) = ipv6_url_host_len(src, p, max);
+  (h : i32) = unsafe(ipv6_url_host_len(src, p, max));
   if(h >= i32(0), {
-    (r : i32) = _port_term_path_len(src, p + h, max);
+    (r : i32) = unsafe(_port_term_path_len(src, p + h, max));
     if(r >= i32(0), {
       return((p + h + r) - pos);
     });
@@ -1030,8 +1030,8 @@ relative_validate_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
   (mut(q) : i32) = p;
   (mut(iter) : i32) = i32(0);
   while(true, {
-    (d : i32) = domain_len(src, q, max);
-    if((d < i32(0)) || ((q + d) >= max) || (i32((src.add(usize(q + d))).*) != i32(0x2E)), {
+    (d : i32) = unsafe(domain_len(src, q, max));
+    if((d < i32(0)) || ((q + d) >= max) || (i32(unsafe((src.add(usize(q + d))).*)) != i32(0x2E)), {
       break;
     });
     q = (q + d + i32(1));
@@ -1041,13 +1041,13 @@ relative_validate_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
     (mut(w) : i32) = p;
     (mut(k) : i32) = i32(0);
     while(k < iter, {
-      (d : i32) = domain_len(src, w, max);
+      (d : i32) = unsafe(domain_len(src, w, max));
       w = (w + d + i32(1));
       k = (k + i32(1));
     });
-    (root : i32) = domain_root_len(src, w, max);
+    (root : i32) = unsafe(domain_root_len(src, w, max));
     if(root >= i32(0), {
-      (r : i32) = _port_term_path_len(src, w + root, max);
+      (r : i32) = unsafe(_port_term_path_len(src, w + root, max));
       if(r >= i32(0), {
         found = true;
         return((w + root + r) - p);
@@ -1070,7 +1070,7 @@ _matches_ci :: (fn(src : *u8, pos : i32, max : i32, word : &str) -> bool)({
   (wbs : *u8) = word.ptr();
   (mut(i) : i32) = i32(0);
   while(i < n, {
-    if(_to_lower_b((src.add(usize(pos + i))).*) != _to_lower_b((wbs.add(usize(i))).*), {
+    if(_to_lower_b(unsafe((src.add(usize(pos + i))).*)) != _to_lower_b(unsafe((wbs.add(usize(i))).*)), {
       return(false);
     });
     i = (i + i32(1));
@@ -1082,12 +1082,12 @@ _matches_ci :: (fn(src : *u8, pos : i32, max : i32, word : &str) -> bool)({
 // alternatives; returns its length, or -1. The terminator is a lookahead
 // pair, so the path begins where the port ends.
 _port_term_path_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
-  (pl : i32) = port_len(src, pos, max);
-  if((pl > i32(0)) && host_terminator_ok(src, pos + pl, max), {
-    return(pl + (path_end(src, pos + pl, max) - (pos + pl)));
+  (pl : i32) = unsafe(port_len(src, pos, max));
+  if((pl > i32(0)) && unsafe(host_terminator_ok(src, pos + pl, max)), {
+    return(pl + (unsafe(path_end(src, pos + pl, max)) - (pos + pl)));
   });
-  if(host_terminator_ok(src, pos, max), {
-    return(path_end(src, pos, max) - pos);
+  if(unsafe(host_terminator_ok(src, pos, max)), {
+    return(unsafe(path_end(src, pos, max)) - pos);
   });
   i32(0) - i32(1)
 });
@@ -1101,7 +1101,7 @@ _port_term_path_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
 // punctuation with terminators, the explicit class, then any character that
 // is not a path terminator. Returns the new position, or -1.
 _path_atom :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
-  (b : i32) = _byte_at(src, pos, max);
+  (b : i32) = unsafe(_byte_at(src, pos, max));
   if(b < i32(0), {
     return(i32(0) - i32(1));
   });
@@ -1112,24 +1112,24 @@ _path_atom :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
       (open == i32(0x28)) => i32(0x29),
       true => i32(0x7D)
     );
-    (r : i32) = _nested_pair(src, pos, max, open, close, i32(4));
+    (r : i32) = unsafe(_nested_pair(src, pos, max, open, close, i32(4)));
     if(r >= i32(0), {
       return(r);
     });
   });
   if(b == i32(0x22), {
-    (r : i32) = _quoted_len(src, pos, max, i32(0x22));
+    (r : i32) = unsafe(_quoted_len(src, pos, max, i32(0x22)));
     if(r >= i32(0), {
       return(r);
     });
   }, {
     if(b == i32(0x27), {
-      (r : i32) = _quoted_len(src, pos, max, i32(0x27));
+      (r : i32) = unsafe(_quoted_len(src, pos, max, i32(0x27)));
       if(r >= i32(0), {
         return(r);
       });
       // `\'(?=pseudo|-)` — an apostrophe inside a word.
-      if(((pos + i32(1)) < max) && (_is_pseudo_letter(_cp_only(src, pos + i32(1), max)) || (_byte_at(src, pos + i32(1), max) == i32(0x2D))), {
+      if(((pos + i32(1)) < max) && (_is_pseudo_letter(unsafe(_cp_only(src, pos + i32(1), max))) || (unsafe(_byte_at(src, pos + i32(1), max)) == i32(0x2D))), {
         return(pos + i32(1));
       });
     });
@@ -1137,16 +1137,16 @@ _path_atom :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
   if(b == i32(0x2E), {
     // `\.{2,20}[:]?[a-zA-Z0-9%/&]`
     (mut(dots) : i32) = i32(0);
-    while(((pos + dots) < max) && ((dots < i32(20)) && (_byte_at(src, pos + dots, max) == i32(0x2E))), {
+    while(((pos + dots) < max) && ((dots < i32(20)) && (unsafe(_byte_at(src, pos + dots, max)) == i32(0x2E))), {
       dots = (dots + i32(1));
     });
     (mut(k) : i32) = dots;
     while(k >= i32(2), {
       (mut(j) : i32) = (pos + k);
-      if(_byte_at(src, j, max) == i32(0x3A), {
+      if(unsafe(_byte_at(src, j, max)) == i32(0x3A), {
         j = (j + i32(1));
       });
-      (c : i32) = _byte_at(src, j, max);
+      (c : i32) = unsafe(_byte_at(src, j, max));
       if(_path_dot_tail_char(c), {
         return(j + i32(1));
       });
@@ -1154,7 +1154,7 @@ _path_atom :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
     });
     // `\.(?!ZCc|[.]|$)`
     if((pos + i32(1)) < max, {
-      (cp : i32) = _cp_only(src, pos + i32(1), max);
+      (cp : i32) = unsafe(_cp_only(src, pos + i32(1), max));
       if(!_is_zcc(cp) && (cp != i32(0x2E)), {
         return(pos + i32(1));
       });
@@ -1164,7 +1164,7 @@ _path_atom :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
   if(b == i32(0x2D), {
     // `\-{1,20}`
     (mut(dashes) : i32) = i32(0);
-    while(((pos + dashes) < max) && ((dashes < i32(20)) && (_byte_at(src, pos + dashes, max) == i32(0x2D))), {
+    while(((pos + dashes) < max) && ((dashes < i32(20)) && (unsafe(_byte_at(src, pos + dashes, max)) == i32(0x2D))), {
       dashes = (dashes + i32(1));
     });
     return(pos + dashes);
@@ -1174,7 +1174,7 @@ _path_atom :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
     if(pos >= (max - i32(1)), {
       return(i32(0) - i32(1));
     });
-    if(_is_zcc(_cp_only(src, pos + i32(1), max)), {
+    if(_is_zcc(unsafe(_cp_only(src, pos + i32(1), max))), {
       return(i32(0) - i32(1));
     });
     return(pos + i32(1));
@@ -1182,7 +1182,7 @@ _path_atom :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
   if(b == i32(0x21), {
     // `\!{1,20}(?!ZCc|[!]|$)`
     (mut(bang) : i32) = i32(0);
-    while(((pos + bang) < max) && ((bang < i32(20)) && (_byte_at(src, pos + bang, max) == i32(0x21))), {
+    while(((pos + bang) < max) && ((bang < i32(20)) && (unsafe(_byte_at(src, pos + bang, max)) == i32(0x21))), {
       bang = (bang + i32(1));
     });
     (mut(k) : i32) = bang;
@@ -1191,7 +1191,7 @@ _path_atom :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
       if(after >= max, {
         k = (k - i32(1));
       }, {
-        (cp : i32) = _cp_only(src, after, max);
+        (cp : i32) = unsafe(_cp_only(src, after, max));
         if(_is_zcc(cp) || (cp == i32(0x21)), {
           k = (k - i32(1));
         }, {
@@ -1206,7 +1206,7 @@ _path_atom :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
     if(pos >= (max - i32(1)), {
       return(i32(0) - i32(1));
     });
-    (cp : i32) = _cp_only(src, pos + i32(1), max);
+    (cp : i32) = unsafe(_cp_only(src, pos + i32(1), max));
     if(_is_zcc(cp) || (cp == i32(0x3F)), {
       return(i32(0) - i32(1));
     });
@@ -1216,7 +1216,7 @@ _path_atom :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
     return(pos + i32(1));
   });
   // `(?!path_terminator).`
-  (cp : i32) = _cp_only(src, pos, max);
+  (cp : i32) = unsafe(_cp_only(src, pos, max));
   if(_is_dot_char(cp) && !_is_zpcc(cp) && !_is_text_sep(cp), {
     return(pos + i32(1));
   });
@@ -1249,18 +1249,18 @@ _path_class_char :: (fn(b : i32) -> bool)(
 
 // nestedPairRE("[", "]") and friends, depth 4: `open(?:atom|pair){0,1000}close`.
 _nested_pair :: (fn(src : *u8, pos : i32, max : i32, open : i32, close : i32, depth : i32) -> i32)({
-  if(_byte_at(src, pos, max) != open, {
+  if(unsafe(_byte_at(src, pos, max)) != open, {
     return(i32(0) - i32(1));
   });
   (mut(p) : i32) = (pos + i32(1));
   (mut(count) : i32) = i32(0);
   while(count < i32(1000), {
-    if(_byte_at(src, p, max) == close, {
+    if(unsafe(_byte_at(src, p, max)) == close, {
       return(p + i32(1));
     });
     // The atom first, as the alternation does: any character that is not a
     // line terminator, ZCc, or the pair's own brackets.
-    (cp : i32) = _cp_only(src, p, max);
+    (cp : i32) = unsafe(_cp_only(src, p, max));
     if(_is_dot_char(cp) && !_is_zcc(cp) && ((cp != open) && (cp != close)), {
       p = (p + cond((cp >= i32(0x800)) => i32(3), (cp >= i32(0x80)) => i32(2), true => i32(1)));
       count = (count + i32(1));
@@ -1268,7 +1268,7 @@ _nested_pair :: (fn(src : *u8, pos : i32, max : i32, open : i32, close : i32, de
     });
     // The deeper pair.
     if(depth > i32(1), {
-      (r : i32) = _nested_pair(src, p, max, open, close, depth - i32(1));
+      (r : i32) = unsafe(_nested_pair(src, p, max, open, close, depth - i32(1)));
       if(r >= i32(0), {
         p = r;
         count = (count + i32(1));
@@ -1277,7 +1277,7 @@ _nested_pair :: (fn(src : *u8, pos : i32, max : i32, open : i32, close : i32, de
     });
     return(i32(0) - i32(1));
   });
-  if(_byte_at(src, p, max) == close, {
+  if(unsafe(_byte_at(src, p, max)) == close, {
     return(p + i32(1));
   });
   i32(0) - i32(1)
@@ -1288,7 +1288,7 @@ _quoted_len :: (fn(src : *u8, pos : i32, max : i32, quote : i32) -> i32)({
   (mut(p) : i32) = (pos + i32(1));
   (mut(units) : i32) = i32(0);
   while(p < max, {
-    (cp : i32) = _cp_only(src, p, max);
+    (cp : i32) = unsafe(_cp_only(src, p, max));
     if((cp == quote) || _is_zcc(cp) || !_is_dot_char(cp), {
       break;
     });
@@ -1303,7 +1303,7 @@ _quoted_len :: (fn(src : *u8, pos : i32, max : i32, quote : i32) -> i32)({
     );
     p = (p + blen);
   });
-  if((units >= i32(1)) && (_byte_at(src, p, max) == quote), {
+  if((units >= i32(1)) && (unsafe(_byte_at(src, p, max)) == quote), {
     return(p + i32(1));
   });
   i32(0) - i32(1)
@@ -1312,11 +1312,11 @@ _quoted_len :: (fn(src : *u8, pos : i32, max : i32, quote : i32) -> i32)({
 // get_path: `(?:[/?#](?:…){1,maxLength}|\/)?` — greedy; maxLength is
 // MAX_SAFE_INTEGER under crossnote. Returns the end position (>= pos).
 path_end :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
-  (b : i32) = _byte_at(src, pos, max);
+  (b : i32) = unsafe(_byte_at(src, pos, max));
   if((b == i32(0x2F)) || ((b == i32(0x3F)) || (b == i32(0x23))), {
     (mut(p) : i32) = (pos + i32(1));
     while(p < max, {
-      (q : i32) = _path_atom(src, p, max);
+      (q : i32) = unsafe(_path_atom(src, p, max));
       if(q < i32(0), {
         break;
       });

@@ -29,7 +29,7 @@ _render_embedded :: (fn(src : &String, options : &Options) -> String)({
 // stable address of its own, so `addr_of(options)` is Yo's error E0921.
 markdown_to_html :: (fn(src : &String, options : &Options) -> String)({
   (opts_local : Options) = options.clone();
-  (opts_ref : *Options) = addr_of(opts_local);
+  (opts_ref : *Options) = unsafe(addr_of(opts_local));
 
   // 1. Create environment for link references
   (env : Env) = new_env();
@@ -48,16 +48,16 @@ markdown_to_html :: (fn(src : &String, options : &Options) -> String)({
   );
 
   // 3. Create renderer with pre-allocated output buffer
-  (mut(renderer) : HtmlRenderer) = HtmlRenderer.new(opts_ref, src_ptr, src_len);
+  (mut(renderer) : HtmlRenderer) = unsafe(HtmlRenderer.new(opts_ref, src_ptr, src_len));
   // the embedding widget's re-entrant parse (used nowhere else)
   renderer.markdown_renderer = _render_embedded;
 
   // 4. Create block state (includes normalization + line scan in one pass)
-  (state : BlockState) = BlockState.new(&src_bytes, addr_of(env), addr_of(renderer), opts_ref);
-  block_parse(addr_of(state));
+  (state : BlockState) = unsafe(BlockState.new(&src_bytes, addr_of(env), addr_of(renderer), opts_ref));
+  unsafe(block_parse(addr_of(state)));
 
   // 5. Return rendered HTML
-  renderer.finish()
+  unsafe(renderer.finish())
 });
 
 export(markdown_to_html);

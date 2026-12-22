@@ -7,11 +7,11 @@ pragma(Pragma.AllowUnsafe);
 { Delimiter } :: import("../types.yo");
 
 strikethrough_post :: (fn(state : *InlineState) -> unit)({
-  (max_delim : i32) = i32(state.*.delimiters.len());
+  (max_delim : i32) = i32(unsafe(state.*.delimiters.len()));
   (mut(closer_idx) : i32) = i32(0);
 
   while(closer_idx < max_delim, {
-    (closer : Delimiter) = state.*.delimiters(usize(closer_idx));
+    (closer : Delimiter) = unsafe(state.*.delimiters(usize(closer_idx)));
 
     if(closer.close && (i32(closer.marker) == i32(0x7E)), {
       // Search backwards for matching opener
@@ -19,7 +19,7 @@ strikethrough_post :: (fn(state : *InlineState) -> unit)({
       (mut(found) : bool) = false;
 
       while((opener_idx >= i32(0)) && !found, {
-        (opener : Delimiter) = state.*.delimiters(usize(opener_idx));
+        (opener : Delimiter) = unsafe(state.*.delimiters(usize(opener_idx)));
         if((i32(opener.marker) == i32(0x7E)) && opener.open, {
           found = true;
         }, {
@@ -28,85 +28,95 @@ strikethrough_post :: (fn(state : *InlineState) -> unit)({
       });
 
       if(found, {
-        (opener : Delimiter) = state.*.delimiters(usize(opener_idx));
+        (opener : Delimiter) = unsafe(state.*.delimiters(usize(opener_idx)));
 
         // Mark the text tokens as zero-length (consumed by ~~)
-        (otok : InlineToken) = state.*.tokens(usize(opener.token_idx));
-        addr_of(state.*.tokens(usize(opener.token_idx))).* = InlineToken(
-          type_name : otok.type_name,
-          start : otok.start,
-          end : otok.start,
-          nesting : otok.nesting,
-          level : otok.level,
-          info_start : otok.info_start,
-          info_end : otok.info_end,
-          title_start : otok.title_start,
-          title_end : otok.title_end,
-          markup_char : otok.markup_char,
-          markup_len : otok.markup_len,
-          content_idx : otok.content_idx,
-          href_idx : otok.href_idx,
-          title_idx : otok.title_idx,
-          block : otok.block,
-          hidden : otok.hidden
+        (otok : InlineToken) = unsafe(state.*.tokens(usize(opener.token_idx)));
+        unsafe(
+          addr_of(state.*.tokens(usize(opener.token_idx))).* = InlineToken(
+            type_name : otok.type_name,
+            start : otok.start,
+            end : otok.start,
+            nesting : otok.nesting,
+            level : otok.level,
+            info_start : otok.info_start,
+            info_end : otok.info_end,
+            title_start : otok.title_start,
+            title_end : otok.title_end,
+            markup_char : otok.markup_char,
+            markup_len : otok.markup_len,
+            content_idx : otok.content_idx,
+            href_idx : otok.href_idx,
+            title_idx : otok.title_idx,
+            block : otok.block,
+            hidden : otok.hidden
+          )
         );
 
-        (ctok : InlineToken) = state.*.tokens(usize(closer.token_idx));
-        addr_of(state.*.tokens(usize(closer.token_idx))).* = InlineToken(
-          type_name : ctok.type_name,
-          start : ctok.end,
-          end : ctok.end,
-          nesting : ctok.nesting,
-          level : ctok.level,
-          info_start : ctok.info_start,
-          info_end : ctok.info_end,
-          title_start : ctok.title_start,
-          title_end : ctok.title_end,
-          markup_char : ctok.markup_char,
-          markup_len : ctok.markup_len,
-          content_idx : ctok.content_idx,
-          href_idx : ctok.href_idx,
-          title_idx : ctok.title_idx,
-          block : ctok.block,
-          hidden : ctok.hidden
+        (ctok : InlineToken) = unsafe(state.*.tokens(usize(closer.token_idx)));
+        unsafe(
+          addr_of(state.*.tokens(usize(closer.token_idx))).* = InlineToken(
+            type_name : ctok.type_name,
+            start : ctok.end,
+            end : ctok.end,
+            nesting : ctok.nesting,
+            level : ctok.level,
+            info_start : ctok.info_start,
+            info_end : ctok.info_end,
+            title_start : ctok.title_start,
+            title_end : ctok.title_end,
+            markup_char : ctok.markup_char,
+            markup_len : ctok.markup_len,
+            content_idx : ctok.content_idx,
+            href_idx : ctok.href_idx,
+            title_idx : ctok.title_idx,
+            block : ctok.block,
+            hidden : ctok.hidden
+          )
         );
 
         // Record pairing
-        addr_of(state.*.delimiters(usize(opener_idx))).* = Delimiter(
-          marker : opener.marker,
-          length : i32(0),
-          token_idx : opener.token_idx,
-          end : closer_idx,
-          jump : i32(0),
-          open : false,
-          close : false
+        unsafe(
+          addr_of(state.*.delimiters(usize(opener_idx))).* = Delimiter(
+            marker : opener.marker,
+            length : i32(0),
+            token_idx : opener.token_idx,
+            end : closer_idx,
+            jump : i32(0),
+            open : false,
+            close : false
+          )
         );
 
         // Clear delimiters between
         (mut(mid) : i32) = (opener_idx + i32(1));
         while(mid < closer_idx, {
-          (d : Delimiter) = state.*.delimiters(usize(mid));
-          addr_of(state.*.delimiters(usize(mid))).* = Delimiter(
-            marker : d.marker,
-            length : i32(0),
-            token_idx : d.token_idx,
-            end : (i32(0) - i32(1)),
-            jump : i32(0),
-            open : false,
-            close : false
+          (d : Delimiter) = unsafe(state.*.delimiters(usize(mid)));
+          unsafe(
+            addr_of(state.*.delimiters(usize(mid))).* = Delimiter(
+              marker : d.marker,
+              length : i32(0),
+              token_idx : d.token_idx,
+              end : (i32(0) - i32(1)),
+              jump : i32(0),
+              open : false,
+              close : false
+            )
           );
           mid = (mid + i32(1));
         });
 
         // Clear closer
-        addr_of(state.*.delimiters(usize(closer_idx))).* = Delimiter(
-          marker : closer.marker,
-          length : i32(0),
-          token_idx : closer.token_idx,
-          end : (i32(0) - i32(1)),
-          jump : i32(0),
-          open : false,
-          close : false
+        unsafe(
+          addr_of(state.*.delimiters(usize(closer_idx))).* = Delimiter(
+            marker : closer.marker,
+            length : i32(0),
+            token_idx : closer.token_idx,
+            end : (i32(0) - i32(1)),
+            jump : i32(0),
+            open : false,
+            close : false
+          )
         );
       });
     });

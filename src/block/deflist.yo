@@ -12,20 +12,20 @@ pragma(Pragma.AllowUnsafe);
 // `:` line is an empty definition. An indented-code line (4+ columns past
 // blkIndent) is not a marker line either.
 skip_deflist_marker :: (fn(state : *BlockState, line : i32) -> i32)({
-  (mut(start) : i32) = (state.bm(line) + state.ts(line));
-  (max : i32) = state.em(line);
+  (mut(start) : i32) = (unsafe(state.bm(line)) + unsafe(state.ts(line)));
+  (max : i32) = unsafe(state.em(line));
 
   if(start >= max, {
     return(i32(0) - i32(1));
   });
 
   // An indented code block cannot start a definition
-  if((state.sc(line) - state.*.blk_indent) >= i32(4), {
+  if((unsafe(state.sc(line)) - unsafe(state.*.blk_indent)) >= i32(4), {
     return(i32(0) - i32(1));
   });
 
   // Check for ':' or '~' marker
-  (marker : i32) = i32((state.*.src_ptr.add(usize(start))).*);
+  (marker : i32) = i32(unsafe((state.*.src_ptr.add(usize(start))).*));
   if((marker != i32(0x7E)) && (marker != i32(0x3A)), {
     return(i32(0) - i32(1));
   });
@@ -33,7 +33,7 @@ skip_deflist_marker :: (fn(state : *BlockState, line : i32) -> i32)({
   start = (start + i32(1));
 
   // require space after marker if there is inline content
-  (pos : i32) = state.skip_spaces(start);
+  (pos : i32) = unsafe(state.skip_spaces(start));
   if((start < max) && (start == pos), {
     return(i32(0) - i32(1));
   });

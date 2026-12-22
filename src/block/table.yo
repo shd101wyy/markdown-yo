@@ -18,15 +18,15 @@ import("std/string");
 // Parse cells from a table row line and emit td/th tags.
 // Matches markdown-it's escapedSplit: \| strips the backslash but keeps the pipe in the cell.
 _emit_table_row_cells :: (fn(state : *BlockState, line : i32, aligns : *ArrayList(TableAlign), is_header : bool, cell_buf : *ArrayList(u8)) -> unit)({
-  (bm : i32) = state.bm(line);
-  (ts : i32) = state.ts(line);
-  (em : i32) = state.em(line);
+  (bm : i32) = unsafe(state.bm(line));
+  (ts : i32) = unsafe(state.ts(line));
+  (em : i32) = unsafe(state.em(line));
   (mut(pos) : i32) = (bm + ts);
-  (col_count : i32) = i32(aligns.*.len());
-  (src : *u8) = state.*.src_ptr;
+  (col_count : i32) = i32(unsafe(aligns.*.len()));
+  (src : *u8) = unsafe(state.*.src_ptr);
 
   // Skip leading pipe
-  if((pos < em) && (i32((src.add(usize(pos))).*) == i32(0x7C)), {
+  if((pos < em) && (i32(unsafe((src.add(usize(pos))).*)) == i32(0x7C)), {
     pos = (pos + i32(1));
   });
 
@@ -34,7 +34,7 @@ _emit_table_row_cells :: (fn(state : *BlockState, line : i32, aligns : *ArrayLis
   // cell_buf accumulates the cell content, stripping \ before |
   (mut(col) : i32) = i32(0);
   while(col < col_count, {
-    cell_buf.*.clear();
+    unsafe(cell_buf.*.clear());
     (mut(is_escaped) : bool) = false;
     (mut(seg_start) : i32) = pos;
     (mut(found_pipe) : bool) = false;
@@ -42,27 +42,27 @@ _emit_table_row_cells :: (fn(state : *BlockState, line : i32, aligns : *ArrayLis
     (mut(has_special) : bool) = false;
     (mut(has_html_char) : bool) = false;
     while((pos < em) && !found_pipe, {
-      (ch : i32) = i32((src.add(usize(pos))).*);
+      (ch : i32) = i32(unsafe((src.add(usize(pos))).*));
       if(ch == i32(0x7C), {
         if(!is_escaped, {
           // Pipe separator — end of cell
           // Append remaining segment
           if(pos > seg_start, {
-            cell_buf.*.extend_from_ptr(src.add(usize(seg_start)), usize(pos - seg_start));
+            unsafe(cell_buf.*.extend_from_ptr(src.add(usize(seg_start)), usize(pos - seg_start)));
           });
           found_pipe = true;
         }, {
           // Escaped pipe: \| → strip the \ and keep |
           // Append segment up to (but not including) the backslash
           if((pos - i32(1)) > seg_start, {
-            cell_buf.*.extend_from_ptr(src.add(usize(seg_start)), usize(pos - i32(1) - seg_start));
+            unsafe(cell_buf.*.extend_from_ptr(src.add(usize(seg_start)), usize(pos - i32(1) - seg_start)));
           });
           seg_start = pos;
         });
       });
       // Track inline-special chars during parsing to avoid second scan
       if(!has_special, {
-        (tag : u8) = (state.*._inline_state.special_table.add(usize(ch))).*;
+        (tag : u8) = unsafe((state.*._inline_state.special_table.add(usize(ch))).*);
         if(tag == u8(1), {
           has_special = true;
         }, if(tag == u8(2), {
@@ -78,55 +78,55 @@ _emit_table_row_cells :: (fn(state : *BlockState, line : i32, aligns : *ArrayLis
     // If no pipe found, append remaining segment
     if(!found_pipe, {
       if(pos > seg_start, {
-        cell_buf.*.extend_from_ptr(src.add(usize(seg_start)), usize(pos - seg_start));
+        unsafe(cell_buf.*.extend_from_ptr(src.add(usize(seg_start)), usize(pos - seg_start)));
       });
     }, {
       pos = (pos + i32(1));
     });
 
     // Trim leading and trailing spaces from cell_buf
-    (cb_len : usize) = cell_buf.*.len();
+    (cb_len : usize) = unsafe(cell_buf.*.len());
     (mut(cb_start) : usize) = usize(0);
     (mut(cb_end) : usize) = cb_len;
     if(cb_len > usize(0), {
-      (cb_ptr : *u8) = cell_buf.*.ptr().unwrap();
-      while((cb_start < cb_end) && is_space(i32((cb_ptr.add(cb_start)).*)), {
+      (cb_ptr : *u8) = unsafe(cell_buf.*.ptr().unwrap());
+      while((cb_start < cb_end) && is_space(i32(unsafe((cb_ptr.add(cb_start)).*))), {
         cb_start = (cb_start + usize(1));
       });
-      while((cb_end > cb_start) && is_space(i32((cb_ptr.add(cb_end - usize(1))).*)), {
+      while((cb_end > cb_start) && is_space(i32(unsafe((cb_ptr.add(cb_end - usize(1))).*))), {
         cb_end = (cb_end - usize(1));
       });
     });
 
-    (align : TableAlign) = aligns.*(usize(col));
+    (align : TableAlign) = unsafe(aligns.*(usize(col)));
     (cell_len : usize) = (cb_end - cb_start);
 
     if(is_header, {
-      state.*.renderer.*.open_th(align);
+      unsafe(state.*.renderer.*.open_th(align));
     }, {
-      state.*.renderer.*.open_td(align);
+      unsafe(state.*.renderer.*.open_td(align));
     });
 
     if(cell_len > usize(0), {
-      (cb_ptr : *u8) = cell_buf.*.ptr().unwrap();
-      (cell_ptr : *u8) = cb_ptr.add(cb_start);
+      (cb_ptr : *u8) = unsafe(cell_buf.*.ptr().unwrap());
+      (cell_ptr : *u8) = unsafe(cb_ptr.add(cb_start));
       (cell_len_i32 : i32) = i32(cell_len);
 
       // Linkify must see plain cell text too (its gate rejects quickly).
-      if(has_special || state.*.options.*.linkify, {
-        inline_parse_range(addr_of(state.*._inline_state), cell_ptr, i32(0), cell_len_i32);
+      if(has_special || unsafe(state.*.options.*.linkify), {
+        unsafe(inline_parse_range(addr_of(state.*._inline_state), cell_ptr, i32(0), cell_len_i32));
       }, if(has_html_char, {
-        escape_html_buf(addr_of(state.*.renderer.*.buf), cell_ptr, i32(0), cell_len_i32);
+        unsafe(escape_html_buf(addr_of(state.*.renderer.*.buf), cell_ptr, i32(0), cell_len_i32));
       }, {
         // Pure text — direct copy to output
-        state.*.renderer.*.buf.extend_from_ptr(cell_ptr, cell_len);
+        unsafe(state.*.renderer.*.buf.extend_from_ptr(cell_ptr, cell_len));
       }));
     });
 
     if(is_header, {
-      state.*.renderer.*.close_th();
+      unsafe(state.*.renderer.*.close_th());
     }, {
-      state.*.renderer.*.close_td();
+      unsafe(state.*.renderer.*.close_td());
     });
 
     col = (col + i32(1));
@@ -140,28 +140,28 @@ block_table :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent
   });
 
   // Must not be indented >3 spaces
-  if((state.sc(start_line) - state.*.blk_indent) >= i32(4), {
+  if((unsafe(state.sc(start_line)) - unsafe(state.*.blk_indent)) >= i32(4), {
     return(false);
   });
 
   // First line must contain a pipe (pre-computed during line scan — O(1) check)
-  if(!state.has_pipe(start_line), {
+  if(!unsafe(state.has_pipe(start_line)), {
     return(false);
   });
 
-  (bm : i32) = state.bm(start_line);
-  (ts : i32) = state.ts(start_line);
-  (em : i32) = state.em(start_line);
+  (bm : i32) = unsafe(state.bm(start_line));
+  (ts : i32) = unsafe(state.ts(start_line));
+  (em : i32) = unsafe(state.em(start_line));
   (pos : i32) = (bm + ts);
 
   // Second line is separator: must contain only |, -, :, spaces
   (sep_line : i32) = (start_line + i32(1));
-  (sep_bm : i32) = state.bm(sep_line);
-  (sep_ts : i32) = state.ts(sep_line);
-  (sep_em : i32) = state.em(sep_line);
+  (sep_bm : i32) = unsafe(state.bm(sep_line));
+  (sep_ts : i32) = unsafe(state.ts(sep_line));
+  (sep_em : i32) = unsafe(state.em(sep_line));
   (sep_pos : i32) = (sep_bm + sep_ts);
 
-  if((state.sc(sep_line) - state.*.blk_indent) >= i32(4), {
+  if((unsafe(state.sc(sep_line)) - unsafe(state.*.blk_indent)) >= i32(4), {
     return(false);
   });
 
@@ -170,14 +170,14 @@ block_table :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent
   if(sep_pos >= sep_em, {
     return(false);
   });
-  (first_ch : i32) = i32((state.*.src_ptr.add(usize(sep_pos))).*);
+  (first_ch : i32) = i32(unsafe((state.*.src_ptr.add(usize(sep_pos))).*));
   if((first_ch != i32(0x7C)) && ((first_ch != i32(0x2D)) && (first_ch != i32(0x3A))), {
     return(false);
   });
   if((sep_pos + i32(1)) >= sep_em, {
     return(false);
   });
-  (second_ch : i32) = i32((state.*.src_ptr.add(usize(sep_pos + i32(1)))).*);
+  (second_ch : i32) = i32(unsafe((state.*.src_ptr.add(usize(sep_pos + i32(1)))).*));
   if((second_ch != i32(0x7C)) && ((second_ch != i32(0x2D)) && (second_ch != i32(0x3A))) && !is_space(second_ch), {
     return(false);
   });
@@ -192,7 +192,7 @@ block_table :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent
 
   // Skip leading pipe
   (mut(sp) : i32) = sep_pos;
-  if((sp < sep_em) && (i32((state.*.src_ptr.add(usize(sp))).*) == i32(0x7C)), {
+  if((sp < sep_em) && (i32(unsafe((state.*.src_ptr.add(usize(sp))).*)) == i32(0x7C)), {
     sp = (sp + i32(1));
   });
 
@@ -200,7 +200,7 @@ block_table :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent
   (mut(parsing_sep) : bool) = true;
   while((sp < sep_em) && parsing_sep && valid_sep, {
     // Skip spaces
-    while((sp < sep_em) && is_space(i32((state.*.src_ptr.add(usize(sp))).*)), {
+    while((sp < sep_em) && is_space(i32(unsafe((state.*.src_ptr.add(usize(sp))).*))), {
       sp = (sp + i32(1));
     });
 
@@ -211,14 +211,14 @@ block_table :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent
       (mut(right_colon) : bool) = false;
 
       // Check leading :
-      if(i32((state.*.src_ptr.add(usize(sp))).*) == i32(0x3A), {
+      if(i32(unsafe((state.*.src_ptr.add(usize(sp))).*)) == i32(0x3A), {
         left_colon = true;
         sp = (sp + i32(1));
       });
 
       // Count dashes
       (mut(dash_count) : i32) = i32(0);
-      while((sp < sep_em) && (i32((state.*.src_ptr.add(usize(sp))).*) == i32(0x2D)), {
+      while((sp < sep_em) && (i32(unsafe((state.*.src_ptr.add(usize(sp))).*)) == i32(0x2D)), {
         dash_count = (dash_count + i32(1));
         sp = (sp + i32(1));
       });
@@ -227,18 +227,18 @@ block_table :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent
         valid_sep = false;
       }, {
         // Check trailing :
-        if((sp < sep_em) && (i32((state.*.src_ptr.add(usize(sp))).*) == i32(0x3A)), {
+        if((sp < sep_em) && (i32(unsafe((state.*.src_ptr.add(usize(sp))).*)) == i32(0x3A)), {
           right_colon = true;
           sp = (sp + i32(1));
         });
 
         // Skip spaces
-        while((sp < sep_em) && is_space(i32((state.*.src_ptr.add(usize(sp))).*)), {
+        while((sp < sep_em) && is_space(i32(unsafe((state.*.src_ptr.add(usize(sp))).*))), {
           sp = (sp + i32(1));
         });
 
         // Must end with | or end of line
-        if((sp < sep_em) && (i32((state.*.src_ptr.add(usize(sp))).*) == i32(0x7C)), {
+        if((sp < sep_em) && (i32(unsafe((state.*.src_ptr.add(usize(sp))).*)) == i32(0x7C)), {
           sp = (sp + i32(1));
         }, {
           if(sp < sep_em, {
@@ -266,11 +266,11 @@ block_table :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent
     (mut(hp) : i32) = pos;
     (mut(h_is_escaped) : bool) = false;
     // Skip leading pipe
-    if((hp < em) && (i32((state.*.src_ptr.add(usize(hp))).*) == i32(0x7C)), {
+    if((hp < em) && (i32(unsafe((state.*.src_ptr.add(usize(hp))).*)) == i32(0x7C)), {
       hp = (hp + i32(1));
     });
     while(hp < em, {
-      (ch : i32) = i32((state.*.src_ptr.add(usize(hp))).*);
+      (ch : i32) = i32(unsafe((state.*.src_ptr.add(usize(hp))).*));
       if(ch == i32(0x7C), {
         if(!h_is_escaped, {
           header_cols = (header_cols + i32(1));
@@ -284,10 +284,10 @@ block_table :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent
     // Check trailing pipe: walk back from end skipping spaces
     {
       (mut(check_pos) : i32) = (em - i32(1));
-      while((check_pos > pos) && is_space(i32((state.*.src_ptr.add(usize(check_pos))).*)), {
+      while((check_pos > pos) && is_space(i32(unsafe((state.*.src_ptr.add(usize(check_pos))).*))), {
         check_pos = (check_pos - i32(1));
       });
-      if(i32((state.*.src_ptr.add(usize(check_pos))).*) == i32(0x7C), {
+      if(i32(unsafe((state.*.src_ptr.add(usize(check_pos))).*)) == i32(0x7C), {
         header_cols = (header_cols - i32(1));
       });
     };
@@ -306,32 +306,32 @@ block_table :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent
   (mut(aligns) : ArrayList(TableAlign)) = ArrayList(TableAlign).new();
   {
     (mut(rp) : i32) = sep_pos;
-    if((rp < sep_em) && (i32((state.*.src_ptr.add(usize(rp))).*) == i32(0x7C)), {
+    if((rp < sep_em) && (i32(unsafe((state.*.src_ptr.add(usize(rp))).*)) == i32(0x7C)), {
       rp = (rp + i32(1));
     });
     (mut(rp_done) : bool) = false;
     while((rp < sep_em) && !rp_done, {
-      while((rp < sep_em) && is_space(i32((state.*.src_ptr.add(usize(rp))).*)), {
+      while((rp < sep_em) && is_space(i32(unsafe((state.*.src_ptr.add(usize(rp))).*))), {
         rp = (rp + i32(1));
       });
       if(rp >= sep_em, {
         rp_done = true;
       }, {
-        (left_colon : bool) = (i32((state.*.src_ptr.add(usize(rp))).*) == i32(0x3A));
+        (left_colon : bool) = (i32(unsafe((state.*.src_ptr.add(usize(rp))).*)) == i32(0x3A));
         if(left_colon, {
           rp = (rp + i32(1));
         });
-        while((rp < sep_em) && (i32((state.*.src_ptr.add(usize(rp))).*) == i32(0x2D)), {
+        while((rp < sep_em) && (i32(unsafe((state.*.src_ptr.add(usize(rp))).*)) == i32(0x2D)), {
           rp = (rp + i32(1));
         });
-        (right_colon : bool) = ((rp < sep_em) && (i32((state.*.src_ptr.add(usize(rp))).*) == i32(0x3A)));
+        (right_colon : bool) = ((rp < sep_em) && (i32(unsafe((state.*.src_ptr.add(usize(rp))).*)) == i32(0x3A)));
         if(right_colon, {
           rp = (rp + i32(1));
         });
-        while((rp < sep_em) && is_space(i32((state.*.src_ptr.add(usize(rp))).*)), {
+        while((rp < sep_em) && is_space(i32(unsafe((state.*.src_ptr.add(usize(rp))).*))), {
           rp = (rp + i32(1));
         });
-        if((rp < sep_em) && (i32((state.*.src_ptr.add(usize(rp))).*) == i32(0x7C)), {
+        if((rp < sep_em) && (i32(unsafe((state.*.src_ptr.add(usize(rp))).*)) == i32(0x7C)), {
           rp = (rp + i32(1));
         });
         (align : TableAlign) = cond(
@@ -349,68 +349,68 @@ block_table :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent
   (cell_buf : ArrayList(u8)) = ArrayList(u8).with_capacity(usize(128));
 
   // Emit table
-  state.*.renderer.*.set_source_line(start_line);
-  state.*.renderer.*.open_table();
+  unsafe(state.*.renderer.*.set_source_line(start_line));
+  unsafe(state.*.renderer.*.open_table());
 
   // Header row — thead_open and tr_open carry the header's line in markdown-it
-  state.*.renderer.*.set_source_line(start_line);
-  state.*.renderer.*.open_thead();
-  state.*.renderer.*.set_source_line(start_line);
-  state.*.renderer.*.open_tr();
+  unsafe(state.*.renderer.*.set_source_line(start_line));
+  unsafe(state.*.renderer.*.open_thead());
+  unsafe(state.*.renderer.*.set_source_line(start_line));
+  unsafe(state.*.renderer.*.open_tr());
 
   // Parse header cells from first line
-  _emit_table_row_cells(state, start_line, addr_of(aligns), true, addr_of(cell_buf));
+  unsafe(_emit_table_row_cells(state, start_line, addr_of(aligns), true, addr_of(cell_buf)));
 
-  state.*.renderer.*.close_tr();
-  state.*.renderer.*.close_thead();
+  unsafe(state.*.renderer.*.close_tr());
+  unsafe(state.*.renderer.*.close_thead());
 
   // Body rows — only emit tbody if there are body rows
   (mut(row_line) : i32) = (start_line + i32(2));
   (mut(has_body) : bool) = false;
   (mut(table_done) : bool) = false;
 
-  while((row_line < end_line) && !state.*.is_empty(row_line) && (state.sc(row_line) >= state.*.blk_indent) && !table_done, {
-    if((state.sc(row_line) - state.*.blk_indent) >= i32(4), {
+  while((row_line < end_line) && !unsafe(state.*.is_empty(row_line)) && (unsafe(state.sc(row_line)) >= unsafe(state.*.blk_indent)) && !table_done, {
+    if((unsafe(state.sc(row_line)) - unsafe(state.*.blk_indent)) >= i32(4), {
       // 4+ space indent: stop table, let main parser handle as code block
       table_done = true;
     }, {
       // Short-circuit: if line starts with |, it can't be a fence/heading/hr/etc.
-      (row_first_ch : i32) = i32((state.*.src_ptr.add(usize(state.bm(row_line) + state.ts(row_line)))).*);
+      (row_first_ch : i32) = i32(unsafe((state.*.src_ptr.add(usize(state.bm(row_line) + state.ts(row_line)))).*));
       (is_terminator : bool) = cond(
         (row_first_ch == i32(0x7C)) => false,
         true =>
           (
-            block_fence(state, row_line, end_line, true)
-            || (block_blockquote(state, row_line, end_line, true) > i32(0))
-            || block_hr(state, row_line, end_line, true)
-            || block_list(state, row_line, end_line, true)
-            || block_html(state, row_line, end_line, true)
-            || block_heading(state, row_line, end_line, true)
+            unsafe(block_fence(state, row_line, end_line, true))
+            || (unsafe(block_blockquote(state, row_line, end_line, true)) > i32(0))
+            || unsafe(block_hr(state, row_line, end_line, true))
+            || unsafe(block_list(state, row_line, end_line, true))
+            || unsafe(block_html(state, row_line, end_line, true))
+            || unsafe(block_heading(state, row_line, end_line, true))
           )
       );
       if(is_terminator, {
         table_done = true;
       }, {
         if(!has_body, {
-          state.*.renderer.*.set_source_line(row_line);
-          state.*.renderer.*.open_tbody();
+          unsafe(state.*.renderer.*.set_source_line(row_line));
+          unsafe(state.*.renderer.*.open_tbody());
           has_body = true;
         });
-        state.*.renderer.*.set_source_line(row_line);
-        state.*.renderer.*.open_tr();
-        _emit_table_row_cells(state, row_line, addr_of(aligns), false, addr_of(cell_buf));
-        state.*.renderer.*.close_tr();
+        unsafe(state.*.renderer.*.set_source_line(row_line));
+        unsafe(state.*.renderer.*.open_tr());
+        unsafe(_emit_table_row_cells(state, row_line, addr_of(aligns), false, addr_of(cell_buf)));
+        unsafe(state.*.renderer.*.close_tr());
         row_line = (row_line + i32(1));
       });
     });
   });
 
   if(has_body, {
-    state.*.renderer.*.close_tbody();
+    unsafe(state.*.renderer.*.close_tbody());
   });
-  state.*.renderer.*.close_table();
+  unsafe(state.*.renderer.*.close_table());
 
-  state.*.line = row_line;
+  unsafe(state.*.line = row_line);
   true
 });
 

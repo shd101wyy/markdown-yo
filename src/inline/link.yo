@@ -38,7 +38,7 @@ _check_protocol :: (fn(buf : *u8, buf_len : i32) -> bool)({
   (mut(colon_pos) : i32) = (i32(0) - i32(1));
   (mut(i) : i32) = i32(0);
   while((i < buf_len) && (i < i32(25)), {
-    (b : u8) = (buf.add(usize(i))).*;
+    (b : u8) = unsafe((buf.add(usize(i))).*);
     if(b == u8(0x3A), {
       colon_pos = i;
       i = buf_len; // break
@@ -57,16 +57,16 @@ _check_protocol :: (fn(buf : *u8, buf_len : i32) -> bool)({
   // Helper: compare lowercase protocol bytes against a known pattern
   // javascript: (10 chars)
   if(colon_pos == i32(10), {
-    if((_to_lower((buf.add(usize(0))).*) == u8(0x6A))
-    && (_to_lower((buf.add(usize(1))).*) == u8(0x61)), {
-      if((_to_lower((buf.add(usize(2))).*) == u8(0x76))
-      && (_to_lower((buf.add(usize(3))).*) == u8(0x61)), {
-        if((_to_lower((buf.add(usize(4))).*) == u8(0x73))
-        && (_to_lower((buf.add(usize(5))).*) == u8(0x63)), {
-          if((_to_lower((buf.add(usize(6))).*) == u8(0x72))
-          && (_to_lower((buf.add(usize(7))).*) == u8(0x69)), {
-            if((_to_lower((buf.add(usize(8))).*) == u8(0x70))
-            && (_to_lower((buf.add(usize(9))).*) == u8(0x74)), {
+    if((_to_lower(unsafe((buf.add(usize(0))).*)) == u8(0x6A))
+    && (_to_lower(unsafe((buf.add(usize(1))).*)) == u8(0x61)), {
+      if((_to_lower(unsafe((buf.add(usize(2))).*)) == u8(0x76))
+      && (_to_lower(unsafe((buf.add(usize(3))).*)) == u8(0x61)), {
+        if((_to_lower(unsafe((buf.add(usize(4))).*)) == u8(0x73))
+        && (_to_lower(unsafe((buf.add(usize(5))).*)) == u8(0x63)), {
+          if((_to_lower(unsafe((buf.add(usize(6))).*)) == u8(0x72))
+          && (_to_lower(unsafe((buf.add(usize(7))).*)) == u8(0x69)), {
+            if((_to_lower(unsafe((buf.add(usize(8))).*)) == u8(0x70))
+            && (_to_lower(unsafe((buf.add(usize(9))).*)) == u8(0x74)), {
               return(false);
             });
           });
@@ -77,14 +77,14 @@ _check_protocol :: (fn(buf : *u8, buf_len : i32) -> bool)({
 
   // vbscript: (8 chars)
   if(colon_pos == i32(8), {
-    if((_to_lower((buf.add(usize(0))).*) == u8(0x76))
-    && (_to_lower((buf.add(usize(1))).*) == u8(0x62)), {
-      if((_to_lower((buf.add(usize(2))).*) == u8(0x73))
-      && (_to_lower((buf.add(usize(3))).*) == u8(0x63)), {
-        if((_to_lower((buf.add(usize(4))).*) == u8(0x72))
-        && (_to_lower((buf.add(usize(5))).*) == u8(0x69)), {
-          if((_to_lower((buf.add(usize(6))).*) == u8(0x70))
-          && (_to_lower((buf.add(usize(7))).*) == u8(0x74)), {
+    if((_to_lower(unsafe((buf.add(usize(0))).*)) == u8(0x76))
+    && (_to_lower(unsafe((buf.add(usize(1))).*)) == u8(0x62)), {
+      if((_to_lower(unsafe((buf.add(usize(2))).*)) == u8(0x73))
+      && (_to_lower(unsafe((buf.add(usize(3))).*)) == u8(0x63)), {
+        if((_to_lower(unsafe((buf.add(usize(4))).*)) == u8(0x72))
+        && (_to_lower(unsafe((buf.add(usize(5))).*)) == u8(0x69)), {
+          if((_to_lower(unsafe((buf.add(usize(6))).*)) == u8(0x70))
+          && (_to_lower(unsafe((buf.add(usize(7))).*)) == u8(0x74)), {
             return(false);
           });
         });
@@ -94,10 +94,10 @@ _check_protocol :: (fn(buf : *u8, buf_len : i32) -> bool)({
 
   // file: (4 chars)
   if(colon_pos == i32(4), {
-    if((_to_lower((buf.add(usize(0))).*) == u8(0x66))
-    && (_to_lower((buf.add(usize(1))).*) == u8(0x69)), {
-      if((_to_lower((buf.add(usize(2))).*) == u8(0x6C))
-      && (_to_lower((buf.add(usize(3))).*) == u8(0x65)), {
+    if((_to_lower(unsafe((buf.add(usize(0))).*)) == u8(0x66))
+    && (_to_lower(unsafe((buf.add(usize(1))).*)) == u8(0x69)), {
+      if((_to_lower(unsafe((buf.add(usize(2))).*)) == u8(0x6C))
+      && (_to_lower(unsafe((buf.add(usize(3))).*)) == u8(0x65)), {
         return(false);
       });
     });
@@ -105,20 +105,20 @@ _check_protocol :: (fn(buf : *u8, buf_len : i32) -> bool)({
 
   // data: (4 chars) — block unless data:image/(gif|png|jpeg|webp);
   if(colon_pos == i32(4), {
-    if((_to_lower((buf.add(usize(0))).*) == u8(0x64))
-    && (_to_lower((buf.add(usize(1))).*) == u8(0x61)), {
-      if((_to_lower((buf.add(usize(2))).*) == u8(0x74))
-      && (_to_lower((buf.add(usize(3))).*) == u8(0x61)), {
+    if((_to_lower(unsafe((buf.add(usize(0))).*)) == u8(0x64))
+    && (_to_lower(unsafe((buf.add(usize(1))).*)) == u8(0x61)), {
+      if((_to_lower(unsafe((buf.add(usize(2))).*)) == u8(0x74))
+      && (_to_lower(unsafe((buf.add(usize(3))).*)) == u8(0x61)), {
         // markdown-it's GOOD_DATA_RE: /^data:image\/(gif|png|jpeg|webp);/.
         // data:image/ is 11 bytes, the shortest subtype 4 more
         if(buf_len >= i32(15), {
-          if((_to_lower((buf.add(usize(5))).*) == u8(0x69))
-          && (_to_lower((buf.add(usize(6))).*) == u8(0x6D)), {
-            if((_to_lower((buf.add(usize(7))).*) == u8(0x61))
-            && (_to_lower((buf.add(usize(8))).*) == u8(0x67)), {
-              if((_to_lower((buf.add(usize(9))).*) == u8(0x65))
-              && ((buf.add(usize(10))).* == u8(0x2F)), {
-                return(_good_data_type(buf.add(usize(11)), buf_len - i32(11)));
+          if((_to_lower(unsafe((buf.add(usize(5))).*)) == u8(0x69))
+          && (_to_lower(unsafe((buf.add(usize(6))).*)) == u8(0x6D)), {
+            if((_to_lower(unsafe((buf.add(usize(7))).*)) == u8(0x61))
+            && (_to_lower(unsafe((buf.add(usize(8))).*)) == u8(0x67)), {
+              if((_to_lower(unsafe((buf.add(usize(9))).*)) == u8(0x65))
+              && (unsafe((buf.add(usize(10))).*) == u8(0x2F)), {
+                return(unsafe(_good_data_type(buf.add(usize(11)), buf_len - i32(11))));
               });
             });
           });
@@ -134,20 +134,20 @@ _check_protocol :: (fn(buf : *u8, buf_len : i32) -> bool)({
 // The subtype after "data:image/": gif, png, jpeg or webp, then ';'. Case
 // is folded, like markdown-it's regex on the lowercased address.
 _good_data_type :: (fn(p : *u8, len : i32) -> bool)({
-  (b0 : u8) = _to_lower((p.add(usize(0))).*);
-  (p1 : u8) = _to_lower((p.add(usize(1))).*);
-  (p2 : u8) = _to_lower((p.add(usize(2))).*);
+  (b0 : u8) = _to_lower(unsafe((p.add(usize(0))).*));
+  (p1 : u8) = _to_lower(unsafe((p.add(usize(1))).*));
+  (p2 : u8) = _to_lower(unsafe((p.add(usize(2))).*));
   cond(
     // gif
-    (b0 == u8(0x67)) => ((len >= i32(4)) && (p1 == u8(0x69)) && (p2 == u8(0x66)) && ((p.add(usize(3))).* == u8(0x3B))),
+    (b0 == u8(0x67)) => ((len >= i32(4)) && (p1 == u8(0x69)) && (p2 == u8(0x66)) && (unsafe((p.add(usize(3))).*) == u8(0x3B))),
     // png
-    (b0 == u8(0x70)) => ((len >= i32(4)) && (p1 == u8(0x6E)) && (p2 == u8(0x67)) && ((p.add(usize(3))).* == u8(0x3B))),
+    (b0 == u8(0x70)) => ((len >= i32(4)) && (p1 == u8(0x6E)) && (p2 == u8(0x67)) && (unsafe((p.add(usize(3))).*) == u8(0x3B))),
     // jpeg
-    (b0 == u8(0x6A)) => ((len >= i32(5)) && (p1 == u8(0x70)) && (p2 == u8(0x65)) && (_to_lower((p.add(usize(3))).*) == u8(0x67)) && ((p.add(usize(4))).* == u8(0x3B))),
+    (b0 == u8(0x6A)) => ((len >= i32(5)) && (p1 == u8(0x70)) && (p2 == u8(0x65)) && (_to_lower(unsafe((p.add(usize(3))).*)) == u8(0x67)) && (unsafe((p.add(usize(4))).*) == u8(0x3B))),
     // webp
     (b0 == u8(0x77)) => cond(
       ((len < i32(5)) || (p1 != u8(0x65)) || (p2 != u8(0x62))) => false,
-      true => ((_to_lower((p.add(usize(3))).*) == u8(0x70)) && ((p.add(usize(4))).* == u8(0x3B)))
+      true => ((_to_lower(unsafe((p.add(usize(3))).*)) == u8(0x70)) && (unsafe((p.add(usize(4))).*) == u8(0x3B)))
     ),
     true => false
   )
@@ -160,7 +160,7 @@ _good_data_type :: (fn(p : *u8, len : i32) -> bool)({
 // prefix match, which this is.
 _check_svg_data_uri :: (fn(buf : *u8, buf_len : i32) -> bool)({
   (mut(i) : i32) = i32(0);
-  while((i < buf_len) && (((i32((buf.add(usize(i))).*) >= i32(0x09)) && (i32((buf.add(usize(i))).*) <= i32(0x0D))) || (i32((buf.add(usize(i))).*) == i32(0x20))), {
+  while((i < buf_len) && (((i32(unsafe((buf.add(usize(i))).*)) >= i32(0x09)) && (i32(unsafe((buf.add(usize(i))).*)) <= i32(0x0D))) || (i32(unsafe((buf.add(usize(i))).*)) == i32(0x20))), {
     i = (i + i32(1));
   });
 
@@ -172,8 +172,8 @@ _check_svg_data_uri :: (fn(buf : *u8, buf_len : i32) -> bool)({
   (mut(ok) : bool) = true;
   (pat_ptr : *u8) = (*u8)(_SVG_DATA_PREFIX);
   while((j < i32(18)) && ok, {
-    (c : u8) = (pat_ptr.add(usize(j))).*;
-    (b : u8) = (buf.add(usize(i + j))).*;
+    (c : u8) = unsafe((pat_ptr.add(usize(j))).*);
+    (b : u8) = unsafe((buf.add(usize(i + j))).*);
     // fold case on the ASCII letters, exactly like the /^…/i regex
     if(!((b == c) || ((b >= u8(0x41)) && (b <= u8(0x5A)) && ((b + u8(0x20)) == c))), {
       ok = false;
@@ -183,7 +183,7 @@ _check_svg_data_uri :: (fn(buf : *u8, buf_len : i32) -> bool)({
   if(!ok, {
     return(false);
   });
-  (sep : u8) = (buf.add(usize(i + i32(18)))).*;
+  (sep : u8) = unsafe((buf.add(usize(i + i32(18)))).*);
   (sep == u8(0x3B)) || (sep == u8(0x2C))
 });
 
@@ -197,33 +197,33 @@ validate_link_url :: (fn(src : *u8, start : i32, end_pos : i32, decoded : *Array
   });
 
   // Decode entities in the URL prefix (only need ~32 decoded bytes for protocol check)
-  decoded.*.clear();
+  unsafe(decoded.*.clear());
   (mut(i) : i32) = start;
   (max : i32) = cond(
     ((start + i32(64)) < end_pos) => (start + i32(64)),
     true => end_pos
   );
-  while((i < max) && (i32(decoded.*.len()) < i32(32)), {
-    (b : u8) = (src.add(usize(i))).*;
+  while((i < max) && (i32(unsafe(decoded.*.len())) < i32(32)), {
+    (b : u8) = unsafe((src.add(usize(i))).*);
     if(b == u8(0x26), {
-      (decoded_end : i32) = try_decode_entity(src, i, end_pos, decoded);
+      (decoded_end : i32) = unsafe(try_decode_entity(src, i, end_pos, decoded));
       if(decoded_end > i32(0), {
         i = decoded_end;
       }, {
-        _ := decoded.*.push(b);
+        _ := unsafe(decoded.*.push(b));
         i = (i + i32(1));
       });
     }, {
-      _ := decoded.*.push(b);
+      _ := unsafe(decoded.*.push(b));
       i = (i + i32(1));
     });
   });
 
   cond(
-    (decoded.*.len() == usize(0)) => true,
+    (unsafe(decoded.*.len()) == usize(0)) => true,
     true => cond(
-      _check_protocol(addr_of(decoded.*(usize(0))), i32(decoded.*.len())) => true,
-      allow_svg => _check_svg_data_uri(addr_of(decoded.*(usize(0))), i32(decoded.*.len())),
+      unsafe(_check_protocol(addr_of(decoded.*(usize(0))), i32(decoded.*.len()))) => true,
+      allow_svg => unsafe(_check_svg_data_uri(addr_of(decoded.*(usize(0))), i32(decoded.*.len()))),
       true => false
     )
   )
@@ -237,13 +237,13 @@ _parse_link_dest :: (fn(src : *u8, start : i32, max : i32) -> i32)({
     return(i32(0) - i32(1));
   });
 
-  (ch : i32) = i32((src.add(usize(pos))).*);
+  (ch : i32) = i32(unsafe((src.add(usize(pos))).*));
   if(ch == i32(0x3C), {
     // <...> form
     pos = (pos + i32(1));
     (mut(found) : bool) = false;
     while((pos < max) && !found, {
-      (c : i32) = i32((src.add(usize(pos))).*);
+      (c : i32) = i32(unsafe((src.add(usize(pos))).*));
       if((c == i32(0x0A)) || (c == i32(0x3C)), {
         return(i32(0) - i32(1));
       });
@@ -268,7 +268,7 @@ _parse_link_dest :: (fn(src : *u8, start : i32, max : i32) -> i32)({
     (mut(level) : i32) = i32(0);
     (mut(done) : bool) = false;
     while((pos < max) && !done, {
-      (c : i32) = i32((src.add(usize(pos))).*);
+      (c : i32) = i32(unsafe((src.add(usize(pos))).*));
       if(is_space(c) || (c == i32(0x0A)), {
         done = true;
       }, {
@@ -287,7 +287,7 @@ _parse_link_dest :: (fn(src : *u8, start : i32, max : i32) -> i32)({
           }, {
             if(c == i32(0x5C), {
               // Don't let backslash escape spaces in link destinations
-              if(((pos + i32(1)) < max) && (i32((src.add(usize(pos + i32(1)))).*) == i32(0x20)), {
+              if(((pos + i32(1)) < max) && (i32(unsafe((src.add(usize(pos + i32(1)))).*)) == i32(0x20)), {
                 done = true;
               }, {
                 pos = (pos + i32(1));
@@ -318,7 +318,7 @@ _parse_link_title :: (fn(src : *u8, start : i32, max : i32) -> i32)({
     return(i32(0) - i32(1));
   });
 
-  (marker : i32) = i32((src.add(usize(pos))).*);
+  (marker : i32) = i32(unsafe((src.add(usize(pos))).*));
   if((marker != i32(0x22)) && ((marker != i32(0x27)) && (marker != i32(0x28))), {
     return(i32(0) - i32(1));
   });
@@ -331,7 +331,7 @@ _parse_link_title :: (fn(src : *u8, start : i32, max : i32) -> i32)({
   pos = (pos + i32(1));
   (mut(found) : bool) = false;
   while((pos < max) && !found, {
-    (c : i32) = i32((src.add(usize(pos))).*);
+    (c : i32) = i32(unsafe((src.add(usize(pos))).*));
     if(c == close_marker, {
       found = true;
     }, {
@@ -356,7 +356,7 @@ _find_close_bracket :: (fn(src : *u8, start : i32, max : i32) -> i32)({
   (mut(pos) : i32) = start;
   (mut(level) : i32) = i32(1);
   while((pos < max) && (level > i32(0)), {
-    (c : i32) = i32((src.add(usize(pos))).*);
+    (c : i32) = i32(unsafe((src.add(usize(pos))).*));
     if(c == i32(0x5C), {
       pos = (pos + i32(2));
     }, {
@@ -385,7 +385,7 @@ _normalize_label :: (fn(src : *u8, start : i32, end : i32) -> String)({
   (mut(last_was_space) : bool) = true;
 
   while(p < end, {
-    (b : u8) = (src.add(usize(p))).*;
+    (b : u8) = unsafe((src.add(usize(p))).*);
     (ch_byte : i32) = i32(b);
     if(is_space(ch_byte) || (ch_byte == i32(0x0A)), {
       if(!last_was_space, {
@@ -402,21 +402,21 @@ _normalize_label :: (fn(src : *u8, start : i32, end : i32) -> String)({
         cp = ch_byte;
       }, if((ch_byte >= i32(0xC0)) && (ch_byte < i32(0xE0)), {
         if((p + i32(1)) < end, {
-          cp = (((ch_byte - i32(0xC0)) * i32(64)) + (i32((src.add(usize(p + i32(1)))).*) - i32(0x80)));
+          cp = (((ch_byte - i32(0xC0)) * i32(64)) + (i32(unsafe((src.add(usize(p + i32(1)))).*)) - i32(0x80)));
           bytes_consumed = i32(2);
         }, {
           cp = ch_byte;
         });
       }, if((ch_byte >= i32(0xE0)) && (ch_byte < i32(0xF0)), {
         if((p + i32(2)) < end, {
-          cp = (((ch_byte - i32(0xE0)) * i32(4096)) + ((i32((src.add(usize(p + i32(1)))).*) - i32(0x80)) * i32(64)) + (i32((src.add(usize(p + i32(2)))).*) - i32(0x80)));
+          cp = (((ch_byte - i32(0xE0)) * i32(4096)) + ((i32(unsafe((src.add(usize(p + i32(1)))).*)) - i32(0x80)) * i32(64)) + (i32(unsafe((src.add(usize(p + i32(2)))).*)) - i32(0x80)));
           bytes_consumed = i32(3);
         }, {
           cp = ch_byte;
         });
       }, if((ch_byte >= i32(0xF0)) && (ch_byte < i32(0xF8)), {
         if((p + i32(3)) < end, {
-          cp = (((ch_byte - i32(0xF0)) * i32(262144)) + ((i32((src.add(usize(p + i32(1)))).*) - i32(0x80)) * i32(4096)) + ((i32((src.add(usize(p + i32(2)))).*) - i32(0x80)) * i32(64)) + (i32((src.add(usize(p + i32(3)))).*) - i32(0x80)));
+          cp = (((ch_byte - i32(0xF0)) * i32(262144)) + ((i32(unsafe((src.add(usize(p + i32(1)))).*)) - i32(0x80)) * i32(4096)) + ((i32(unsafe((src.add(usize(p + i32(2)))).*)) - i32(0x80)) * i32(64)) + (i32(unsafe((src.add(usize(p + i32(3)))).*)) - i32(0x80)));
           bytes_consumed = i32(4);
         }, {
           cp = ch_byte;
@@ -513,7 +513,7 @@ _resolve_scoped_emphasis :: (fn(state : *InlineState, start_idx : i32, end_idx :
   (mut(closer_idx) : i32) = start_idx;
 
   while(closer_idx < end_idx, {
-    (mut(closer) : Delimiter) = state.*.delimiters(usize(closer_idx));
+    (mut(closer) : Delimiter) = unsafe(state.*.delimiters(usize(closer_idx)));
     (is_em_marker : bool) = ((i32(closer.marker) == i32(0x2A)) || (i32(closer.marker) == i32(0x5F)));
     (is_strike : bool) = (i32(closer.marker) == i32(0x7E));
     (is_mark : bool) = (i32(closer.marker) == i32(0x3D));
@@ -526,7 +526,7 @@ _resolve_scoped_emphasis :: (fn(state : *InlineState, start_idx : i32, end_idx :
 
         // Only search back to start_idx — don't cross link scope boundary
         while((opener_idx >= start_idx) && !found, {
-          (opener : Delimiter) = state.*.delimiters(usize(opener_idx));
+          (opener : Delimiter) = unsafe(state.*.delimiters(usize(opener_idx)));
           if((opener.marker == closer.marker) && (opener.open && (opener.length > i32(0))), {
             (mut(skip) : bool) = false;
             if(is_em_marker, {
@@ -551,7 +551,7 @@ _resolve_scoped_emphasis :: (fn(state : *InlineState, start_idx : i32, end_idx :
         });
 
         if(found, {
-          (opener : Delimiter) = state.*.delimiters(usize(opener_idx));
+          (opener : Delimiter) = unsafe(state.*.delimiters(usize(opener_idx)));
           (consume_n : i32) = cond(
             (is_strike || is_mark) => i32(2),
             ((opener.length >= i32(2)) && (closer.length >= i32(2))) => i32(2),
@@ -564,91 +564,103 @@ _resolve_scoped_emphasis :: (fn(state : *InlineState, start_idx : i32, end_idx :
             true => i32(1)
           );
 
-          _ := state.*.resolved_pairs.push(
-            EmphasisPair(
-              opener_tok : opener.token_idx,
-              closer_tok : closer.token_idx,
-              consume : consume_n,
-              pair_type : pt
+          _ := unsafe(
+            state.*.resolved_pairs.push(
+              EmphasisPair(
+                opener_tok : opener.token_idx,
+                closer_tok : closer.token_idx,
+                consume : consume_n,
+                pair_type : pt
+              )
             )
           );
 
           // Shrink opener text token from end
-          (otok : InlineToken) = state.*.tokens(usize(opener.token_idx));
-          addr_of(state.*.tokens(usize(opener.token_idx))).* = InlineToken(
-            type_name : otok.type_name,
-            start : otok.start,
-            end : (otok.end - consume_n),
-            nesting : otok.nesting,
-            level : otok.level,
-            info_start : otok.info_start,
-            info_end : otok.info_end,
-            title_start : otok.title_start,
-            title_end : otok.title_end,
-            markup_char : otok.markup_char,
-            markup_len : otok.markup_len,
-            content_idx : otok.content_idx,
-            href_idx : otok.href_idx,
-            title_idx : otok.title_idx,
-            block : otok.block,
-            hidden : otok.hidden
+          (otok : InlineToken) = unsafe(state.*.tokens(usize(opener.token_idx)));
+          unsafe(
+            addr_of(state.*.tokens(usize(opener.token_idx))).* = InlineToken(
+              type_name : otok.type_name,
+              start : otok.start,
+              end : (otok.end - consume_n),
+              nesting : otok.nesting,
+              level : otok.level,
+              info_start : otok.info_start,
+              info_end : otok.info_end,
+              title_start : otok.title_start,
+              title_end : otok.title_end,
+              markup_char : otok.markup_char,
+              markup_len : otok.markup_len,
+              content_idx : otok.content_idx,
+              href_idx : otok.href_idx,
+              title_idx : otok.title_idx,
+              block : otok.block,
+              hidden : otok.hidden
+            )
           );
 
           // Shrink closer text token from start
-          (ctok : InlineToken) = state.*.tokens(usize(closer.token_idx));
-          addr_of(state.*.tokens(usize(closer.token_idx))).* = InlineToken(
-            type_name : ctok.type_name,
-            start : (ctok.start + consume_n),
-            end : ctok.end,
-            nesting : ctok.nesting,
-            level : ctok.level,
-            info_start : ctok.info_start,
-            info_end : ctok.info_end,
-            title_start : ctok.title_start,
-            title_end : ctok.title_end,
-            markup_char : ctok.markup_char,
-            markup_len : ctok.markup_len,
-            content_idx : ctok.content_idx,
-            href_idx : ctok.href_idx,
-            title_idx : ctok.title_idx,
-            block : ctok.block,
-            hidden : ctok.hidden
+          (ctok : InlineToken) = unsafe(state.*.tokens(usize(closer.token_idx)));
+          unsafe(
+            addr_of(state.*.tokens(usize(closer.token_idx))).* = InlineToken(
+              type_name : ctok.type_name,
+              start : (ctok.start + consume_n),
+              end : ctok.end,
+              nesting : ctok.nesting,
+              level : ctok.level,
+              info_start : ctok.info_start,
+              info_end : ctok.info_end,
+              title_start : ctok.title_start,
+              title_end : ctok.title_end,
+              markup_char : ctok.markup_char,
+              markup_len : ctok.markup_len,
+              content_idx : ctok.content_idx,
+              href_idx : ctok.href_idx,
+              title_idx : ctok.title_idx,
+              block : ctok.block,
+              hidden : ctok.hidden
+            )
           );
 
           // Update delimiter lengths
-          addr_of(state.*.delimiters(usize(opener_idx))).* = Delimiter(
-            marker : opener.marker,
-            length : (opener.length - consume_n),
-            token_idx : opener.token_idx,
-            end : closer_idx,
-            jump : i32(0),
-            open : opener.open,
-            close : opener.close
+          unsafe(
+            addr_of(state.*.delimiters(usize(opener_idx))).* = Delimiter(
+              marker : opener.marker,
+              length : (opener.length - consume_n),
+              token_idx : opener.token_idx,
+              end : closer_idx,
+              jump : i32(0),
+              open : opener.open,
+              close : opener.close
+            )
           );
           (new_closer_len : i32) = (closer.length - consume_n);
-          addr_of(state.*.delimiters(usize(closer_idx))).* = Delimiter(
-            marker : closer.marker,
-            length : new_closer_len,
-            token_idx : closer.token_idx,
-            end : opener_idx,
-            jump : i32(0),
-            open : closer.open,
-            close : closer.close
+          unsafe(
+            addr_of(state.*.delimiters(usize(closer_idx))).* = Delimiter(
+              marker : closer.marker,
+              length : new_closer_len,
+              token_idx : closer.token_idx,
+              end : opener_idx,
+              jump : i32(0),
+              open : closer.open,
+              close : closer.close
+            )
           );
-          closer = state.*.delimiters(usize(closer_idx));
+          closer = unsafe(state.*.delimiters(usize(closer_idx)));
 
           // Clear delimiters between opener and closer
           (mut(mid) : i32) = (opener_idx + i32(1));
           while(mid < closer_idx, {
-            (d : Delimiter) = state.*.delimiters(usize(mid));
-            addr_of(state.*.delimiters(usize(mid))).* = Delimiter(
-              marker : d.marker,
-              length : i32(0),
-              token_idx : d.token_idx,
-              end : (i32(0) - i32(1)),
-              jump : i32(0),
-              open : false,
-              close : false
+            (d : Delimiter) = unsafe(state.*.delimiters(usize(mid)));
+            unsafe(
+              addr_of(state.*.delimiters(usize(mid))).* = Delimiter(
+                marker : d.marker,
+                length : i32(0),
+                token_idx : d.token_idx,
+                end : (i32(0) - i32(1)),
+                jump : i32(0),
+                open : false,
+                close : false
+              )
             );
             mid = (mid + i32(1));
           });
@@ -668,16 +680,16 @@ _resolve_scoped_emphasis :: (fn(state : *InlineState, start_idx : i32, end_idx :
 // The inline parser continues parsing content after the bracket,
 // so emphasis/code/etc inside will be properly tokenized.
 inline_link_open :: (fn(state : *InlineState) -> bool)({
-  (pos : i32) = state.*.pos;
-  (max : i32) = state.*.pos_max;
+  (pos : i32) = unsafe(state.*.pos);
+  (max : i32) = unsafe(state.*.pos_max);
 
-  (ch : i32) = i32((state.*.src_ptr.add(usize(pos))).*);
+  (ch : i32) = i32(unsafe((state.*.src_ptr.add(usize(pos))).*));
 
   (mut(is_image) : bool) = false;
   (mut(bracket_pos) : i32) = pos;
   if(ch == i32(0x21), {
     if((pos + i32(1)) < max, {
-      if(i32((state.*.src_ptr.add(usize(pos + i32(1)))).*) == i32(0x5B), {
+      if(i32(unsafe((state.*.src_ptr.add(usize(pos + i32(1)))).*)) == i32(0x5B), {
         is_image = true;
         bracket_pos = (pos + i32(2));
       }, {
@@ -692,7 +704,7 @@ inline_link_open :: (fn(state : *InlineState) -> bool)({
       // nest inside links (but images can nest inside links) —
       // issues/fixed/2026-10-18-an-empty-struct-literal-is-accepted-where-unit-is-expected.md
       // (in the Yo compiler): a brace group without a semicolon is a record.
-      if((state.*.link_level > i32(0)) && !is_image, ());
+      if((unsafe(state.*.link_level) > i32(0)) && !is_image, ());
       bracket_pos = (pos + i32(1));
     }, {
       return(false);
@@ -700,73 +712,77 @@ inline_link_open :: (fn(state : *InlineState) -> bool)({
   });
 
   // Flush pending text
-  state.*.push_pending();
+  unsafe(state.*.push_pending());
 
   // Record token index for the [ marker (we emit a placeholder text token)
-  (tok_idx : i32) = i32(state.*.tokens.len());
+  (tok_idx : i32) = i32(unsafe(state.*.tokens.len()));
   if(is_image, {
-    _ := state.*.tokens.push(InlineToken.text(pos, pos + i32(2), state.*.level));
+    _ := unsafe(state.*.tokens.push(InlineToken.text(pos, pos + i32(2), state.*.level)));
   }, {
-    _ := state.*.tokens.push(InlineToken.text(pos, pos + i32(1), state.*.level));
+    _ := unsafe(state.*.tokens.push(InlineToken.text(pos, pos + i32(1), state.*.level)));
   });
 
   // Push link marker
-  _ := state.*.link_markers.push(
-    LinkMarker(
-      pos : bracket_pos,
-      token_idx : tok_idx,
-      is_image : is_image,
-      active : true,
-      delimiters_count : i32(state.*.delimiters.len())
+  _ := unsafe(
+    state.*.link_markers.push(
+      LinkMarker(
+        pos : bracket_pos,
+        token_idx : tok_idx,
+        is_image : is_image,
+        active : true,
+        delimiters_count : i32(state.*.delimiters.len())
+      )
     )
   );
 
-  state.*.pos = bracket_pos;
-  state.*.pending_start = state.*.pos;
-  state.*.pending_end = state.*.pos;
+  unsafe(state.*.pos = bracket_pos);
+  unsafe(state.*.pending_start = state.*.pos);
+  unsafe(state.*.pending_end = state.*.pos);
   true
 });
 
 // Phase 2: When ] is encountered, try to resolve as link/image.
 // Scans backward in link_markers for a matching [.
 inline_link_close :: (fn(state : *InlineState) -> bool)({
-  (pos : i32) = state.*.pos;
-  (max : i32) = state.*.pos_max;
+  (pos : i32) = unsafe(state.*.pos);
+  (max : i32) = unsafe(state.*.pos_max);
 
-  if(i32((state.*.src_ptr.add(usize(pos))).*) != i32(0x5D), {
+  if(i32(unsafe((state.*.src_ptr.add(usize(pos))).*)) != i32(0x5D), {
     return(false);
   });
 
   // Find last active link marker, but handle inactive markers specially
   // when inside an image context (active image marker exists before them).
-  (mut(marker_idx) : i32) = (i32(state.*.link_markers.len()) - i32(1));
+  (mut(marker_idx) : i32) = (i32(unsafe(state.*.link_markers.len())) - i32(1));
   if(marker_idx < i32(0), {
     return(false);
   });
 
-  if(!state.*.link_markers(usize(marker_idx)).active, {
+  if(!unsafe(state.*.link_markers(usize(marker_idx)).active), {
     // Last marker is inactive. Check if there's an active image marker before it.
     // If yes, consume this inactive marker as text (so the image can match
     // the correct outer ]). If no, skip it and search for an active marker.
     (mut(has_earlier_image) : bool) = false;
     (mut(j) : i32) = i32(0);
     while((j < marker_idx) && !has_earlier_image, {
-      if(state.*.link_markers(usize(j)).is_image && state.*.link_markers(usize(j)).active, {
-        has_earlier_image = true;
-      });
+      unsafe(
+        if(state.*.link_markers(usize(j)).is_image && state.*.link_markers(usize(j)).active, {
+          has_earlier_image = true;
+        })
+      );
       j = (j + i32(1));
     });
 
     if(has_earlier_image, {
       // Inside image context: consume inactive marker as text bracket close
-      state.*.link_markers.truncate(usize(marker_idx));
+      unsafe(state.*.link_markers.truncate(usize(marker_idx)));
       return(false);
     }, {
       // Normal case: skip inactive markers and search for active one
       marker_idx = (marker_idx - i32(1));
       (mut(found_marker) : bool) = false;
       while((marker_idx >= i32(0)) && !found_marker, {
-        if(state.*.link_markers(usize(marker_idx)).active, {
+        if(unsafe(state.*.link_markers(usize(marker_idx)).active), {
           found_marker = true;
         }, {
           marker_idx = (marker_idx - i32(1));
@@ -778,7 +794,7 @@ inline_link_close :: (fn(state : *InlineState) -> bool)({
     });
   });
 
-  (marker : LinkMarker) = state.*.link_markers(usize(marker_idx));
+  (marker : LinkMarker) = unsafe(state.*.link_markers(usize(marker_idx)));
   (is_image : bool) = marker.is_image;
 
   (after_close : i32) = (pos + i32(1));
@@ -795,20 +811,20 @@ inline_link_close :: (fn(state : *InlineState) -> bool)({
   (mut(ref_title) : String) = ``;
   (mut(is_ref) : bool) = false;
 
-  if((after_close < max) && (i32((state.*.src_ptr.add(usize(after_close))).*) == i32(0x28)), {
+  if((after_close < max) && (i32(unsafe((state.*.src_ptr.add(usize(after_close))).*)) == i32(0x28)), {
     // Inline link: [text](url "title")
     (mut(p) : i32) = (after_close + i32(1));
 
     // Skip whitespace (spaces, tabs, newlines)
-    while((p < max) && (is_space(i32((state.*.src_ptr.add(usize(p))).*)) || (i32((state.*.src_ptr.add(usize(p))).*) == i32(0x0A))), {
+    while((p < max) && (is_space(i32(unsafe((state.*.src_ptr.add(usize(p))).*))) || (i32(unsafe((state.*.src_ptr.add(usize(p))).*)) == i32(0x0A))), {
       p = (p + i32(1));
     });
 
     // Parse destination
     (dest_start : i32) = p;
-    (dest_result : i32) = _parse_link_dest(state.*.src_ptr, p, max);
+    (dest_result : i32) = unsafe(_parse_link_dest(state.*.src_ptr, p, max));
     if(dest_result >= i32(0), {
-      if(i32((state.*.src_ptr.add(usize(dest_start))).*) == i32(0x3C), {
+      if(i32(unsafe((state.*.src_ptr.add(usize(dest_start))).*)) == i32(0x3C), {
         href_start = (dest_start + i32(1));
         href_end = (dest_result - i32(1));
       }, {
@@ -819,13 +835,13 @@ inline_link_close :: (fn(state : *InlineState) -> bool)({
 
       // Skip whitespace (spaces, tabs, newlines)
       (saved_p : i32) = p;
-      while((p < max) && (is_space(i32((state.*.src_ptr.add(usize(p))).*)) || (i32((state.*.src_ptr.add(usize(p))).*) == i32(0x0A))), {
+      while((p < max) && (is_space(i32(unsafe((state.*.src_ptr.add(usize(p))).*))) || (i32(unsafe((state.*.src_ptr.add(usize(p))).*)) == i32(0x0A))), {
         p = (p + i32(1));
       });
 
       // Try parse title
       if(p != saved_p, {
-        (title_result : i32) = _parse_link_title(state.*.src_ptr, p, max);
+        (title_result : i32) = unsafe(_parse_link_title(state.*.src_ptr, p, max));
         if(title_result >= i32(0), {
           title_start = (p + i32(1));
           title_end = (title_result - i32(1));
@@ -834,11 +850,11 @@ inline_link_close :: (fn(state : *InlineState) -> bool)({
       });
 
       // Skip trailing whitespace
-      while((p < max) && (is_space(i32((state.*.src_ptr.add(usize(p))).*)) || (i32((state.*.src_ptr.add(usize(p))).*) == i32(0x0A))), {
+      while((p < max) && (is_space(i32(unsafe((state.*.src_ptr.add(usize(p))).*))) || (i32(unsafe((state.*.src_ptr.add(usize(p))).*)) == i32(0x0A))), {
         p = (p + i32(1));
       });
 
-      if((p < max) && (i32((state.*.src_ptr.add(usize(p))).*) == i32(0x29)), {
+      if((p < max) && (i32(unsafe((state.*.src_ptr.add(usize(p))).*)) == i32(0x29)), {
         link_end = (p + i32(1));
       });
     });
@@ -848,9 +864,9 @@ inline_link_close :: (fn(state : *InlineState) -> bool)({
     // Try reference: [text][label], [text][], [text]
     (mut(ref_start) : i32) = (i32(0) - i32(1));
     (mut(ref_end) : i32) = (i32(0) - i32(1));
-    if((after_close < max) && (i32((state.*.src_ptr.add(usize(after_close))).*) == i32(0x5B)), {
+    if((after_close < max) && (i32(unsafe((state.*.src_ptr.add(usize(after_close))).*)) == i32(0x5B)), {
       (label_start : i32) = (after_close + i32(1));
-      (label_end_pos : i32) = _find_close_bracket(state.*.src_ptr, label_start, max);
+      (label_end_pos : i32) = unsafe(_find_close_bracket(state.*.src_ptr, label_start, max));
       if(label_end_pos >= i32(0), {
         if(label_end_pos > label_start, {
           ref_start = label_start;
@@ -870,13 +886,13 @@ inline_link_close :: (fn(state : *InlineState) -> bool)({
     });
 
     if(ref_start >= i32(0), {
-      (label : String) = _normalize_label(state.*.src_ptr, ref_start, ref_end);
+      (label : String) = unsafe(_normalize_label(state.*.src_ptr, ref_start, ref_end));
       if(label.len() > usize(0), {
         // `Reference` holds `String`s, which are move-only, so read the two
         // fields in place through the map's index and clone them out.
-        if(state.*.env.*.references.contains_key(&label), {
-          ref_href = state.*.env.*.references(label.clone()).href.clone();
-          ref_title = state.*.env.*.references(label.clone()).title.clone();
+        if(unsafe(state.*.env.*.references.contains_key(&label)), {
+          ref_href = unsafe(state.*.env.*.references(label.clone()).href.clone());
+          ref_title = unsafe(state.*.env.*.references(label.clone()).title.clone());
           is_ref = true;
         });
       });
@@ -884,30 +900,30 @@ inline_link_close :: (fn(state : *InlineState) -> bool)({
 
     if(!is_ref, {
       // Could not resolve — deactivate this marker
-      addr_of(state.*.link_markers(usize(marker_idx))).*.active = false;
+      unsafe(addr_of(state.*.link_markers(usize(marker_idx))).*.active = false);
       return(false);
     });
   });
 
   if(!is_ref, {
-    if(!validate_link_url(state.*.src_ptr, href_start, href_end, addr_of(state.*._validate_buf), state.*.options.*.allow_svg_data_uri), {
-      addr_of(state.*.link_markers(usize(marker_idx))).*.active = false;
+    if(!unsafe(validate_link_url(state.*.src_ptr, href_start, href_end, addr_of(state.*._validate_buf), state.*.options.*.allow_svg_data_uri)), {
+      unsafe(addr_of(state.*.link_markers(usize(marker_idx))).*.active = false);
       return(false);
     });
   });
 
   // === Link matched! ===
   // Flush pending text before ]
-  state.*.push_pending();
+  unsafe(state.*.push_pending());
 
   // Process emphasis delimiters that were inside the link text.
   // Resolve pairs scoped to [delim_start, current_len) so emphasis
   // can't cross link boundaries, then truncate delimiters.
   (delim_start : i32) = marker.delimiters_count;
-  (delim_end : i32) = i32(state.*.delimiters.len());
+  (delim_end : i32) = i32(unsafe(state.*.delimiters.len()));
   if(delim_end > delim_start, {
-    _resolve_scoped_emphasis(state, delim_start, delim_end);
-    state.*.delimiters.truncate(usize(delim_start));
+    unsafe(_resolve_scoped_emphasis(state, delim_start, delim_end));
+    unsafe(state.*.delimiters.truncate(usize(delim_start)));
   });
 
   (open_token_idx : i32) = marker.token_idx;
@@ -919,47 +935,51 @@ inline_link_close :: (fn(state : *InlineState) -> bool)({
   );
 
   if(is_ref, {
-    (tok_ptr : *InlineToken) = addr_of(state.*.tokens(usize(open_token_idx)));
-    tok_ptr.* = InlineToken(
-      type_name : open_type,
-      start : i32(0),
-      end : i32(0),
-      nesting : i32(1),
-      level : state.*.level,
-      // An image's raw label — the alt text as written, which the html5
-      // embed uses as the media description
-      info_start : cond(is_image => marker.pos, true => i32(0)),
-      info_end : cond(is_image => pos, true => i32(0)),
-      title_start : i32(0),
-      title_end : i32(0),
-      markup_char : u8(0),
-      markup_len : u8(0),
-      content_idx : (i32(0) - i32(1)),
-      href_idx : state.*.store_string(&ref_href),
-      title_idx : state.*.store_string(&ref_title),
-      block : false,
-      hidden : false
+    (tok_ptr : *InlineToken) = unsafe(addr_of(state.*.tokens(usize(open_token_idx))));
+    unsafe(
+      tok_ptr.* = InlineToken(
+        type_name : open_type,
+        start : i32(0),
+        end : i32(0),
+        nesting : i32(1),
+        level : state.*.level,
+        // An image's raw label — the alt text as written, which the html5
+        // embed uses as the media description
+        info_start : cond(is_image => marker.pos, true => i32(0)),
+        info_end : cond(is_image => pos, true => i32(0)),
+        title_start : i32(0),
+        title_end : i32(0),
+        markup_char : u8(0),
+        markup_len : u8(0),
+        content_idx : (i32(0) - i32(1)),
+        href_idx : state.*.store_string(&ref_href),
+        title_idx : state.*.store_string(&ref_title),
+        block : false,
+        hidden : false
+      )
     );
   }, {
-    (tok_ptr : *InlineToken) = addr_of(state.*.tokens(usize(open_token_idx)));
-    tok_ptr.* = InlineToken(
-      type_name : open_type,
-      start : href_start,
-      end : href_end,
-      nesting : i32(1),
-      level : state.*.level,
-      // An image's raw label (see above)
-      info_start : cond(is_image => marker.pos, true => i32(0)),
-      info_end : cond(is_image => pos, true => i32(0)),
-      title_start : title_start,
-      title_end : title_end,
-      markup_char : u8(0),
-      markup_len : u8(0),
-      content_idx : (i32(0) - i32(1)),
-      href_idx : (i32(0) - i32(1)),
-      title_idx : (i32(0) - i32(1)),
-      block : false,
-      hidden : false
+    (tok_ptr : *InlineToken) = unsafe(addr_of(state.*.tokens(usize(open_token_idx))));
+    unsafe(
+      tok_ptr.* = InlineToken(
+        type_name : open_type,
+        start : href_start,
+        end : href_end,
+        nesting : i32(1),
+        level : state.*.level,
+        // An image's raw label (see above)
+        info_start : cond(is_image => marker.pos, true => i32(0)),
+        info_end : cond(is_image => pos, true => i32(0)),
+        title_start : title_start,
+        title_end : title_end,
+        markup_char : u8(0),
+        markup_len : u8(0),
+        content_idx : (i32(0) - i32(1)),
+        href_idx : (i32(0) - i32(1)),
+        title_idx : (i32(0) - i32(1)),
+        block : false,
+        hidden : false
+      )
     );
   });
 
@@ -968,14 +988,14 @@ inline_link_close :: (fn(state : *InlineState) -> bool)({
     is_image => .ImageClose,
     true => .LinkClose
   );
-  _ := state.*.tokens.push(InlineToken.simple(close_type, i32(0) - i32(1), state.*.level));
+  _ := unsafe(state.*.tokens.push(InlineToken.simple(close_type, i32(0) - i32(1), state.*.level)));
 
   // For non-image links, deactivate all earlier link markers (links can't nest)
   if(!is_image, {
     (mut(i) : i32) = i32(0);
     while(i < marker_idx, {
-      if(!state.*.link_markers(usize(i)).is_image, {
-        addr_of(state.*.link_markers(usize(i))).*.active = false;
+      if(!unsafe(state.*.link_markers(usize(i)).is_image), {
+        unsafe(addr_of(state.*.link_markers(usize(i))).*.active = false);
       });
       i = (i + i32(1));
     });
@@ -983,16 +1003,18 @@ inline_link_close :: (fn(state : *InlineState) -> bool)({
 
   // Remove this marker and all after it
   // (Simply truncate the markers list)
-  state.*.link_markers.truncate(usize(marker_idx));
+  unsafe(state.*.link_markers.truncate(usize(marker_idx)));
 
-  state.*.link_level = cond(
-    is_image => state.*.link_level,
-    true => (state.*.link_level + i32(1))
+  unsafe(
+    state.*.link_level = cond(
+      is_image => state.*.link_level,
+      true => (state.*.link_level + i32(1))
+    )
   );
 
-  state.*.pos = link_end;
-  state.*.pending_start = state.*.pos;
-  state.*.pending_end = state.*.pos;
+  unsafe(state.*.pos = link_end);
+  unsafe(state.*.pending_start = state.*.pos);
+  unsafe(state.*.pending_end = state.*.pos);
   true
 });
 

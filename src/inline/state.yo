@@ -146,29 +146,29 @@ _init_special_table :: (fn(with_hash : bool) -> *u8)({
   // 0x0A = newline, 0x21 = !, 0x23 = #, 0x24 = $, 0x26 = &, 0x2A = *
   // 0x3C = <, 0x3D = =, 0x5B = [, 0x5C = \, 0x5D = ]
   // 0x5E = ^, 0x5F = _, 0x60 = `, 0x7B = {, 0x7E = ~
-  (ptr.add(usize(0x0A))).* = u8(1);
-  (ptr.add(usize(0x21))).* = u8(1);
+  unsafe((ptr.add(usize(0x0A))).* = u8(1));
+  unsafe((ptr.add(usize(0x21))).* = u8(1));
   if(with_hash, {
-    (ptr.add(usize(0x23))).* = u8(1);
+    unsafe((ptr.add(usize(0x23))).* = u8(1));
   });
-  (ptr.add(usize(0x24))).* = u8(1);
-  (ptr.add(usize(0x26))).* = u8(1);
-  (ptr.add(usize(0x2A))).* = u8(1);
-  (ptr.add(usize(0x3A))).* = u8(1);
-  (ptr.add(usize(0x3C))).* = u8(1);
-  (ptr.add(usize(0x3D))).* = u8(1);
-  (ptr.add(usize(0x5B))).* = u8(1);
-  (ptr.add(usize(0x5C))).* = u8(1);
-  (ptr.add(usize(0x5D))).* = u8(1);
-  (ptr.add(usize(0x5E))).* = u8(1);
-  (ptr.add(usize(0x5F))).* = u8(1);
-  (ptr.add(usize(0x60))).* = u8(1);
-  (ptr.add(usize(0x7B))).* = u8(1);
-  (ptr.add(usize(0x7E))).* = u8(1);
+  unsafe((ptr.add(usize(0x24))).* = u8(1));
+  unsafe((ptr.add(usize(0x26))).* = u8(1));
+  unsafe((ptr.add(usize(0x2A))).* = u8(1));
+  unsafe((ptr.add(usize(0x3A))).* = u8(1));
+  unsafe((ptr.add(usize(0x3C))).* = u8(1));
+  unsafe((ptr.add(usize(0x3D))).* = u8(1));
+  unsafe((ptr.add(usize(0x5B))).* = u8(1));
+  unsafe((ptr.add(usize(0x5C))).* = u8(1));
+  unsafe((ptr.add(usize(0x5D))).* = u8(1));
+  unsafe((ptr.add(usize(0x5E))).* = u8(1));
+  unsafe((ptr.add(usize(0x5F))).* = u8(1));
+  unsafe((ptr.add(usize(0x60))).* = u8(1));
+  unsafe((ptr.add(usize(0x7B))).* = u8(1));
+  unsafe((ptr.add(usize(0x7E))).* = u8(1));
   // 2 = HTML-escape-only character (needs escaping but not inline dispatch)
   // " (0x22) and > (0x3E) — & and < are already marked as inline special (1)
-  (ptr.add(usize(0x22))).* = u8(2);
-  (ptr.add(usize(0x3E))).* = u8(2);
+  unsafe((ptr.add(usize(0x22))).* = u8(2));
+  unsafe((ptr.add(usize(0x3E))).* = u8(2));
   ptr
 });
 
@@ -243,9 +243,9 @@ _math_special_table :: (
   fn(options : *Options, bits0 : &mut u64, bits1 : &mut u64, bits2 : &mut u64, bits3 : &mut u64) -> ArrayList(u8)
 )({
   (mut(local) : ArrayList(u8)) = ArrayList(u8).with_capacity(usize(256));
-  local.extend_from_ptr(_get_special_table(options.*.enable_tag), usize(256));
-  _math_bits_mark(&options.*.math_block_delimiters, &mut local, bits0, bits1, bits2, bits3);
-  _math_bits_mark(&options.*.math_inline_delimiters, &mut local, bits0, bits1, bits2, bits3);
+  unsafe(local.extend_from_ptr(_get_special_table(options.*.enable_tag), usize(256)));
+  unsafe(_math_bits_mark(&options.*.math_block_delimiters, &mut local, bits0, bits1, bits2, bits3));
+  unsafe(_math_bits_mark(&options.*.math_inline_delimiters, &mut local, bits0, bits1, bits2, bits3));
   local
 });
 
@@ -339,13 +339,13 @@ impl(
   // Create a reusable state with pre-allocated buffers
   reusable : (fn(env : *Env, renderer : *HtmlRenderer, options : *Options) -> Self)({
     (mut(local_table) : ArrayList(u8)) = ArrayList(u8).new();
-    (mut(table_ptr) : *u8) = _get_special_table(options.*.enable_tag);
+    (mut(table_ptr) : *u8) = _get_special_table(unsafe(options.*.enable_tag));
     (mut(b0) : u64) = u64(0);
     (mut(b1) : u64) = u64(0);
     (mut(b2) : u64) = u64(0);
     (mut(b3) : u64) = u64(0);
-    if(options.*.enable_math, {
-      local_table = _math_special_table(options, &mut b0, &mut b1, &mut b2, &mut b3);
+    if(unsafe(options.*.enable_math), {
+      local_table = unsafe(_math_special_table(options, &mut b0, &mut b1, &mut b2, &mut b3));
       // The list moves into the state below; a move keeps the heap buffer, so
       // the pointer stays valid for the whole parse
       table_ptr = match(local_table.ptr(), .Some(p) => p, .None => (*u8)(""));
@@ -395,73 +395,77 @@ impl(
   }),
   // Store a string's bytes in _str_buf and return its index
   store_string : (fn(self : *Self, s : &String) -> i32)({
-    (idx : i32) = i32(self.*._str_offsets.len());
-    (start : i32) = i32(self.*._str_buf.len());
-    _ := self.*._str_offsets.push(start);
-    append_string(addr_of(self.*._str_buf), s);
+    (idx : i32) = i32(unsafe(self.*._str_offsets.len()));
+    (start : i32) = i32(unsafe(self.*._str_buf.len()));
+    _ := unsafe(self.*._str_offsets.push(start));
+    unsafe(append_string(addr_of(self.*._str_buf), s));
     idx
   }),
   // Get pointer to stored string bytes (zero-copy, no RC)
   stored_ptr : (fn(self : *Self, idx : i32) -> *u8)({
-    (offset : i32) = self.*._str_offsets(usize(idx));
-    match(
-      self.*._str_buf.ptr(),
-      .Some(p) => p.add(usize(offset)),
-      .None => (*u8)("")
+    (offset : i32) = unsafe(self.*._str_offsets(usize(idx)));
+    unsafe(
+      match(
+        self.*._str_buf.ptr(),
+        .Some(p) => p.add(usize(offset)),
+        .None => (*u8)("")
+      )
     )
   }),
   // Get length of stored string bytes
   stored_len : (fn(self : *Self, idx : i32) -> i32)({
-    (start : i32) = self.*._str_offsets(usize(idx));
+    (start : i32) = unsafe(self.*._str_offsets(usize(idx)));
     if(
-      (idx + i32(1)) < i32(self.*._str_offsets.len()),
-      self.*._str_offsets(usize(idx + i32(1))) - start,
-      i32(self.*._str_buf.len()) - start
+      (idx + i32(1)) < i32(unsafe(self.*._str_offsets.len())),
+      unsafe(self.*._str_offsets(usize(idx + i32(1)))) - start,
+      i32(unsafe(self.*._str_buf.len())) - start
     )
   }),
   // Reset for range-based (zero-copy) parsing. Clears lists but keeps allocated capacity.
   reset_for_ptr : (fn(self : *Self, ptr : *u8, len : i32) -> unit)({
-    self.*.tokens.clear();
-    self.*.delimiters.clear();
-    self.*.prev_delimiters.clear();
-    self.*.link_markers.clear();
-    self.*.resolved_pairs.clear();
-    self.*._str_buf.clear();
-    self.*._str_offsets.clear();
-    self.*.attr_pairs.clear();
-    self.*.attr_values.clear();
-    self.*.attr_cursor = i32(0);
-    self.*.src = .None;
-    self.*.src_ptr = ptr;
-    self.*.pos = i32(0);
-    self.*.pos_max = len;
-    self.*.level = i32(0);
-    self.*.pending_start = i32(0);
-    self.*.pending_end = i32(0);
-    self.*.link_level = i32(0);
-    self.*.cache = .None;
-    self.*.backticks = .None;
-    self.*.backticks_scanned = false;
+    unsafe(self.*.tokens.clear());
+    unsafe(self.*.delimiters.clear());
+    unsafe(self.*.prev_delimiters.clear());
+    unsafe(self.*.link_markers.clear());
+    unsafe(self.*.resolved_pairs.clear());
+    unsafe(self.*._str_buf.clear());
+    unsafe(self.*._str_offsets.clear());
+    unsafe(self.*.attr_pairs.clear());
+    unsafe(self.*.attr_values.clear());
+    unsafe(self.*.attr_cursor = i32(0));
+    unsafe(self.*.src = .None);
+    unsafe(self.*.src_ptr = ptr);
+    unsafe(self.*.pos = i32(0));
+    unsafe(self.*.pos_max = len);
+    unsafe(self.*.level = i32(0));
+    unsafe(self.*.pending_start = i32(0));
+    unsafe(self.*.pending_end = i32(0));
+    unsafe(self.*.link_level = i32(0));
+    unsafe(self.*.cache = .None);
+    unsafe(self.*.backticks = .None);
+    unsafe(self.*.backticks_scanned = false);
     // the state's own table while math is on: the custom delimiters' first
     // bytes are marked there, not in the shared table
-    self.*.special_table = match(
-      self.*._local_special_table.ptr(),
-      .Some(p) => p,
-      .None => _get_special_table(self.*.options.*.enable_tag)
+    unsafe(
+      self.*.special_table = match(
+        self.*._local_special_table.ptr(),
+        .Some(p) => p,
+        .None => _get_special_table(self.*.options.*.enable_tag)
+      )
     );
   }),
   // Reset for string-based parsing. Clears lists but keeps allocated capacity.
   reset_for_string : (fn(self : *Self, src : &String) -> unit)({
-    self.*.tokens.clear();
-    self.*.delimiters.clear();
-    self.*.prev_delimiters.clear();
-    self.*.link_markers.clear();
-    self.*.resolved_pairs.clear();
-    self.*._str_buf.clear();
-    self.*._str_offsets.clear();
-    self.*.attr_pairs.clear();
-    self.*.attr_values.clear();
-    self.*.attr_cursor = i32(0);
+    unsafe(self.*.tokens.clear());
+    unsafe(self.*.delimiters.clear());
+    unsafe(self.*.prev_delimiters.clear());
+    unsafe(self.*.link_markers.clear());
+    unsafe(self.*.resolved_pairs.clear());
+    unsafe(self.*._str_buf.clear());
+    unsafe(self.*._str_offsets.clear());
+    unsafe(self.*.attr_pairs.clear());
+    unsafe(self.*.attr_values.clear());
+    unsafe(self.*.attr_cursor = i32(0));
     (bytes : ArrayList(u8)) = string_bytes(src);
     (len : i32) = i32(bytes.len());
     (src_p : *u8) = match(
@@ -469,32 +473,32 @@ impl(
       .Some(p) => p,
       .None => (*u8)("")
     );
-    self.*.src = .Some(bytes);
-    self.*.src_ptr = src_p;
-    self.*.pos = i32(0);
-    self.*.pos_max = len;
-    self.*.level = i32(0);
-    self.*.pending_start = i32(0);
-    self.*.pending_end = i32(0);
-    self.*.link_level = i32(0);
-    self.*.cache = .None;
-    self.*.backticks = .None;
-    self.*.backticks_scanned = false;
+    unsafe(self.*.src = .Some(bytes));
+    unsafe(self.*.src_ptr = src_p);
+    unsafe(self.*.pos = i32(0));
+    unsafe(self.*.pos_max = len);
+    unsafe(self.*.level = i32(0));
+    unsafe(self.*.pending_start = i32(0));
+    unsafe(self.*.pending_end = i32(0));
+    unsafe(self.*.link_level = i32(0));
+    unsafe(self.*.cache = .None);
+    unsafe(self.*.backticks = .None);
+    unsafe(self.*.backticks_scanned = false);
   }),
   // Push pending text as a token if there's any accumulated
   push_pending : (fn(self : *Self) -> unit)({
-    if(self.*.pending_end > self.*.pending_start, {
-      (tok : InlineToken) = InlineToken.text(self.*.pending_start, self.*.pending_end, self.*.level);
-      _ := self.*.tokens.push(tok);
+    if(unsafe(self.*.pending_end) > unsafe(self.*.pending_start), {
+      (tok : InlineToken) = InlineToken.text(unsafe(self.*.pending_start), unsafe(self.*.pending_end), unsafe(self.*.level));
+      _ := unsafe(self.*.tokens.push(tok));
     });
-    self.*.pending_start = self.*.pos;
-    self.*.pending_end = self.*.pos;
+    unsafe(self.*.pending_start = self.*.pos);
+    unsafe(self.*.pending_end = self.*.pos);
   }),
   // Get byte at current position (or -1 if at end)
   char_at : (fn(self : *Self, pos : i32) -> i32)(
     cond(
-      ((pos < i32(0)) || (pos >= self.*.pos_max)) => (i32(0) - i32(1)),
-      true => i32((self.*.src_ptr.add(usize(pos))).*)
+      ((pos < i32(0)) || (pos >= unsafe(self.*.pos_max))) => (i32(0) - i32(1)),
+      true => i32(unsafe((self.*.src_ptr.add(usize(pos))).*))
     )
   )
 );

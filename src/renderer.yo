@@ -39,7 +39,7 @@ _memmove_inline :: (fn(s : *u8, dst_off : usize, src_off : usize, count : usize)
 // If `>` is found immediately, returns 1. If ` ` then attrs then `>`, returns N.
 // Returns 0 if no valid tag end found.
 _scan_tag_end :: (fn(s : *u8, pos : usize, limit : usize) -> usize)({
-  (ch : u8) = (s.add(pos)).*;
+  (ch : u8) = unsafe((s.add(pos)).*);
   if(ch == u8(0x3E), {
     return(usize(1));
   }); // >
@@ -48,7 +48,7 @@ _scan_tag_end :: (fn(s : *u8, pos : usize, limit : usize) -> usize)({
   }); // not > or space
   (mut(p) : usize) = (pos + usize(1));
   while(p < limit, {
-    if((s.add(p)).* == u8(0x3E), {
+    if(unsafe((s.add(p)).*) == u8(0x3E), {
       return((p - pos) + usize(1));
     });
     p = (p + usize(1));
@@ -65,50 +65,50 @@ _dd_open_kind :: (fn(s : *u8, pos : usize, limit : usize, kind_out : *i32, name_
   (mut(name) : usize) = usize(0);
   (mut(k) : i32) = i32(0);
   cond(
-    ((avail >= usize(10)) && _bytes_at(s, pos, "blockquote")) => {
+    ((avail >= usize(10)) && unsafe(_bytes_at(s, pos, "blockquote"))) => {
       name = usize(10);
       k = i32(2);
     },
-    ((avail >= usize(5)) && _bytes_at(s, pos, "table")) => {
+    ((avail >= usize(5)) && unsafe(_bytes_at(s, pos, "table"))) => {
       name = usize(5);
       k = i32(2);
     },
-    ((avail >= usize(3)) && _bytes_at(s, pos, "pre")) => {
+    ((avail >= usize(3)) && unsafe(_bytes_at(s, pos, "pre"))) => {
       name = usize(3);
       k = i32(2);
     },
-    ((avail >= usize(3)) && _bytes_at(s, pos, "div")) => {
+    ((avail >= usize(3)) && unsafe(_bytes_at(s, pos, "div"))) => {
       name = usize(3);
       k = i32(2);
     },
-    ((avail >= usize(2)) && _bytes_at(s, pos, "ol")) => {
+    ((avail >= usize(2)) && unsafe(_bytes_at(s, pos, "ol"))) => {
       name = usize(2);
       k = i32(2);
     },
-    ((avail >= usize(2)) && _bytes_at(s, pos, "ul")) => {
+    ((avail >= usize(2)) && unsafe(_bytes_at(s, pos, "ul"))) => {
       name = usize(2);
       k = i32(2);
     },
-    ((avail >= usize(2)) && _bytes_at(s, pos, "dl")) => {
+    ((avail >= usize(2)) && unsafe(_bytes_at(s, pos, "dl"))) => {
       name = usize(2);
       k = i32(2);
     },
-    ((avail >= usize(1)) && _bytes_at(s, pos, "p")) => {
+    ((avail >= usize(1)) && unsafe(_bytes_at(s, pos, "p"))) => {
       name = usize(1);
       k = i32(1);
     },
-    ((avail >= usize(2)) && ((s.add(pos)).* == u8(0x68)) && ((s.add(pos + usize(1))).* >= u8(0x31)) && ((s.add(pos + usize(1))).* <= u8(0x36))) => {
+    ((avail >= usize(2)) && (unsafe((s.add(pos)).*) == u8(0x68)) && (unsafe((s.add(pos + usize(1))).*) >= u8(0x31)) && (unsafe((s.add(pos + usize(1))).*) <= u8(0x36))) => {
       name = usize(2);
       k = i32(3);
     },
-    ((avail >= usize(2)) && _bytes_at(s, pos, "hr")) => {
+    ((avail >= usize(2)) && unsafe(_bytes_at(s, pos, "hr"))) => {
       name = usize(2);
       k = i32(3);
     },
     true => ()
   );
-  kind_out.* = k;
-  name_out.* = name;
+  unsafe(kind_out.* = k);
+  unsafe(name_out.* = name);
 });
 
 // Length of the exact closing tag "</name>" at `pos` (which is just after
@@ -118,30 +118,30 @@ _dd_close_len :: (fn(s : *u8, pos : usize, limit : usize, len_out : *usize) -> u
   (avail : usize) = (limit - pos);
   (mut(name) : usize) = usize(0);
   cond(
-    ((avail >= usize(11)) && _bytes_at(s, pos, "blockquote") && ((s.add(pos + usize(10))).* == u8(0x3E))) => {
+    ((avail >= usize(11)) && unsafe(_bytes_at(s, pos, "blockquote")) && (unsafe((s.add(pos + usize(10))).*) == u8(0x3E))) => {
       name = usize(11);
     },
-    ((avail >= usize(6)) && _bytes_at(s, pos, "table") && ((s.add(pos + usize(5))).* == u8(0x3E))) => {
+    ((avail >= usize(6)) && unsafe(_bytes_at(s, pos, "table")) && (unsafe((s.add(pos + usize(5))).*) == u8(0x3E))) => {
       name = usize(6);
     },
-    ((avail >= usize(4)) && _bytes_at(s, pos, "pre") && ((s.add(pos + usize(3))).* == u8(0x3E))) => {
+    ((avail >= usize(4)) && unsafe(_bytes_at(s, pos, "pre")) && (unsafe((s.add(pos + usize(3))).*) == u8(0x3E))) => {
       name = usize(4);
     },
-    ((avail >= usize(4)) && _bytes_at(s, pos, "div") && ((s.add(pos + usize(3))).* == u8(0x3E))) => {
+    ((avail >= usize(4)) && unsafe(_bytes_at(s, pos, "div")) && (unsafe((s.add(pos + usize(3))).*) == u8(0x3E))) => {
       name = usize(4);
     },
-    ((avail >= usize(3)) && _bytes_at(s, pos, "ol") && ((s.add(pos + usize(2))).* == u8(0x3E))) => {
+    ((avail >= usize(3)) && unsafe(_bytes_at(s, pos, "ol")) && (unsafe((s.add(pos + usize(2))).*) == u8(0x3E))) => {
       name = usize(3);
     },
-    ((avail >= usize(3)) && _bytes_at(s, pos, "ul") && ((s.add(pos + usize(2))).* == u8(0x3E))) => {
+    ((avail >= usize(3)) && unsafe(_bytes_at(s, pos, "ul")) && (unsafe((s.add(pos + usize(2))).*) == u8(0x3E))) => {
       name = usize(3);
     },
-    ((avail >= usize(3)) && _bytes_at(s, pos, "dl") && ((s.add(pos + usize(2))).* == u8(0x3E))) => {
+    ((avail >= usize(3)) && unsafe(_bytes_at(s, pos, "dl")) && (unsafe((s.add(pos + usize(2))).*) == u8(0x3E))) => {
       name = usize(3);
     },
     true => ()
   );
-  len_out.* = name;
+  unsafe(len_out.* = name);
 });
 
 // Byte-string compare against a literal ASCII name; false when shorter.
@@ -150,7 +150,7 @@ _bytes_at :: (fn(s : *u8, pos : usize, name : &str) -> bool)({
   (mut(ok) : bool) = true;
   (n : usize) = name.len();
   while((i < n) && ok, {
-    if((s.add(pos + i)).* != name.as_bytes()(i), {
+    if(unsafe((s.add(pos + i)).*) != name.as_bytes()(i), {
       ok = false;
     });
     i = (i + usize(1));
@@ -172,7 +172,7 @@ _cp_len_from_lead :: (fn(b : u8) -> i32)(
 
 // Decode the code point starting at pos (pos < limit assumed)
 _decode_cp_forward :: (fn(s : *u8, pos : usize, limit : usize) -> i32)({
-  (b : u8) = (s.add(pos)).*;
+  (b : u8) = unsafe((s.add(pos)).*);
   (n : i32) = _cp_len_from_lead(b);
   (mut(cp) : i32) = i32(
     cond(
@@ -188,7 +188,7 @@ _decode_cp_forward :: (fn(s : *u8, pos : usize, limit : usize) -> i32)({
     if(at >= limit, {
       i = n;
     }, {
-      (cb : u8) = (s.add(at)).*;
+      (cb : u8) = unsafe((s.add(at)).*);
       if((cb & u8(0xC0)) != u8(0x80), {
         i = n;
       }, {
@@ -203,10 +203,10 @@ _decode_cp_forward :: (fn(s : *u8, pos : usize, limit : usize) -> i32)({
 // Decode the code point ending just before pos
 _decode_cp_backward :: (fn(s : *u8, pos : usize) -> i32)({
   (mut(p) : usize) = (pos - usize(1));
-  while((p > usize(0)) && (((s.add(p)).* & u8(0xC0)) == u8(0x80)), {
+  while((p > usize(0)) && ((unsafe((s.add(p)).*) & u8(0xC0)) == u8(0x80)), {
     p = (p - usize(1));
   });
-  _decode_cp_forward(s, p, pos)
+  unsafe(_decode_cp_forward(s, p, pos))
 });
 
 // markdown-it-emoji's ZPCc class (unicode Separator, Punctuation, control):
@@ -230,28 +230,28 @@ _could_start_shortcut :: (fn(ch : u8) -> bool)(
 // separator/punctuation/control byte on both sides.
 _emit_text_with_shortcuts :: (fn(self : *HtmlRenderer, start : i32, end : i32) -> unit)({
   if(end <= start, {
-    self.*.text_plain(start, end);
+    unsafe(self.*.text_plain(start, end));
     return();
   });
-  (src : *u8) = self.*.src_ptr;
+  (src : *u8) = unsafe(self.*.src_ptr);
   (mut(cur) : i32) = start;
   (mut(seg_start) : i32) = start;
   while(cur < end, {
-    (ch : u8) = (src.add(usize(cur))).*;
+    (ch : u8) = unsafe((src.add(usize(cur))).*);
     (mut(matched_len) : i32) = i32(0);
     if(_could_start_shortcut(ch), {
       (mut(l) : i32) = EMOJI_SHORTCUT_MAX_LEN;
       while((l >= i32(2)) && (matched_len == i32(0)), {
         if((cur + l) <= end, {
-          self.*.entity_buf.clear();
-          if(lookup_emoji_shortcut(src.add(usize(cur)), l, addr_of(self.*.entity_buf)), {
+          unsafe(self.*.entity_buf.clear());
+          if(unsafe(lookup_emoji_shortcut(src.add(usize(cur)), l, addr_of(self.*.entity_buf))), {
             (before_ok : bool) = cond(
               (cur == start) => true,
-              true => _is_emoji_boundary(_decode_cp_backward(src, usize(cur)))
+              true => _is_emoji_boundary(unsafe(_decode_cp_backward(src, usize(cur))))
             );
             (after_ok : bool) = cond(
               ((cur + l) == end) => true,
-              true => _is_emoji_boundary(_decode_cp_forward(src, usize(cur + l), usize(end)))
+              true => _is_emoji_boundary(unsafe(_decode_cp_forward(src, usize(cur + l), usize(end))))
             );
             if(before_ok && after_ok, {
               matched_len = l;
@@ -265,12 +265,14 @@ _emit_text_with_shortcuts :: (fn(self : *HtmlRenderer, start : i32, end : i32) -
     });
     if(matched_len > i32(0), {
       if(cur > seg_start, {
-        self.*.text_plain(seg_start, cur);
+        unsafe(self.*.text_plain(seg_start, cur));
       });
-      match(
-        self.*.entity_buf.ptr(),
-        .Some(p) => self.*.buf.extend_from_ptr(p, usize(self.*.entity_buf.len())),
-        .None => ()
+      unsafe(
+        match(
+          self.*.entity_buf.ptr(),
+          .Some(p) => self.*.buf.extend_from_ptr(p, usize(self.*.entity_buf.len())),
+          .None => ()
+        )
       );
       cur = (cur + matched_len);
       seg_start = cur;
@@ -288,7 +290,7 @@ _emit_text_with_shortcuts :: (fn(self : *HtmlRenderer, start : i32, end : i32) -
     });
   });
   if(cur > seg_start, {
-    self.*.text_plain(seg_start, cur);
+    unsafe(self.*.text_plain(seg_start, cur));
   });
 });
 
@@ -321,14 +323,14 @@ _attr_is_truthy :: (fn(v : &AttrValue) -> bool)(
 // Helper: write i32 as decimal ASCII digits to buffer
 _write_i32 :: (fn(buf : *ArrayList(u8), n : i32) -> unit)({
   if(n < i32(0), {
-    _ := buf.*.push(u8(0x2D)); // '-'
+    _ := unsafe(buf.*.push(u8(0x2D))); // '-'
     recur(buf, i32(0) - n);
     return();
   });
   if(n >= i32(10), {
     recur(buf, n / i32(10));
   });
-  _ := buf.*.push(u8(i32(0x30) + (n % i32(10))));
+  _ := unsafe(buf.*.push(u8(i32(0x30) + (n % i32(10)))));
 });
 
 // Encode a Unicode code point as UTF-8 and HTML-escape it, writing to buf
@@ -353,29 +355,29 @@ _emit_code_point :: (fn(buf : *ArrayList(u8), raw_code : i32) -> unit)({
     true => code
   );
   cond(
-    (final_code == i32(0x26)) => append_lit(buf, "&amp;"),
-    (final_code == i32(0x3C)) => append_lit(buf, "&lt;"),
-    (final_code == i32(0x3E)) => append_lit(buf, "&gt;"),
-    (final_code == i32(0x22)) => append_lit(buf, "&quot;"),
+    (final_code == i32(0x26)) => unsafe(append_lit(buf, "&amp;")),
+    (final_code == i32(0x3C)) => unsafe(append_lit(buf, "&lt;")),
+    (final_code == i32(0x3E)) => unsafe(append_lit(buf, "&gt;")),
+    (final_code == i32(0x22)) => unsafe(append_lit(buf, "&quot;")),
     true => {
       cond(
         (final_code < i32(0x80)) => {
-          _ := buf.*.push(u8(final_code));
+          _ := unsafe(buf.*.push(u8(final_code)));
         },
         (final_code < i32(0x800)) => {
-          _ := buf.*.push(u8(i32(0xC0) | (final_code >> i32(6))));
-          _ := buf.*.push(u8(i32(0x80) | (final_code & i32(0x3F))));
+          _ := unsafe(buf.*.push(u8(i32(0xC0) | (final_code >> i32(6)))));
+          _ := unsafe(buf.*.push(u8(i32(0x80) | (final_code & i32(0x3F)))));
         },
         (final_code < i32(0x10000)) => {
-          _ := buf.*.push(u8(i32(0xE0) | (final_code >> i32(12))));
-          _ := buf.*.push(u8(i32(0x80) | ((final_code >> i32(6)) & i32(0x3F))));
-          _ := buf.*.push(u8(i32(0x80) | (final_code & i32(0x3F))));
+          _ := unsafe(buf.*.push(u8(i32(0xE0) | (final_code >> i32(12)))));
+          _ := unsafe(buf.*.push(u8(i32(0x80) | ((final_code >> i32(6)) & i32(0x3F)))));
+          _ := unsafe(buf.*.push(u8(i32(0x80) | (final_code & i32(0x3F)))));
         },
         true => {
-          _ := buf.*.push(u8(i32(0xF0) | (final_code >> i32(18))));
-          _ := buf.*.push(u8(i32(0x80) | ((final_code >> i32(12)) & i32(0x3F))));
-          _ := buf.*.push(u8(i32(0x80) | ((final_code >> i32(6)) & i32(0x3F))));
-          _ := buf.*.push(u8(i32(0x80) | (final_code & i32(0x3F))));
+          _ := unsafe(buf.*.push(u8(i32(0xF0) | (final_code >> i32(18)))));
+          _ := unsafe(buf.*.push(u8(i32(0x80) | ((final_code >> i32(12)) & i32(0x3F)))));
+          _ := unsafe(buf.*.push(u8(i32(0x80) | ((final_code >> i32(6)) & i32(0x3F)))));
+          _ := unsafe(buf.*.push(u8(i32(0x80) | (final_code & i32(0x3F)))));
         }
       );
     }
@@ -398,133 +400,133 @@ _typo_lower :: (fn(b : u8) -> u8)(
 _typographer_text :: (fn(buf : *ArrayList(u8), src : *u8, start : i32, end : i32) -> unit)({
   (mut(i) : i32) = start;
   while(i < end, {
-    (b : u8) = (src.add(usize(i))).*;
+    (b : u8) = unsafe((src.add(usize(i))).*);
     (ch : i32) = i32(b);
     (remaining : i32) = (end - i);
 
     cond(
       // --- Scoped abbreviations: (c), (r), (tm) ---
       ((ch == i32(0x28)) && (remaining >= i32(3))) => {
-        (c1 : u8) = _typo_lower((src.add(usize(i + i32(1)))).*);
-        (c2 : u8) = (src.add(usize(i + i32(2)))).*;
+        (c1 : u8) = _typo_lower(unsafe((src.add(usize(i + i32(1)))).*));
+        (c2 : u8) = unsafe((src.add(usize(i + i32(2)))).*);
 
         if((c2 == u8(0x29)) && (c1 == u8(0x63)), {
           // (c) → © (UTF-8: 0xC2 0xA9)
-          _ := buf.*.push(u8(0xC2));
-          _ := buf.*.push(u8(0xA9));
+          _ := unsafe(buf.*.push(u8(0xC2)));
+          _ := unsafe(buf.*.push(u8(0xA9)));
           i = (i + i32(3));
         }, if((c2 == u8(0x29)) && (c1 == u8(0x72)), {
           // (r) → ® (UTF-8: 0xC2 0xAE)
-          _ := buf.*.push(u8(0xC2));
-          _ := buf.*.push(u8(0xAE));
+          _ := unsafe(buf.*.push(u8(0xC2)));
+          _ := unsafe(buf.*.push(u8(0xAE)));
           i = (i + i32(3));
         }, if((remaining >= i32(4)) && (c1 == u8(0x74)), {
-          (c2b : u8) = _typo_lower((src.add(usize(i + i32(2)))).*);
-          (c3 : u8) = (src.add(usize(i + i32(3)))).*;
+          (c2b : u8) = _typo_lower(unsafe((src.add(usize(i + i32(2)))).*));
+          (c3 : u8) = unsafe((src.add(usize(i + i32(3)))).*);
           if((c2b == u8(0x6D)) && (c3 == u8(0x29)), {
             // (tm) → ™ (UTF-8: 0xE2 0x84 0xA2)
-            _ := buf.*.push(u8(0xE2));
-            _ := buf.*.push(u8(0x84));
-            _ := buf.*.push(u8(0xA2));
+            _ := unsafe(buf.*.push(u8(0xE2)));
+            _ := unsafe(buf.*.push(u8(0x84)));
+            _ := unsafe(buf.*.push(u8(0xA2)));
             i = (i + i32(4));
           }, {
             // Not a match — emit '(' HTML-escaped
-            escape_html_buf(buf, src, i, i + i32(1));
+            unsafe(escape_html_buf(buf, src, i, i + i32(1)));
             i = (i + i32(1));
           });
         }, {
-          escape_html_buf(buf, src, i, i + i32(1));
+          unsafe(escape_html_buf(buf, src, i, i + i32(1)));
           i = (i + i32(1));
         })));
       },
       // --- Plus-minus: +- → ± ---
-      ((ch == i32(0x2B)) && ((remaining >= i32(2)) && (i32((src.add(usize(i + i32(1)))).*) == i32(0x2D)))) => {
+      ((ch == i32(0x2B)) && ((remaining >= i32(2)) && (i32(unsafe((src.add(usize(i + i32(1)))).*)) == i32(0x2D)))) => {
         // ± (UTF-8: 0xC2 0xB1)
-        _ := buf.*.push(u8(0xC2));
-        _ := buf.*.push(u8(0xB1));
+        _ := unsafe(buf.*.push(u8(0xC2)));
+        _ := unsafe(buf.*.push(u8(0xB1)));
         i = (i + i32(2));
       },
       // --- Dots: .. or more → … with special ?/! rules ---
-      ((ch == i32(0x2E)) && ((remaining >= i32(2)) && (i32((src.add(usize(i + i32(1)))).*) == i32(0x2E)))) => {
+      ((ch == i32(0x2E)) && ((remaining >= i32(2)) && (i32(unsafe((src.add(usize(i + i32(1)))).*)) == i32(0x2E)))) => {
         // Count consecutive dots
         (mut(dot_end) : i32) = (i + i32(2));
-        while((dot_end < end) && (i32((src.add(usize(dot_end))).*) == i32(0x2E)), {
+        while((dot_end < end) && (i32(unsafe((src.add(usize(dot_end))).*)) == i32(0x2E)), {
           dot_end = (dot_end + i32(1));
         });
         // Check if preceded by ? or ! → revert to ?.. or !..
         (prev_ch : i32) = cond(
-          (i > start) => i32((src.add(usize(i - i32(1)))).*),
+          (i > start) => i32(unsafe((src.add(usize(i - i32(1)))).*)),
           true => // Check last byte in buf
-          if(buf.*.len() > usize(0), i32(buf.*(buf.*.len() - usize(1))), i32(0))
+          if(unsafe(buf.*.len()) > usize(0), i32(unsafe(buf.*(buf.*.len() - usize(1)))), i32(0))
         );
         if((prev_ch == i32(0x3F)) || (prev_ch == i32(0x21)), {
           // ?.. or !.. — two literal dots
-          _ := buf.*.push(u8(0x2E));
-          _ := buf.*.push(u8(0x2E));
+          _ := unsafe(buf.*.push(u8(0x2E)));
+          _ := unsafe(buf.*.push(u8(0x2E)));
         }, {
           // … (UTF-8: 0xE2 0x80 0xA6)
-          _ := buf.*.push(u8(0xE2));
-          _ := buf.*.push(u8(0x80));
-          _ := buf.*.push(u8(0xA6));
+          _ := unsafe(buf.*.push(u8(0xE2)));
+          _ := unsafe(buf.*.push(u8(0x80)));
+          _ := unsafe(buf.*.push(u8(0xA6)));
         });
         i = dot_end;
       },
       // --- Collapse duplicate punctuation: ?, !, , ---
-      ((ch == i32(0x3F)) && ((remaining >= i32(4)) && (i32((src.add(usize(i + i32(1)))).*) == i32(0x3F)))) => {
+      ((ch == i32(0x3F)) && ((remaining >= i32(4)) && (i32(unsafe((src.add(usize(i + i32(1)))).*)) == i32(0x3F)))) => {
         // Count consecutive ?
         (mut(qend) : i32) = (i + i32(2));
-        while((qend < end) && (i32((src.add(usize(qend))).*) == i32(0x3F)), {
+        while((qend < end) && (i32(unsafe((src.add(usize(qend))).*)) == i32(0x3F)), {
           qend = (qend + i32(1));
         });
         if((qend - i) >= i32(4), {
-          _ := buf.*.push(u8(0x3F));
-          _ := buf.*.push(u8(0x3F));
-          _ := buf.*.push(u8(0x3F));
+          _ := unsafe(buf.*.push(u8(0x3F)));
+          _ := unsafe(buf.*.push(u8(0x3F)));
+          _ := unsafe(buf.*.push(u8(0x3F)));
           i = qend;
         }, {
-          escape_html_buf(buf, src, i, i + i32(1));
+          unsafe(escape_html_buf(buf, src, i, i + i32(1)));
           i = (i + i32(1));
         });
       },
-      ((ch == i32(0x21)) && ((remaining >= i32(4)) && (i32((src.add(usize(i + i32(1)))).*) == i32(0x21)))) => {
+      ((ch == i32(0x21)) && ((remaining >= i32(4)) && (i32(unsafe((src.add(usize(i + i32(1)))).*)) == i32(0x21)))) => {
         // Count consecutive !
         (mut(eend) : i32) = (i + i32(2));
-        while((eend < end) && (i32((src.add(usize(eend))).*) == i32(0x21)), {
+        while((eend < end) && (i32(unsafe((src.add(usize(eend))).*)) == i32(0x21)), {
           eend = (eend + i32(1));
         });
         if((eend - i) >= i32(4), {
-          _ := buf.*.push(u8(0x21));
-          _ := buf.*.push(u8(0x21));
-          _ := buf.*.push(u8(0x21));
+          _ := unsafe(buf.*.push(u8(0x21)));
+          _ := unsafe(buf.*.push(u8(0x21)));
+          _ := unsafe(buf.*.push(u8(0x21)));
           i = eend;
         }, {
-          escape_html_buf(buf, src, i, i + i32(1));
+          unsafe(escape_html_buf(buf, src, i, i + i32(1)));
           i = (i + i32(1));
         });
       },
-      ((ch == i32(0x2C)) && ((remaining >= i32(2)) && (i32((src.add(usize(i + i32(1)))).*) == i32(0x2C)))) => {
+      ((ch == i32(0x2C)) && ((remaining >= i32(2)) && (i32(unsafe((src.add(usize(i + i32(1)))).*)) == i32(0x2C)))) => {
         // Count consecutive commas, collapse to single
         (mut(cend) : i32) = (i + i32(2));
-        while((cend < end) && (i32((src.add(usize(cend))).*) == i32(0x2C)), {
+        while((cend < end) && (i32(unsafe((src.add(usize(cend))).*)) == i32(0x2C)), {
           cend = (cend + i32(1));
         });
-        _ := buf.*.push(u8(0x2C));
+        _ := unsafe(buf.*.push(u8(0x2C)));
         i = cend;
       },
       // --- Em-dash: --- → — (not preceded/followed by -) ---
-      ((ch == i32(0x2D)) && ((remaining >= i32(3)) && ((i32((src.add(usize(i + i32(1)))).*) == i32(0x2D)) && (i32((src.add(usize(i + i32(2)))).*) == i32(0x2D))))) => {
+      ((ch == i32(0x2D)) && ((remaining >= i32(3)) && ((i32(unsafe((src.add(usize(i + i32(1)))).*)) == i32(0x2D)) && (i32(unsafe((src.add(usize(i + i32(2)))).*)) == i32(0x2D))))) => {
         // Check not preceded by '-'
-        (preceded_by_dash : bool) = ((i > start) && (i32((src.add(usize(i - i32(1)))).*) == i32(0x2D)));
+        (preceded_by_dash : bool) = ((i > start) && (i32(unsafe((src.add(usize(i - i32(1)))).*)) == i32(0x2D)));
         // Check not followed by '-'
-        (followed_by_dash : bool) = (((i + i32(3)) < end) && (i32((src.add(usize(i + i32(3)))).*) == i32(0x2D)));
+        (followed_by_dash : bool) = (((i + i32(3)) < end) && (i32(unsafe((src.add(usize(i + i32(3)))).*)) == i32(0x2D)));
         if(!preceded_by_dash && !followed_by_dash, {
           // — em dash (UTF-8: 0xE2 0x80 0x94)
-          _ := buf.*.push(u8(0xE2));
-          _ := buf.*.push(u8(0x80));
-          _ := buf.*.push(u8(0x94));
+          _ := unsafe(buf.*.push(u8(0xE2)));
+          _ := unsafe(buf.*.push(u8(0x80)));
+          _ := unsafe(buf.*.push(u8(0x94)));
           i = (i + i32(3));
         }, {
-          escape_html_buf(buf, src, i, i + i32(1));
+          unsafe(escape_html_buf(buf, src, i, i + i32(1)));
           i = (i + i32(1));
         });
       },
@@ -532,22 +534,22 @@ _typographer_text :: (fn(buf : *ArrayList(u8), src : *u8, start : i32, end : i32
       // Pass 1: (^|\s)--(?=\s|$)  — whitespace-surrounded
       // Pass 2: (^|[^-\s])--(?=[^-\s]|$) — word-surrounded
       // ^ matches both: it counts as whitespace AND as non-dash-non-space
-      ((ch == i32(0x2D)) && ((remaining >= i32(2)) && (i32((src.add(usize(i + i32(1)))).*) == i32(0x2D)))) => {
-        (preceded_by_dash : bool) = ((i > start) && (i32((src.add(usize(i - i32(1)))).*) == i32(0x2D)));
-        (followed_by_dash : bool) = (((i + i32(2)) < end) && (i32((src.add(usize(i + i32(2)))).*) == i32(0x2D)));
+      ((ch == i32(0x2D)) && ((remaining >= i32(2)) && (i32(unsafe((src.add(usize(i + i32(1)))).*)) == i32(0x2D)))) => {
+        (preceded_by_dash : bool) = ((i > start) && (i32(unsafe((src.add(usize(i - i32(1)))).*)) == i32(0x2D)));
+        (followed_by_dash : bool) = (((i + i32(2)) < end) && (i32(unsafe((src.add(usize(i + i32(2)))).*)) == i32(0x2D)));
         if(!preceded_by_dash && !followed_by_dash, {
           // Pass 1: (^|\s)--(?=\s|$)
           (prev_ws_or_start : bool) = cond(
             (i == start) => true,
             true => {
-              (pb : i32) = i32((src.add(usize(i - i32(1)))).*);
+              (pb : i32) = i32(unsafe((src.add(usize(i - i32(1)))).*));
               (pb == i32(0x20)) || ((pb == i32(0x09)) || ((pb == i32(0x0A)) || (pb == i32(0x0D))))
             }
           );
           (next_ws_or_end : bool) = cond(
             ((i + i32(2)) >= end) => true,
             true => {
-              (nb : i32) = i32((src.add(usize(i + i32(2)))).*);
+              (nb : i32) = i32(unsafe((src.add(usize(i + i32(2)))).*));
               (nb == i32(0x20)) || ((nb == i32(0x09)) || ((nb == i32(0x0A)) || (nb == i32(0x0D))))
             }
           );
@@ -555,35 +557,35 @@ _typographer_text :: (fn(buf : *ArrayList(u8), src : *u8, start : i32, end : i32
           (prev_nds_or_start : bool) = cond(
             (i == start) => true,
             true => {
-              (pb : i32) = i32((src.add(usize(i - i32(1)))).*);
+              (pb : i32) = i32(unsafe((src.add(usize(i - i32(1)))).*));
               (pb != i32(0x2D)) && ((pb != i32(0x20)) && ((pb != i32(0x09)) && ((pb != i32(0x0A)) && (pb != i32(0x0D)))))
             }
           );
           (next_nds_or_end : bool) = cond(
             ((i + i32(2)) >= end) => true,
             true => {
-              (nb : i32) = i32((src.add(usize(i + i32(2)))).*);
+              (nb : i32) = i32(unsafe((src.add(usize(i + i32(2)))).*));
               (nb != i32(0x2D)) && ((nb != i32(0x20)) && ((nb != i32(0x09)) && ((nb != i32(0x0A)) && (nb != i32(0x0D)))))
             }
           );
           if((prev_ws_or_start && next_ws_or_end) || (prev_nds_or_start && next_nds_or_end), {
             // – en dash (UTF-8: 0xE2 0x80 0x93)
-            _ := buf.*.push(u8(0xE2));
-            _ := buf.*.push(u8(0x80));
-            _ := buf.*.push(u8(0x93));
+            _ := unsafe(buf.*.push(u8(0xE2)));
+            _ := unsafe(buf.*.push(u8(0x80)));
+            _ := unsafe(buf.*.push(u8(0x93)));
             i = (i + i32(2));
           }, {
-            escape_html_buf(buf, src, i, i + i32(1));
+            unsafe(escape_html_buf(buf, src, i, i + i32(1)));
             i = (i + i32(1));
           });
         }, {
-          escape_html_buf(buf, src, i, i + i32(1));
+          unsafe(escape_html_buf(buf, src, i, i + i32(1)));
           i = (i + i32(1));
         });
       },
       // --- Default: HTML-escape and emit ---
       true => {
-        escape_html_buf(buf, src, i, i + i32(1));
+        unsafe(escape_html_buf(buf, src, i, i + i32(1)));
         i = (i + i32(1));
       }
     );
@@ -597,8 +599,8 @@ _src_eq_ci :: (fn(src : *u8, start : i32, end : i32, lit : *u8, lit_len : i32) -
   });
   (mut(i) : i32) = i32(0);
   while(i < lit_len, {
-    (a : u8) = (src.add(usize(start + i))).*;
-    (b : u8) = (lit.add(usize(i))).*;
+    (a : u8) = unsafe((src.add(usize(start + i))).*);
+    (b : u8) = unsafe((lit.add(usize(i))).*);
     // lowercase both
     (al : u8) = cond(((a >= u8(0x41)) && (a <= u8(0x5A))) => (a + u8(0x20)), true => a);
     (bl : u8) = cond(((b >= u8(0x41)) && (b <= u8(0x5A))) => (b + u8(0x20)), true => b);
@@ -617,7 +619,7 @@ _buf_ends_with_open_tag :: (fn(s : *u8, wi : usize, n0 : u8, n1 : u8) -> bool)({
   if(wi < usize(4), {
     return(false);
   });
-  if((s.add(wi - usize(1))).* != u8(0x3E), {
+  if(unsafe((s.add(wi - usize(1))).*) != u8(0x3E), {
     return(false);
   });
   // Walk back to the '<' that opens the tag (data-source-line is the only
@@ -628,74 +630,74 @@ _buf_ends_with_open_tag :: (fn(s : *u8, wi : usize, n0 : u8, n1 : u8) -> bool)({
   while((steps < usize(96)) && !found && (i > usize(0)), {
     i = (i - usize(1));
     steps = (steps + usize(1));
-    if((s.add(i)).* == u8(0x3C), {
+    if(unsafe((s.add(i)).*) == u8(0x3C), {
       found = true;
     });
   });
   if(!found, {
     return(false);
   });
-  if(((wi - i) < usize(4)) || ((s.add(i + usize(1))).* != n0) || ((s.add(i + usize(2))).* != n1), {
+  if(((wi - i) < usize(4)) || (unsafe((s.add(i + usize(1))).*) != n0) || (unsafe((s.add(i + usize(2))).*) != n1), {
     return(false);
   });
-  (after : u8) = (s.add(i + usize(3))).*;
+  (after : u8) = unsafe((s.add(i + usize(3))).*);
   (after == u8(0x3E)) || ((after == u8(0x20)) || (after == u8(0x09)))
 });
 
 // Check if source bytes [start, end) form a known admonition type (case-insensitive).
 _is_known_admonition_type :: (fn(src : *u8, start : i32, end : i32) -> bool)(
-  _src_eq_ci(src, start, end, (*u8)("note"), i32(4))
+  unsafe(_src_eq_ci(src, start, end, (*u8)("note"), i32(4)))
   || (
-    _src_eq_ci(src, start, end, (*u8)("summary"), i32(7))
+    unsafe(_src_eq_ci(src, start, end, (*u8)("summary"), i32(7)))
     || (
-      _src_eq_ci(src, start, end, (*u8)("abstract"), i32(8))
+      unsafe(_src_eq_ci(src, start, end, (*u8)("abstract"), i32(8)))
       || (
-        _src_eq_ci(src, start, end, (*u8)("tldr"), i32(4))
+        unsafe(_src_eq_ci(src, start, end, (*u8)("tldr"), i32(4)))
         || (
-          _src_eq_ci(src, start, end, (*u8)("info"), i32(4))
+          unsafe(_src_eq_ci(src, start, end, (*u8)("info"), i32(4)))
           || (
-            _src_eq_ci(src, start, end, (*u8)("todo"), i32(4))
+            unsafe(_src_eq_ci(src, start, end, (*u8)("todo"), i32(4)))
             || (
-              _src_eq_ci(src, start, end, (*u8)("tip"), i32(3))
+              unsafe(_src_eq_ci(src, start, end, (*u8)("tip"), i32(3)))
               || (
-                _src_eq_ci(src, start, end, (*u8)("hint"), i32(4))
+                unsafe(_src_eq_ci(src, start, end, (*u8)("hint"), i32(4)))
                 || (
-                  _src_eq_ci(src, start, end, (*u8)("success"), i32(7))
+                  unsafe(_src_eq_ci(src, start, end, (*u8)("success"), i32(7)))
                   || (
-                    _src_eq_ci(src, start, end, (*u8)("check"), i32(5))
+                    unsafe(_src_eq_ci(src, start, end, (*u8)("check"), i32(5)))
                     || (
-                      _src_eq_ci(src, start, end, (*u8)("done"), i32(4))
+                      unsafe(_src_eq_ci(src, start, end, (*u8)("done"), i32(4)))
                       || (
-                        _src_eq_ci(src, start, end, (*u8)("question"), i32(8))
+                        unsafe(_src_eq_ci(src, start, end, (*u8)("question"), i32(8)))
                         || (
-                          _src_eq_ci(src, start, end, (*u8)("help"), i32(4))
+                          unsafe(_src_eq_ci(src, start, end, (*u8)("help"), i32(4)))
                           || (
-                            _src_eq_ci(src, start, end, (*u8)("faq"), i32(3))
+                            unsafe(_src_eq_ci(src, start, end, (*u8)("faq"), i32(3)))
                             || (
-                              _src_eq_ci(src, start, end, (*u8)("warning"), i32(7))
+                              unsafe(_src_eq_ci(src, start, end, (*u8)("warning"), i32(7)))
                               || (
-                                _src_eq_ci(src, start, end, (*u8)("attention"), i32(9))
+                                unsafe(_src_eq_ci(src, start, end, (*u8)("attention"), i32(9)))
                                 || (
-                                  _src_eq_ci(src, start, end, (*u8)("caution"), i32(7))
+                                  unsafe(_src_eq_ci(src, start, end, (*u8)("caution"), i32(7)))
                                   || (
-                                    _src_eq_ci(src, start, end, (*u8)("failure"), i32(7))
+                                    unsafe(_src_eq_ci(src, start, end, (*u8)("failure"), i32(7)))
                                     || (
-                                      _src_eq_ci(src, start, end, (*u8)("fail"), i32(4))
+                                      unsafe(_src_eq_ci(src, start, end, (*u8)("fail"), i32(4)))
                                       || (
-                                        _src_eq_ci(src, start, end, (*u8)("missing"), i32(7))
+                                        unsafe(_src_eq_ci(src, start, end, (*u8)("missing"), i32(7)))
                                         || (
-                                          _src_eq_ci(src, start, end, (*u8)("danger"), i32(6))
+                                          unsafe(_src_eq_ci(src, start, end, (*u8)("danger"), i32(6)))
                                           || (
-                                            _src_eq_ci(src, start, end, (*u8)("error"), i32(5))
+                                            unsafe(_src_eq_ci(src, start, end, (*u8)("error"), i32(5)))
                                             || (
-                                              _src_eq_ci(src, start, end, (*u8)("bug"), i32(3))
+                                              unsafe(_src_eq_ci(src, start, end, (*u8)("bug"), i32(3)))
                                               || (
-                                                _src_eq_ci(src, start, end, (*u8)("example"), i32(7))
+                                                unsafe(_src_eq_ci(src, start, end, (*u8)("example"), i32(7)))
                                                 || (
-                                                  _src_eq_ci(src, start, end, (*u8)("snippet"), i32(7))
+                                                  unsafe(_src_eq_ci(src, start, end, (*u8)("snippet"), i32(7)))
                                                   || (
-                                                    _src_eq_ci(src, start, end, (*u8)("quote"), i32(5))
-                                                    || _src_eq_ci(src, start, end, (*u8)("cite"), i32(4))
+                                                    unsafe(_src_eq_ci(src, start, end, (*u8)("quote"), i32(5)))
+                                                    || unsafe(_src_eq_ci(src, start, end, (*u8)("cite"), i32(4)))
                                                   )
                                                 )
                                               )
@@ -729,14 +731,14 @@ _is_known_admonition_type :: (fn(src : *u8, start : i32, end : i32) -> bool)(
 // blockquotes/sublists are preserved. Bytes after to_pos are preserved
 // (moved down when the range compacted).
 _compact_tight_range :: (fn(self : *HtmlRenderer, from_pos : usize, to_pos : usize) -> unit)({
-  (src_buf : *ArrayList(u8)) = addr_of(self.*.buf);
-  (total : usize) = src_buf.*.len();
+  (src_buf : *ArrayList(u8)) = unsafe(addr_of(self.*.buf));
+  (total : usize) = unsafe(src_buf.*.len());
   (mut(limit) : usize) = cond((to_pos > total) => total, true => to_pos);
   if(total <= from_pos, {
     return();
   });
 
-  (maybe_ptr : Option(*u8)) = src_buf.*.ptr();
+  (maybe_ptr : Option(*u8)) = unsafe(src_buf.*.ptr());
   if(maybe_ptr.is_none(), {
     return();
   });
@@ -748,21 +750,21 @@ _compact_tight_range :: (fn(self : *HtmlRenderer, from_pos : usize, to_pos : usi
   (mut(depth) : i32) = i32(0);
   // No span is recorded while the compaction runs, so the count is fixed
   (mut(d) : usize) = usize(0);
-  (span_count : usize) = self.*.widget_spans.len();
+  (span_count : usize) = unsafe(self.*.widget_spans.len());
 
   while(ri < limit, {
-    (ch : u8) = (s.add(ri)).*;
+    (ch : u8) = unsafe((s.add(ri)).*);
     (remaining : usize) = (limit - ri);
 
     // An ![@embedding] widget's span is content: copy it verbatim, the
     // compaction only rewrites the block parser's own paragraph tags
     if(span_count > usize(0), {
-      while((d < span_count) && (i32(self.*.widget_spans(d).start) < i32(ri)), {
+      while((d < span_count) && (i32(unsafe(self.*.widget_spans(d).start)) < i32(ri)), {
         d = (d + usize(1));
       });
-      if((d < span_count) && (i32(self.*.widget_spans(d).start) == i32(ri)), {
-        (span_len : usize) = usize(self.*.widget_spans(d).len);
-        _memmove_inline(s, wi, ri, span_len);
+      if((d < span_count) && (i32(unsafe(self.*.widget_spans(d).start)) == i32(ri)), {
+        (span_len : usize) = usize(unsafe(self.*.widget_spans(d).len));
+        unsafe(_memmove_inline(s, wi, ri, span_len));
         ri = (ri + span_len);
         wi = (wi + span_len);
         d = (d + usize(1));
@@ -776,28 +778,28 @@ _compact_tight_range :: (fn(self : *HtmlRenderer, from_pos : usize, to_pos : usi
       // </blockquote>\n = 14 bytes: 0x3C 2F 62 6C 6F 63 6B 71 75 6F 74 65 3E 0A
       if((remaining >= usize(14)) &&
         (
-          ((s.add(ri + usize(1))).* == u8(0x2F)) &&
+          (unsafe((s.add(ri + usize(1))).*) == u8(0x2F)) &&
             (
-              ((s.add(ri + usize(2))).* == u8(0x62)) &&
+              (unsafe((s.add(ri + usize(2))).*) == u8(0x62)) &&
                 (
-                  ((s.add(ri + usize(3))).* == u8(0x6C)) &&
+                  (unsafe((s.add(ri + usize(3))).*) == u8(0x6C)) &&
                     (
-                      ((s.add(ri + usize(4))).* == u8(0x6F)) &&
+                      (unsafe((s.add(ri + usize(4))).*) == u8(0x6F)) &&
                         (
-                          ((s.add(ri + usize(5))).* == u8(0x63)) &&
+                          (unsafe((s.add(ri + usize(5))).*) == u8(0x63)) &&
                             (
-                              ((s.add(ri + usize(6))).* == u8(0x6B)) &&
+                              (unsafe((s.add(ri + usize(6))).*) == u8(0x6B)) &&
                                 (
-                                  ((s.add(ri + usize(7))).* == u8(0x71)) &&
+                                  (unsafe((s.add(ri + usize(7))).*) == u8(0x71)) &&
                                     (
-                                      ((s.add(ri + usize(8))).* == u8(0x75)) &&
+                                      (unsafe((s.add(ri + usize(8))).*) == u8(0x75)) &&
                                         (
-                                          ((s.add(ri + usize(9))).* == u8(0x6F)) &&
+                                          (unsafe((s.add(ri + usize(9))).*) == u8(0x6F)) &&
                                             (
-                                              ((s.add(ri + usize(10))).* == u8(0x74)) &&
+                                              (unsafe((s.add(ri + usize(10))).*) == u8(0x74)) &&
                                                 (
-                                                  ((s.add(ri + usize(11))).* == u8(0x65)) &&
-                                                    ((s.add(ri + usize(12))).* == u8(0x3E))
+                                                  (unsafe((s.add(ri + usize(11))).*) == u8(0x65)) &&
+                                                    (unsafe((s.add(ri + usize(12))).*) == u8(0x3E))
                                                 )
                                             )
                                         )
@@ -810,29 +812,29 @@ _compact_tight_range :: (fn(self : *HtmlRenderer, from_pos : usize, to_pos : usi
             )
         ), {
         depth = (depth - i32(1));
-        _memmove_inline(s, wi, ri, usize(14));
+        unsafe(_memmove_inline(s, wi, ri, usize(14)));
         ri = (ri + usize(14));
         wi = (wi + usize(14));
       }, if((remaining >= usize(12)) &&
         (
-          ((s.add(ri + usize(1))).* == u8(0x62)) &&
+          (unsafe((s.add(ri + usize(1))).*) == u8(0x62)) &&
             (
-              ((s.add(ri + usize(2))).* == u8(0x6C)) &&
+              (unsafe((s.add(ri + usize(2))).*) == u8(0x6C)) &&
                 (
-                  ((s.add(ri + usize(3))).* == u8(0x6F)) &&
+                  (unsafe((s.add(ri + usize(3))).*) == u8(0x6F)) &&
                     (
-                      ((s.add(ri + usize(4))).* == u8(0x63)) &&
+                      (unsafe((s.add(ri + usize(4))).*) == u8(0x63)) &&
                         (
-                          ((s.add(ri + usize(5))).* == u8(0x6B)) &&
+                          (unsafe((s.add(ri + usize(5))).*) == u8(0x6B)) &&
                             (
-                              ((s.add(ri + usize(6))).* == u8(0x71)) &&
+                              (unsafe((s.add(ri + usize(6))).*) == u8(0x71)) &&
                                 (
-                                  ((s.add(ri + usize(7))).* == u8(0x75)) &&
+                                  (unsafe((s.add(ri + usize(7))).*) == u8(0x75)) &&
                                     (
-                                      ((s.add(ri + usize(8))).* == u8(0x6F)) &&
+                                      (unsafe((s.add(ri + usize(8))).*) == u8(0x6F)) &&
                                         (
-                                          ((s.add(ri + usize(9))).* == u8(0x74)) &&
-                                            ((s.add(ri + usize(10))).* == u8(0x65))
+                                          (unsafe((s.add(ri + usize(9))).*) == u8(0x74)) &&
+                                            (unsafe((s.add(ri + usize(10))).*) == u8(0x65))
                                         )
                                     )
                                 )
@@ -843,175 +845,175 @@ _compact_tight_range :: (fn(self : *HtmlRenderer, from_pos : usize, to_pos : usi
             )
         ), {
         // <blockquote...>\n — flexible match with optional attributes
-        (bq_tag_extra : usize) = _scan_tag_end(s, ri + usize(11), total);
+        (bq_tag_extra : usize) = unsafe(_scan_tag_end(s, ri + usize(11), total));
         if(bq_tag_extra > usize(0), {
           (bq_tag_len : usize) = (usize(11) + bq_tag_extra);
           // Check for \n after >
           (bq_total : usize) = cond(
-            (((ri + bq_tag_len) < total) && ((s.add(ri + bq_tag_len)).* == u8(0x0A))) => (bq_tag_len + usize(1)),
+            (((ri + bq_tag_len) < total) && (unsafe((s.add(ri + bq_tag_len)).*) == u8(0x0A))) => (bq_tag_len + usize(1)),
             true => bq_tag_len
           );
           depth = (depth + i32(1));
-          _memmove_inline(s, wi, ri, bq_total);
+          unsafe(_memmove_inline(s, wi, ri, bq_total));
           ri = (ri + bq_total);
           wi = (wi + bq_total);
         }, {
-          (s.add(wi)).* = ch;
+          unsafe((s.add(wi)).* = ch);
           ri = (ri + usize(1));
           wi = (wi + usize(1));
         });
       }, if((remaining >= usize(5)) &&
         (
-          ((s.add(ri + usize(1))).* == u8(0x2F)) &&
+          (unsafe((s.add(ri + usize(1))).*) == u8(0x2F)) &&
             (
-              ((s.add(ri + usize(2))).* == u8(0x6F)) &&
+              (unsafe((s.add(ri + usize(2))).*) == u8(0x6F)) &&
                 (
-                  ((s.add(ri + usize(3))).* == u8(0x6C)) &&
-                    ((s.add(ri + usize(4))).* == u8(0x3E))
+                  (unsafe((s.add(ri + usize(3))).*) == u8(0x6C)) &&
+                    (unsafe((s.add(ri + usize(4))).*) == u8(0x3E))
                 )
             )
         ), {
         // </ol>
         depth = (depth - i32(1));
-        _memmove_inline(s, wi, ri, usize(5));
+        unsafe(_memmove_inline(s, wi, ri, usize(5)));
         ri = (ri + usize(5));
         wi = (wi + usize(5));
       }, if((remaining >= usize(5)) &&
         (
-          ((s.add(ri + usize(1))).* == u8(0x2F)) &&
+          (unsafe((s.add(ri + usize(1))).*) == u8(0x2F)) &&
             (
-              ((s.add(ri + usize(2))).* == u8(0x75)) &&
+              (unsafe((s.add(ri + usize(2))).*) == u8(0x75)) &&
                 (
-                  ((s.add(ri + usize(3))).* == u8(0x6C)) &&
-                    ((s.add(ri + usize(4))).* == u8(0x3E))
+                  (unsafe((s.add(ri + usize(3))).*) == u8(0x6C)) &&
+                    (unsafe((s.add(ri + usize(4))).*) == u8(0x3E))
                 )
             )
         ), {
         // </ul>
         depth = (depth - i32(1));
-        _memmove_inline(s, wi, ri, usize(5));
+        unsafe(_memmove_inline(s, wi, ri, usize(5)));
         ri = (ri + usize(5));
         wi = (wi + usize(5));
       }, if((remaining >= usize(4)) &&
         (
-          ((s.add(ri + usize(1))).* == u8(0x6F)) &&
-            ((s.add(ri + usize(2))).* == u8(0x6C))
+          (unsafe((s.add(ri + usize(1))).*) == u8(0x6F)) &&
+            (unsafe((s.add(ri + usize(2))).*) == u8(0x6C))
         ), {
         // <ol...> — flexible match with optional attributes
-        (ol_tag_extra : usize) = _scan_tag_end(s, ri + usize(3), total);
+        (ol_tag_extra : usize) = unsafe(_scan_tag_end(s, ri + usize(3), total));
         if(ol_tag_extra > usize(0), {
           (ol_tag_len : usize) = (usize(3) + ol_tag_extra);
           // Check for \n after >
           (ol_total : usize) = cond(
-            (((ri + ol_tag_len) < total) && ((s.add(ri + ol_tag_len)).* == u8(0x0A))) => (ol_tag_len + usize(1)),
+            (((ri + ol_tag_len) < total) && (unsafe((s.add(ri + ol_tag_len)).*) == u8(0x0A))) => (ol_tag_len + usize(1)),
             true => ol_tag_len
           );
           depth = (depth + i32(1));
-          _memmove_inline(s, wi, ri, ol_total);
+          unsafe(_memmove_inline(s, wi, ri, ol_total));
           ri = (ri + ol_total);
           wi = (wi + ol_total);
         }, {
-          (s.add(wi)).* = ch;
+          unsafe((s.add(wi)).* = ch);
           ri = (ri + usize(1));
           wi = (wi + usize(1));
         });
       }, if((remaining >= usize(4)) &&
         (
-          ((s.add(ri + usize(1))).* == u8(0x75)) &&
-            ((s.add(ri + usize(2))).* == u8(0x6C))
+          (unsafe((s.add(ri + usize(1))).*) == u8(0x75)) &&
+            (unsafe((s.add(ri + usize(2))).*) == u8(0x6C))
         ), {
         // <ul...> — flexible match with optional attributes
-        (ul_tag_extra : usize) = _scan_tag_end(s, ri + usize(3), total);
+        (ul_tag_extra : usize) = unsafe(_scan_tag_end(s, ri + usize(3), total));
         if(ul_tag_extra > usize(0), {
           (ul_tag_len : usize) = (usize(3) + ul_tag_extra);
           (ul_total : usize) = cond(
-            (((ri + ul_tag_len) < total) && ((s.add(ri + ul_tag_len)).* == u8(0x0A))) => (ul_tag_len + usize(1)),
+            (((ri + ul_tag_len) < total) && (unsafe((s.add(ri + ul_tag_len)).*) == u8(0x0A))) => (ul_tag_len + usize(1)),
             true => ul_tag_len
           );
           depth = (depth + i32(1));
-          _memmove_inline(s, wi, ri, ul_total);
+          unsafe(_memmove_inline(s, wi, ri, ul_total));
           ri = (ri + ul_total);
           wi = (wi + ul_total);
         }, {
-          (s.add(wi)).* = ch;
+          unsafe((s.add(wi)).* = ch);
           ri = (ri + usize(1));
           wi = (wi + usize(1));
         });
       }, if((remaining >= usize(5)) &&
         (
-          ((s.add(ri + usize(1))).* == u8(0x2F)) &&
+          (unsafe((s.add(ri + usize(1))).*) == u8(0x2F)) &&
             (
-              ((s.add(ri + usize(2))).* == u8(0x64)) &&
+              (unsafe((s.add(ri + usize(2))).*) == u8(0x64)) &&
                 (
-                  ((s.add(ri + usize(3))).* == u8(0x6C)) &&
-                    ((s.add(ri + usize(4))).* == u8(0x3E))
+                  (unsafe((s.add(ri + usize(3))).*) == u8(0x6C)) &&
+                    (unsafe((s.add(ri + usize(4))).*) == u8(0x3E))
                 )
             )
         ), {
         // </dl>
         depth = (depth - i32(1));
-        _memmove_inline(s, wi, ri, usize(5));
+        unsafe(_memmove_inline(s, wi, ri, usize(5)));
         ri = (ri + usize(5));
         wi = (wi + usize(5));
       }, if((remaining >= usize(4)) &&
         (
-          ((s.add(ri + usize(1))).* == u8(0x64)) &&
-            ((s.add(ri + usize(2))).* == u8(0x6C))
+          (unsafe((s.add(ri + usize(1))).*) == u8(0x64)) &&
+            (unsafe((s.add(ri + usize(2))).*) == u8(0x6C))
         ), {
         // <dl...> — flexible match with optional attributes
-        (dl_tag_extra : usize) = _scan_tag_end(s, ri + usize(3), total);
+        (dl_tag_extra : usize) = unsafe(_scan_tag_end(s, ri + usize(3), total));
         if(dl_tag_extra > usize(0), {
           (dl_tag_len : usize) = (usize(3) + dl_tag_extra);
           (dl_total : usize) = cond(
-            (((ri + dl_tag_len) < total) && ((s.add(ri + dl_tag_len)).* == u8(0x0A))) => (dl_tag_len + usize(1)),
+            (((ri + dl_tag_len) < total) && (unsafe((s.add(ri + dl_tag_len)).*) == u8(0x0A))) => (dl_tag_len + usize(1)),
             true => dl_tag_len
           );
           depth = (depth + i32(1));
-          _memmove_inline(s, wi, ri, dl_total);
+          unsafe(_memmove_inline(s, wi, ri, dl_total));
           ri = (ri + dl_total);
           wi = (wi + dl_total);
         }, {
-          (s.add(wi)).* = ch;
+          unsafe((s.add(wi)).* = ch);
           ri = (ri + usize(1));
           wi = (wi + usize(1));
         });
       }, if((remaining >= usize(6)) &&
         (
-          ((s.add(ri + usize(1))).* == u8(0x2F)) &&
+          (unsafe((s.add(ri + usize(1))).*) == u8(0x2F)) &&
             (
-              ((s.add(ri + usize(2))).* == u8(0x70)) &&
+              (unsafe((s.add(ri + usize(2))).*) == u8(0x70)) &&
                 (
-                  ((s.add(ri + usize(3))).* == u8(0x72)) &&
+                  (unsafe((s.add(ri + usize(3))).*) == u8(0x72)) &&
                     (
-                      ((s.add(ri + usize(4))).* == u8(0x65)) &&
-                        ((s.add(ri + usize(5))).* == u8(0x3E))
+                      (unsafe((s.add(ri + usize(4))).*) == u8(0x65)) &&
+                        (unsafe((s.add(ri + usize(5))).*) == u8(0x3E))
                     )
                 )
             )
         ), {
         // </pre>
         depth = (depth - i32(1));
-        _memmove_inline(s, wi, ri, usize(6));
+        unsafe(_memmove_inline(s, wi, ri, usize(6)));
         ri = (ri + usize(6));
         wi = (wi + usize(6));
       }, if((remaining >= usize(5)) &&
         (
-          ((s.add(ri + usize(1))).* == u8(0x70)) &&
+          (unsafe((s.add(ri + usize(1))).*) == u8(0x70)) &&
             (
-              ((s.add(ri + usize(2))).* == u8(0x72)) &&
-                ((s.add(ri + usize(3))).* == u8(0x65))
+              (unsafe((s.add(ri + usize(2))).*) == u8(0x72)) &&
+                (unsafe((s.add(ri + usize(3))).*) == u8(0x65))
             )
         ), {
         // <pre...> — flexible match with optional attributes
-        (pre_tag_extra : usize) = _scan_tag_end(s, ri + usize(4), total);
+        (pre_tag_extra : usize) = unsafe(_scan_tag_end(s, ri + usize(4), total));
         if(pre_tag_extra > usize(0), {
           (pre_tag_len : usize) = (usize(4) + pre_tag_extra);
           depth = (depth + i32(1));
-          _memmove_inline(s, wi, ri, pre_tag_len);
+          unsafe(_memmove_inline(s, wi, ri, pre_tag_len));
           ri = (ri + pre_tag_len);
           wi = (wi + pre_tag_len);
         }, {
-          (s.add(wi)).* = ch;
+          unsafe((s.add(wi)).* = ch);
           ri = (ri + usize(1));
           wi = (wi + usize(1));
         });
@@ -1020,22 +1022,22 @@ _compact_tight_range :: (fn(self : *HtmlRenderer, from_pos : usize, to_pos : usi
         // Check for </p>\n</li> (10 bytes) — replace with just </li> (5 bytes)
         if((depth == i32(0)) && (remaining >= usize(10)) &&
           (
-            ((s.add(ri + usize(1))).* == u8(0x2F)) &&
+            (unsafe((s.add(ri + usize(1))).*) == u8(0x2F)) &&
               (
-                ((s.add(ri + usize(2))).* == u8(0x70)) &&
+                (unsafe((s.add(ri + usize(2))).*) == u8(0x70)) &&
                   (
-                    ((s.add(ri + usize(3))).* == u8(0x3E)) &&
+                    (unsafe((s.add(ri + usize(3))).*) == u8(0x3E)) &&
                       (
-                        ((s.add(ri + usize(4))).* == u8(0x0A)) &&
+                        (unsafe((s.add(ri + usize(4))).*) == u8(0x0A)) &&
                           (
-                            ((s.add(ri + usize(5))).* == u8(0x3C)) &&
+                            (unsafe((s.add(ri + usize(5))).*) == u8(0x3C)) &&
                               (
-                                ((s.add(ri + usize(6))).* == u8(0x2F)) &&
+                                (unsafe((s.add(ri + usize(6))).*) == u8(0x2F)) &&
                                   (
-                                    ((s.add(ri + usize(7))).* == u8(0x6C)) &&
+                                    (unsafe((s.add(ri + usize(7))).*) == u8(0x6C)) &&
                                       (
-                                        ((s.add(ri + usize(8))).* == u8(0x69)) &&
-                                          ((s.add(ri + usize(9))).* == u8(0x3E))
+                                        (unsafe((s.add(ri + usize(8))).*) == u8(0x69)) &&
+                                          (unsafe((s.add(ri + usize(9))).*) == u8(0x3E))
                                       )
                                   )
                               )
@@ -1045,27 +1047,27 @@ _compact_tight_range :: (fn(self : *HtmlRenderer, from_pos : usize, to_pos : usi
               )
           ), {
           // Copy </li> (from ri+5, 5 bytes)
-          _memmove_inline(s, wi, ri + usize(5), usize(5));
+          unsafe(_memmove_inline(s, wi, ri + usize(5), usize(5)));
           ri = (ri + usize(10));
           wi = (wi + usize(5));
         }, if((depth == i32(0)) && (remaining >= usize(10)) &&
           (
-            ((s.add(ri + usize(1))).* == u8(0x2F)) &&
+            (unsafe((s.add(ri + usize(1))).*) == u8(0x2F)) &&
               (
-                ((s.add(ri + usize(2))).* == u8(0x70)) &&
+                (unsafe((s.add(ri + usize(2))).*) == u8(0x70)) &&
                   (
-                    ((s.add(ri + usize(3))).* == u8(0x3E)) &&
+                    (unsafe((s.add(ri + usize(3))).*) == u8(0x3E)) &&
                       (
-                        ((s.add(ri + usize(4))).* == u8(0x0A)) &&
+                        (unsafe((s.add(ri + usize(4))).*) == u8(0x0A)) &&
                           (
-                            ((s.add(ri + usize(5))).* == u8(0x3C)) &&
+                            (unsafe((s.add(ri + usize(5))).*) == u8(0x3C)) &&
                               (
-                                ((s.add(ri + usize(6))).* == u8(0x2F)) &&
+                                (unsafe((s.add(ri + usize(6))).*) == u8(0x2F)) &&
                                   (
-                                    ((s.add(ri + usize(7))).* == u8(0x64)) &&
+                                    (unsafe((s.add(ri + usize(7))).*) == u8(0x64)) &&
                                       (
-                                        ((s.add(ri + usize(8))).* == u8(0x64)) &&
-                                          ((s.add(ri + usize(9))).* == u8(0x3E))
+                                        (unsafe((s.add(ri + usize(8))).*) == u8(0x64)) &&
+                                          (unsafe((s.add(ri + usize(9))).*) == u8(0x3E))
                                       )
                                   )
                               )
@@ -1075,27 +1077,27 @@ _compact_tight_range :: (fn(self : *HtmlRenderer, from_pos : usize, to_pos : usi
               )
           ), {
           // </p>\n</dd> → copy </dd> (from ri+5, 5 bytes)
-          _memmove_inline(s, wi, ri + usize(5), usize(5));
+          unsafe(_memmove_inline(s, wi, ri + usize(5), usize(5)));
           ri = (ri + usize(10));
           wi = (wi + usize(5));
         }, if((depth == i32(0)) && (remaining >= usize(5)) &&
           (
-            ((s.add(ri + usize(1))).* == u8(0x2F)) &&
+            (unsafe((s.add(ri + usize(1))).*) == u8(0x2F)) &&
               (
-                ((s.add(ri + usize(2))).* == u8(0x70)) &&
+                (unsafe((s.add(ri + usize(2))).*) == u8(0x70)) &&
                   (
-                    ((s.add(ri + usize(3))).* == u8(0x3E)) &&
-                      ((s.add(ri + usize(4))).* == u8(0x0A))
+                    (unsafe((s.add(ri + usize(3))).*) == u8(0x3E)) &&
+                      (unsafe((s.add(ri + usize(4))).*) == u8(0x0A))
                   )
               )
           ), {
           // </p>\n → just \n
-          (s.add(wi)).* = u8(0x0A);
+          unsafe((s.add(wi)).* = u8(0x0A));
           ri = (ri + usize(5));
           wi = (wi + usize(1));
         }, {
           // Not a special tag — copy byte
-          (s.add(wi)).* = ch;
+          unsafe((s.add(wi)).* = ch);
           ri = (ri + usize(1));
           wi = (wi + usize(1));
         })));
@@ -1104,46 +1106,46 @@ _compact_tight_range :: (fn(self : *HtmlRenderer, from_pos : usize, to_pos : usi
         // Check for \n<p...> at depth 0
         if((depth == i32(0)) && (remaining >= usize(4)) &&
           (
-            ((s.add(ri + usize(1))).* == u8(0x3C)) &&
-              ((s.add(ri + usize(2))).* == u8(0x70))
+            (unsafe((s.add(ri + usize(1))).*) == u8(0x3C)) &&
+              (unsafe((s.add(ri + usize(2))).*) == u8(0x70))
           ), {
           // Matched \n<p — check if next is > or space (attributes)
-          (p_tag_extra : usize) = _scan_tag_end(s, ri + usize(3), total);
+          (p_tag_extra : usize) = unsafe(_scan_tag_end(s, ri + usize(3), total));
           if(p_tag_extra > usize(0), {
             // \n<p...> at depth 0 — total bytes to skip: 1 (\n) + 2 (<p) + p_tag_extra
             (p_skip : usize) = (usize(3) + p_tag_extra);
             // Only skip the \n when previous output ends with <li> or <dd>
-            if(_buf_ends_with_open_tag(s, wi, u8(0x6C), u8(0x69)), {
+            if(unsafe(_buf_ends_with_open_tag(s, wi, u8(0x6C), u8(0x69))), {
               // After <li>: skip \n<p...> entirely
               ri = (ri + p_skip);
-            }, if(_buf_ends_with_open_tag(s, wi, u8(0x64), u8(0x64)), {
+            }, if(unsafe(_buf_ends_with_open_tag(s, wi, u8(0x64), u8(0x64))), {
               // After <dd>: skip \n<p...> entirely
               ri = (ri + p_skip);
             }, {
               // After other content: keep \n, skip <p...>
-              (s.add(wi)).* = u8(0x0A);
+              unsafe((s.add(wi)).* = u8(0x0A));
               ri = (ri + p_skip);
               wi = (wi + usize(1));
             }));
           }, {
             // <p not followed by > or space — not a tag, copy bytes
-            (s.add(wi)).* = ch;
+            unsafe((s.add(wi)).* = ch);
             ri = (ri + usize(1));
             wi = (wi + usize(1));
           });
         }, {
           // Check for empty tight item: output ends with <li> and next is \n</li>
           if((depth == i32(0)) && (remaining >= usize(6)) &&
-            _buf_ends_with_open_tag(s, wi, u8(0x6C), u8(0x69)) &&
+            unsafe(_buf_ends_with_open_tag(s, wi, u8(0x6C), u8(0x69))) &&
               (
-                ((s.add(ri + usize(1))).* == u8(0x3C)) &&
+                (unsafe((s.add(ri + usize(1))).*) == u8(0x3C)) &&
                   (
-                    ((s.add(ri + usize(2))).* == u8(0x2F)) &&
+                    (unsafe((s.add(ri + usize(2))).*) == u8(0x2F)) &&
                       (
-                        ((s.add(ri + usize(3))).* == u8(0x6C)) &&
+                        (unsafe((s.add(ri + usize(3))).*) == u8(0x6C)) &&
                           (
-                            ((s.add(ri + usize(4))).* == u8(0x69)) &&
-                              ((s.add(ri + usize(5))).* == u8(0x3E))
+                            (unsafe((s.add(ri + usize(4))).*) == u8(0x69)) &&
+                              (unsafe((s.add(ri + usize(5))).*) == u8(0x3E))
                           )
                       )
                   )
@@ -1151,16 +1153,16 @@ _compact_tight_range :: (fn(self : *HtmlRenderer, from_pos : usize, to_pos : usi
             // Skip \n for empty tight item
             ri = (ri + usize(1));
           }, if((depth == i32(0)) && (remaining >= usize(6)) &&
-            _buf_ends_with_open_tag(s, wi, u8(0x64), u8(0x64)) &&
+            unsafe(_buf_ends_with_open_tag(s, wi, u8(0x64), u8(0x64))) &&
               (
-                ((s.add(ri + usize(1))).* == u8(0x3C)) &&
+                (unsafe((s.add(ri + usize(1))).*) == u8(0x3C)) &&
                   (
-                    ((s.add(ri + usize(2))).* == u8(0x2F)) &&
+                    (unsafe((s.add(ri + usize(2))).*) == u8(0x2F)) &&
                       (
-                        ((s.add(ri + usize(3))).* == u8(0x64)) &&
+                        (unsafe((s.add(ri + usize(3))).*) == u8(0x64)) &&
                           (
-                            ((s.add(ri + usize(4))).* == u8(0x64)) &&
-                              ((s.add(ri + usize(5))).* == u8(0x3E))
+                            (unsafe((s.add(ri + usize(4))).*) == u8(0x64)) &&
+                              (unsafe((s.add(ri + usize(5))).*) == u8(0x3E))
                           )
                       )
                   )
@@ -1168,14 +1170,14 @@ _compact_tight_range :: (fn(self : *HtmlRenderer, from_pos : usize, to_pos : usi
             // Skip \n for empty tight dd item
             ri = (ri + usize(1));
           }, {
-            (s.add(wi)).* = ch;
+            unsafe((s.add(wi)).* = ch);
             ri = (ri + usize(1));
             wi = (wi + usize(1));
           }));
         });
       }, {
         // Default: copy byte
-        (s.add(wi)).* = ch;
+        unsafe((s.add(wi)).* = ch);
         ri = (ri + usize(1));
         wi = (wi + usize(1));
       })
@@ -1185,17 +1187,17 @@ _compact_tight_range :: (fn(self : *HtmlRenderer, from_pos : usize, to_pos : usi
   // Move the bytes after the compacted range down, then truncate
   (tail_len : usize) = (total - limit);
   if(tail_len > usize(0), {
-    _memmove_inline(s, wi, limit, tail_len);
+    unsafe(_memmove_inline(s, wi, limit, tail_len));
   });
-  src_buf.*.truncate(wi + tail_len);
+  unsafe(src_buf.*.truncate(wi + tail_len));
 
   // The spans copied here are consumed. One before the range (a widget in
   // an earlier sibling, still inside the list compacted next) stays; one
   // after it moved down with the tail.
   (mut(kept) : ArrayList(BufSpan)) = ArrayList(BufSpan).new();
   (mut(si) : usize) = usize(0);
-  while(si < self.*.widget_spans.len(), {
-    (mut(sp) : BufSpan) = self.*.widget_spans(si);
+  while(si < unsafe(self.*.widget_spans.len()), {
+    (mut(sp) : BufSpan) = unsafe(self.*.widget_spans(si));
     if(usize(sp.start) < from_pos, {
       _ := kept.push(sp);
     }, if(usize(sp.start) >= limit, {
@@ -1204,7 +1206,7 @@ _compact_tight_range :: (fn(self : *HtmlRenderer, from_pos : usize, to_pos : usi
     }));
     si = (si + usize(1));
   });
-  self.*.widget_spans = kept;
+  unsafe(self.*.widget_spans = kept);
 });
 
 // JavaScript's encodeURIComponent over the bytes [start, end): every byte
@@ -1213,13 +1215,13 @@ _compact_tight_range :: (fn(self : *HtmlRenderer, from_pos : usize, to_pos : usi
 _encode_uri_component :: (fn(out : *ArrayList(u8), src : *u8, start : i32, end : i32) -> unit)({
   (mut(i) : i32) = start;
   while(i < end, {
-    (c : u8) = (src.add(usize(i))).*;
+    (c : u8) = unsafe((src.add(usize(i))).*);
     if(((c >= u8(0x41)) && (c <= u8(0x5A))) || ((c >= u8(0x61)) && (c <= u8(0x7A))) || ((c >= u8(0x30)) && (c <= u8(0x39))) || (c == u8(0x2D)) || (c == u8(0x5F)) || (c == u8(0x2E)) || (c == u8(0x21)) || (c == u8(0x7E)) || (c == u8(0x2A)) || (c == u8(0x27)) || (c == u8(0x28)) || (c == u8(0x29)), {
-      _ := out.*.push(c);
+      _ := unsafe(out.*.push(c));
     }, {
-      _ := out.*.push(u8(0x25)); // %
-      _ := out.*.push(_upper_hex_digit(c / u8(0x10)));
-      _ := out.*.push(_upper_hex_digit(c % u8(0x10)));
+      _ := unsafe(out.*.push(u8(0x25))); // %
+      _ := unsafe(out.*.push(_upper_hex_digit(c / u8(0x10))));
+      _ := unsafe(out.*.push(_upper_hex_digit(c % u8(0x10))));
     });
     i = (i + i32(1));
   });
@@ -1233,18 +1235,18 @@ _upper_hex_digit :: (fn(v : u8) -> u8)(
 // ` value`: what markdown-it's attrJoin appends to an attribute's value.
 // Not escaped here; it is written into the tag with the value it extends.
 _append_joined :: (fn(out : *ArrayList(u8), value : &String) -> unit)({
-  _ := out.*.push(u8(0x20));
-  append_string(out, value);
+  _ := unsafe(out.*.push(u8(0x20)));
+  unsafe(append_string(out, value));
 });
 
 // ` key="value"`, key and value HTML-escaped
 _append_attr :: (fn(out : *ArrayList(u8), key : &String, value : &String) -> unit)({
-  _ := out.*.push(u8(0x20));
-  escape_html_string(out, key);
-  _ := out.*.push(u8(0x3D));
-  _ := out.*.push(u8(0x22));
-  escape_html_string(out, value);
-  _ := out.*.push(u8(0x22));
+  _ := unsafe(out.*.push(u8(0x20)));
+  unsafe(escape_html_string(out, key));
+  _ := unsafe(out.*.push(u8(0x3D)));
+  _ := unsafe(out.*.push(u8(0x22)));
+  unsafe(escape_html_string(out, value));
+  _ := unsafe(out.*.push(u8(0x22)));
 });
 
 HtmlRenderer :: struct(
@@ -1407,9 +1409,9 @@ impl(
   // caller's bytes `new` was given. That includes `_orig_src`, the base the
   // abbreviation and footnote definition lookups read.
   set_source : (fn(self : *Self, src_ptr : *u8, src_len : i32) -> unit)({
-    self.*.src_ptr = src_ptr;
-    self.*.src_len = src_len;
-    self.*._orig_src = src_ptr;
+    unsafe(self.*.src_ptr = src_ptr);
+    unsafe(self.*.src_len = src_len);
+    unsafe(self.*._orig_src = src_ptr);
   }),
   // Get the rendered output as a String. It consumes the renderer and
   // destructures it as a whole value, so the output buffer moves into the
@@ -1424,93 +1426,97 @@ impl(
   // -------------------------------------------------------------------
   // Append literal string
   lit : (fn(self : *Self, s : &(str, static)) -> unit)(
-    append_lit(addr_of(self.*.buf), s)
+    unsafe(append_lit(addr_of(self.*.buf), s))
   ),
   // Set source line for next block element (used by block rules before open calls)
   set_source_line : (fn(self : *Self, line : i32) -> unit)(
-    if(self.*.options.*.enable_source_map, {
-      self.*._source_line = line;
+    if(unsafe(self.*.options.*.enable_source_map), {
+      unsafe(self.*._source_line = line);
     })
   ),
   // Emit data-source-line attribute if source map is enabled and a line was set.
   // Resets _source_line to -1 after emitting. Call between tag name and '>'.
   // Lines are stored 0-indexed internally but emitted as 1-indexed for crossnote compatibility.
   source_attr : (fn(self : *Self) -> unit)(
-    if(self.*.options.*.enable_source_map && (self.*._source_line >= i32(0)), {
-      self.*.lit(" data-source-line=\"");
-      _write_i32(addr_of(self.*.buf), self.*._source_line + i32(1));
-      _ := self.*.buf.push(u8(0x22)); // "
-      self.*._source_line = (i32(0) - i32(1));
+    if(unsafe(self.*.options.*.enable_source_map) && (unsafe(self.*._source_line) >= i32(0)), {
+      unsafe(self.*.lit(" data-source-line=\""));
+      unsafe(_write_i32(addr_of(self.*.buf), self.*._source_line + i32(1)));
+      _ := unsafe(self.*.buf.push(u8(0x22))); // "
+      unsafe(self.*._source_line = (i32(0) - i32(1)));
     })
   ),
   // Emit the "\n" markdown-it's renderToken puts before a visible open tag
   // whose only neighbors since the last visible token are hidden (the callout's
   // hidden marker paragraph). Consumes the callout state.
   marker_para_kludge : (fn(self : *Self) -> unit)(
-    if(self.*._callout_first != i32(0), {
-      self.*.lit("\n");
-      self.*._callout_first = i32(0);
+    if(unsafe(self.*._callout_first) != i32(0), {
+      unsafe(self.*.lit("\n"));
+      unsafe(self.*._callout_first = i32(0));
     })
   ),
   // Clear the callout marker-paragraph state without emitting: raw-string
   // renderers (blockquote and callout tags, fences, HTML blocks) never go
   // through renderToken, so the kludge does not apply to them.
   marker_para_clear : (fn(self : *Self) -> unit)(
-    if(self.*._callout_first != i32(0), {
-      self.*._callout_first = i32(0);
+    if(unsafe(self.*._callout_first) != i32(0), {
+      unsafe(self.*._callout_first = i32(0));
     })
   ),
   // The callout's first body line continues the marker paragraph: the first
   // `<p>` takes the marker line as its source line. Set by the callout
   // detection in the block rule.
   set_callout_first_para : (fn(self : *Self, marker_line : i32) -> unit)({
-    self.*._callout_first = i32(1);
-    self.*._callout_marker_line = marker_line;
+    unsafe(self.*._callout_first = i32(1));
+    unsafe(self.*._callout_marker_line = marker_line);
   }),
   // The marker paragraph rendered hidden: the next visible block open gets
   // renderToken's hidden-neighbor newline (marker_para_kludge).
   set_callout_hidden_para : (fn(self : *Self) -> unit)({
-    self.*._callout_first = i32(2);
+    unsafe(self.*._callout_first = i32(2));
   }),
   // The first line break of the paragraph being sliced ends here
   slice_break_seen : (fn(self : *Self) -> unit)({
-    if(self.*._slice_active && (self.*._slice_break == self.*._slice_from), {
-      self.*._slice_break = self.*.buf.len();
+    if(unsafe(self.*._slice_active) && (unsafe(self.*._slice_break) == unsafe(self.*._slice_from)), {
+      unsafe(self.*._slice_break = self.*.buf.len());
     });
   }),
   // The callout's first body paragraph begins here (its tag is written):
   // what the inline parse writes up to the first line break is the marker
   // line's, and close_paragraph cuts it away.
   callout_slice_start : (fn(self : *Self) -> unit)({
-    self.*._slice_from = self.*.buf.len();
-    self.*._slice_break = self.*._slice_from;
-    self.*._slice_active = true;
+    unsafe(self.*._slice_from = self.*.buf.len());
+    unsafe(self.*._slice_break = self.*._slice_from);
+    unsafe(self.*._slice_active = true);
   }),
   // Drop a pending heading attribute spot (a heading whose inline content
   // never got parsed takes no attributes)
   cancel_heading_attrs : (fn(self : *Self) -> unit)({
-    self.*.attr_insert_pos = (i32(0) - i32(1));
+    unsafe(self.*.attr_insert_pos = (i32(0) - i32(1)));
   }),
   // Splice the curly-bracket attribute bytes ` key="value" …` into the
   // heading open tag at the spot open_heading recorded
   splice_heading_attrs : (fn(self : *Self, attrs_buf : *ArrayList(u8)) -> unit)({
-    (pos : usize) = usize(self.*.attr_insert_pos);
-    self.*.attr_insert_pos = (i32(0) - i32(1));
-    (n : usize) = attrs_buf.*.len();
+    (pos : usize) = usize(unsafe(self.*.attr_insert_pos));
+    unsafe(self.*.attr_insert_pos = (i32(0) - i32(1)));
+    (n : usize) = unsafe(attrs_buf.*.len());
     if(n > usize(0), {
-      (old_len : usize) = self.*.buf.len();
-      self.*.buf.resize_with_byte(old_len + n, int(0));
-      (buf_ptr : *u8) = match(
-        self.*.buf.ptr(),
-        .Some(p) => p,
-        .None => (*u8)("")
+      (old_len : usize) = unsafe(self.*.buf.len());
+      unsafe(self.*.buf.resize_with_byte(old_len + n, int(0)));
+      (buf_ptr : *u8) = unsafe(
+        match(
+          self.*.buf.ptr(),
+          .Some(p) => p,
+          .None => (*u8)("")
+        )
       );
       // move the tail (the data-source-line attribute and the `>`) right
-      _memmove_inline(buf_ptr, pos + n, pos, old_len - pos);
-      (src_ptr : *u8) = match(
-        attrs_buf.*.ptr(),
-        .Some(p) => p,
-        .None => (*u8)("")
+      unsafe(_memmove_inline(buf_ptr, pos + n, pos, old_len - pos));
+      (src_ptr : *u8) = unsafe(
+        match(
+          attrs_buf.*.ptr(),
+          .Some(p) => p,
+          .None => (*u8)("")
+        )
       );
       _ := unsafe(memmove((*void)(buf_ptr.add(pos)), (*void)(src_ptr), n));
     });
@@ -1518,12 +1524,12 @@ impl(
   // Queue the curly-bracket attributes of the link or image the render is
   // about to open
   set_pending_attrs : (fn(self : *Self, attrs : &BlockAttributes) -> unit)({
-    self.*._pending_attrs = attrs.clone();
-    self.*._attrs_len = i32(0);
+    unsafe(self.*._pending_attrs = attrs.clone());
+    unsafe(self.*._attrs_len = i32(0));
   }),
   // Drop the waiting bundle (the tag it was written for is not rendered)
   drop_pending_attrs : (fn(self : *Self) -> unit)({
-    self.*._attrs_len = (i32(0) - i32(1));
+    unsafe(self.*._attrs_len = (i32(0) - i32(1)));
   }),
   // Lay the waiting bundle out for an `a` (is_image false) or an `img`, as
   // markdown-it's attrJoin leaves it on the token: a key the token already
@@ -1533,38 +1539,38 @@ impl(
   // attribute its renderer never prints. _url_join and _title_join hold the
   // two extensions unescaped.
   _split_pending_attrs : (fn(self : *Self, is_image : bool, has_title : bool) -> unit)({
-    self.*._url_join.clear();
-    self.*._title_join.clear();
-    self.*._other_attrs.clear();
-    self.*._title_value = ``;
+    unsafe(self.*._url_join.clear());
+    unsafe(self.*._title_join.clear());
+    unsafe(self.*._other_attrs.clear());
+    unsafe(self.*._title_value = ``);
     (href_key : &str) = "href";
     (src_key : &str) = "src";
     (title_key : &str) = "title";
     (alt_key : &str) = "alt";
-    (n : usize) = self.*._pending_attrs.keys.len();
+    (n : usize) = unsafe(self.*._pending_attrs.keys.len());
     (mut(i) : usize) = usize(0);
     while(i < n, {
-      (key : String) = self.*._pending_attrs.keys(i).clone();
-      (value : String) = attr_value_to_string(&self.*._pending_attrs.values(i));
+      (key : String) = unsafe(self.*._pending_attrs.keys(i).clone());
+      (value : String) = unsafe(attr_value_to_string(&self.*._pending_attrs.values(i)));
       (is_url : bool) = cond(
         is_image => (key.as_str() == src_key.*),
         true => (key.as_str() == href_key.*)
       );
       cond(
         is_url => {
-          _append_joined(addr_of(self.*._url_join), &value);
+          unsafe(_append_joined(addr_of(self.*._url_join), &value));
         },
         (key.as_str() == title_key.*) => {
-          self.*._title_value = value;
+          unsafe(self.*._title_value = value);
           if(has_title, {
-            _append_joined(addr_of(self.*._title_join), &self.*._title_value);
+            unsafe(_append_joined(addr_of(self.*._title_join), &self.*._title_value));
           }, {
-            _append_attr(addr_of(self.*._other_attrs), &key, &self.*._title_value);
+            unsafe(_append_attr(addr_of(self.*._other_attrs), &key, &self.*._title_value));
           });
         },
         (is_image && (key.as_str() == alt_key.*)) => (),
         true => {
-          _append_attr(addr_of(self.*._other_attrs), &key, &value);
+          unsafe(_append_attr(addr_of(self.*._other_attrs), &key, &value));
         }
       );
       i = (i + usize(1));
@@ -1572,35 +1578,37 @@ impl(
   }),
   // Append the laid-out ` key="value" …` bytes to the output
   _emit_other_attrs : (fn(self : *Self) -> unit)({
-    (p : *u8) = match(
-      self.*._other_attrs.ptr(),
-      .Some(q) => q,
-      .None => (*u8)("")
+    (p : *u8) = unsafe(
+      match(
+        self.*._other_attrs.ptr(),
+        .Some(q) => q,
+        .None => (*u8)("")
+      )
     );
-    self.*.buf.extend_from_ptr(p, self.*._other_attrs.len());
+    unsafe(self.*.buf.extend_from_ptr(p, self.*._other_attrs.len()));
   }),
   // Append HTML-escaped source bytes [start, end)
   escaped : (fn(self : *Self, start : i32, end : i32) -> unit)(
-    escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, start, end)
+    unsafe(escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, start, end))
   ),
   // Append HTML-escaped source bytes with abbreviation replacement
   // Scans text for abbreviation matches, wraps them in <abbr title="...">
   // Uses src_ptr (current, possibly swapped) for text and _orig_src for pattern/title.
   escaped_abbr : (fn(self : *Self, start : i32, end : i32) -> unit)({
-    (src : *u8) = self.*.src_ptr;
-    (orig : *u8) = self.*._orig_src;
-    (abbr_list : *ArrayList(AbbrEntry)) = addr_of(self.*.abbrs);
-    (n_abbrs : usize) = abbr_list.*.len();
+    (src : *u8) = unsafe(self.*.src_ptr);
+    (orig : *u8) = unsafe(self.*._orig_src);
+    (abbr_list : *ArrayList(AbbrEntry)) = unsafe(addr_of(self.*.abbrs));
+    (n_abbrs : usize) = unsafe(abbr_list.*.len());
     (mut(pos) : i32) = start;
     (mut(text_start) : i32) = start;
-    (use_typo : bool) = self.*.options.*.typographer;
+    (use_typo : bool) = unsafe(self.*.options.*.typographer);
 
     while(pos < end, {
       (mut(found) : bool) = false;
       (mut(ai) : usize) = usize(0);
       while(ai < n_abbrs, {
-        (entry : *AbbrEntry) = addr_of(abbr_list.*(ai));
-        (plen : i32) = entry.*.pattern_len;
+        (entry : *AbbrEntry) = unsafe(addr_of(abbr_list.*(ai)));
+        (plen : i32) = unsafe(entry.*.pattern_len);
 
         // Check if pattern fits
         if((pos + plen) <= end, {
@@ -1608,7 +1616,7 @@ impl(
           (boundary_before : bool) = cond(
             (pos <= i32(0)) => true,
             true => {
-              (prev : u8) = (src.add(usize(pos - i32(1)))).*;
+              (prev : u8) = unsafe((src.add(usize(pos - i32(1)))).*);
               !_is_word_char(prev)
             }
           );
@@ -1618,7 +1626,7 @@ impl(
             (mut(match_ok) : bool) = true;
             (mut(pi) : i32) = i32(0);
             while(pi < plen, {
-              if((src.add(usize(pos + pi))).* != (orig.add(usize(entry.*.pattern_start + pi))).*, {
+              if(unsafe((src.add(usize(pos + pi))).*) != unsafe((orig.add(usize(entry.*.pattern_start + pi))).*), {
                 match_ok = false;
                 break;
               });
@@ -1631,7 +1639,7 @@ impl(
               (boundary_after : bool) = cond(
                 (after_pos >= end) => true,
                 true => {
-                  (next : u8) = (src.add(usize(after_pos))).*;
+                  (next : u8) = unsafe((src.add(usize(after_pos))).*);
                   !_is_word_char(next)
                 }
               );
@@ -1640,17 +1648,17 @@ impl(
                 // Emit text before match (with typographer if enabled)
                 if(pos > text_start, {
                   if(use_typo, {
-                    _typographer_text(addr_of(self.*.buf), src, text_start, pos);
+                    unsafe(_typographer_text(addr_of(self.*.buf), src, text_start, pos));
                   }, {
-                    escape_html_buf(addr_of(self.*.buf), src, text_start, pos);
+                    unsafe(escape_html_buf(addr_of(self.*.buf), src, text_start, pos));
                   });
                 });
                 // Emit <abbr title="expansion">pattern</abbr>
-                self.*.lit("<abbr title=\"");
-                escape_html_buf(addr_of(self.*.buf), orig, entry.*.title_start, entry.*.title_end);
-                self.*.lit("\">");
-                escape_html_buf(addr_of(self.*.buf), src, pos, after_pos);
-                self.*.lit("</abbr>");
+                unsafe(self.*.lit("<abbr title=\""));
+                unsafe(escape_html_buf(addr_of(self.*.buf), orig, entry.*.title_start, entry.*.title_end));
+                unsafe(self.*.lit("\">"));
+                unsafe(escape_html_buf(addr_of(self.*.buf), src, pos, after_pos));
+                unsafe(self.*.lit("</abbr>"));
                 pos = after_pos;
                 text_start = pos;
                 found = true;
@@ -1670,9 +1678,9 @@ impl(
     // Emit remaining text (with typographer if enabled)
     if(text_start < end, {
       if(use_typo, {
-        _typographer_text(addr_of(self.*.buf), src, text_start, end);
+        unsafe(_typographer_text(addr_of(self.*.buf), src, text_start, end));
       }, {
-        escape_html_buf(addr_of(self.*.buf), src, text_start, end);
+        unsafe(escape_html_buf(addr_of(self.*.buf), src, text_start, end));
       });
     });
   }),
@@ -1680,42 +1688,42 @@ impl(
   escaped_unesc : (fn(self : *Self, start : i32, end : i32) -> unit)({
     (mut(i) : i32) = start;
     while(i < end, {
-      (b : u8) = (self.*.src_ptr.add(usize(i))).*;
+      (b : u8) = unsafe((self.*.src_ptr.add(usize(i))).*);
       cond(
         // Backslash escape
         ((b == u8(0x5C)) && ((i + i32(1)) < end)) => {
-          (next : u8) = (self.*.src_ptr.add(usize(i + i32(1)))).*;
+          (next : u8) = unsafe((self.*.src_ptr.add(usize(i + i32(1)))).*);
           // Check if next is ASCII punctuation
           if(((next >= u8(0x21)) && (next <= u8(0x2F)))
           || ((next >= u8(0x3A)) && (next <= u8(0x40)))
           || ((next >= u8(0x5B)) && (next <= u8(0x60)))
           || ((next >= u8(0x7B)) && (next <= u8(0x7E))), {
             // Emit the unescaped char (HTML-escaped)
-            _emit_code_point(addr_of(self.*.buf), i32(next));
+            unsafe(_emit_code_point(addr_of(self.*.buf), i32(next)));
             i = (i + i32(2));
           }, {
-            escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, i, i + i32(1));
+            unsafe(escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, i, i + i32(1)));
             i = (i + i32(1));
           });
         },
         // Entity: &...;
         ((b == u8(0x26)) && ((i + i32(2)) < end)) => {
-          (ch1 : i32) = i32((self.*.src_ptr.add(usize(i + i32(1)))).*);
+          (ch1 : i32) = i32(unsafe((self.*.src_ptr.add(usize(i + i32(1)))).*));
           if(ch1 == i32(0x23), {
             // Numeric entity &#...;
             (p : i32) = (i + i32(2));
-            (ch2 : i32) = i32((self.*.src_ptr.add(usize(p))).*);
+            (ch2 : i32) = i32(unsafe((self.*.src_ptr.add(usize(p))).*));
             if((ch2 == i32(0x78)) || (ch2 == i32(0x58)), {
               // Hex &#xHHHH;
               (mut(hp) : i32) = (p + i32(1));
-              while((hp < end) && (((i32((self.*.src_ptr.add(usize(hp))).*) >= i32(0x30)) && (i32((self.*.src_ptr.add(usize(hp))).*) <= i32(0x39))) || ((i32((self.*.src_ptr.add(usize(hp))).*) >= i32(0x41)) && (i32((self.*.src_ptr.add(usize(hp))).*) <= i32(0x46))) || ((i32((self.*.src_ptr.add(usize(hp))).*) >= i32(0x61)) && (i32((self.*.src_ptr.add(usize(hp))).*) <= i32(0x66)))), {
+              while((hp < end) && (((i32(unsafe((self.*.src_ptr.add(usize(hp))).*)) >= i32(0x30)) && (i32(unsafe((self.*.src_ptr.add(usize(hp))).*)) <= i32(0x39))) || ((i32(unsafe((self.*.src_ptr.add(usize(hp))).*)) >= i32(0x41)) && (i32(unsafe((self.*.src_ptr.add(usize(hp))).*)) <= i32(0x46))) || ((i32(unsafe((self.*.src_ptr.add(usize(hp))).*)) >= i32(0x61)) && (i32(unsafe((self.*.src_ptr.add(usize(hp))).*)) <= i32(0x66)))), {
                 hp = (hp + i32(1));
               });
-              if((hp < end) && ((hp > (p + i32(1))) && (i32((self.*.src_ptr.add(usize(hp))).*) == i32(0x3B))), {
+              if((hp < end) && ((hp > (p + i32(1))) && (i32(unsafe((self.*.src_ptr.add(usize(hp))).*)) == i32(0x3B))), {
                 (mut(code) : i32) = i32(0);
                 (mut(dp) : i32) = (p + i32(1));
                 while(dp < hp, {
-                  (d : i32) = i32((self.*.src_ptr.add(usize(dp))).*);
+                  (d : i32) = i32(unsafe((self.*.src_ptr.add(usize(dp))).*));
                   code = (code * i32(16));
                   cond(
                     ((d >= i32(0x30)) && (d <= i32(0x39))) => {
@@ -1731,29 +1739,29 @@ impl(
                   );
                   dp = (dp + i32(1));
                 });
-                _emit_code_point(addr_of(self.*.buf), code);
+                unsafe(_emit_code_point(addr_of(self.*.buf), code));
                 i = (hp + i32(1));
               }, {
-                escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, i, i + i32(1));
+                unsafe(escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, i, i + i32(1)));
                 i = (i + i32(1));
               });
             }, {
               // Decimal &#DDD;
               (mut(dp) : i32) = p;
-              while((dp < end) && ((i32((self.*.src_ptr.add(usize(dp))).*) >= i32(0x30)) && (i32((self.*.src_ptr.add(usize(dp))).*) <= i32(0x39))), {
+              while((dp < end) && ((i32(unsafe((self.*.src_ptr.add(usize(dp))).*)) >= i32(0x30)) && (i32(unsafe((self.*.src_ptr.add(usize(dp))).*)) <= i32(0x39))), {
                 dp = (dp + i32(1));
               });
-              if((dp < end) && ((dp > p) && (i32((self.*.src_ptr.add(usize(dp))).*) == i32(0x3B))), {
+              if((dp < end) && ((dp > p) && (i32(unsafe((self.*.src_ptr.add(usize(dp))).*)) == i32(0x3B))), {
                 (mut(code) : i32) = i32(0);
                 (mut(np) : i32) = p;
                 while(np < dp, {
-                  code = ((code * i32(10)) + (i32((self.*.src_ptr.add(usize(np))).*) - i32(0x30)));
+                  code = ((code * i32(10)) + (i32(unsafe((self.*.src_ptr.add(usize(np))).*)) - i32(0x30)));
                   np = (np + i32(1));
                 });
-                _emit_code_point(addr_of(self.*.buf), code);
+                unsafe(_emit_code_point(addr_of(self.*.buf), code));
                 i = (dp + i32(1));
               }, {
-                escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, i, i + i32(1));
+                unsafe(escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, i, i + i32(1)));
                 i = (i + i32(1));
               });
             });
@@ -1762,36 +1770,38 @@ impl(
             if((ch1 >= i32(0x41)) && (ch1 <= i32(0x7A)), {
               (mut(np) : i32) = (i + i32(2));
               (mut(nlen) : i32) = i32(1);
-              while((np < end) && ((nlen < i32(31)) && (((i32((self.*.src_ptr.add(usize(np))).*) >= i32(0x41)) && (i32((self.*.src_ptr.add(usize(np))).*) <= i32(0x5A))) || ((i32((self.*.src_ptr.add(usize(np))).*) >= i32(0x61)) && (i32((self.*.src_ptr.add(usize(np))).*) <= i32(0x7A))) || ((i32((self.*.src_ptr.add(usize(np))).*) >= i32(0x30)) && (i32((self.*.src_ptr.add(usize(np))).*) <= i32(0x39))))), {
+              while((np < end) && ((nlen < i32(31)) && (((i32(unsafe((self.*.src_ptr.add(usize(np))).*)) >= i32(0x41)) && (i32(unsafe((self.*.src_ptr.add(usize(np))).*)) <= i32(0x5A))) || ((i32(unsafe((self.*.src_ptr.add(usize(np))).*)) >= i32(0x61)) && (i32(unsafe((self.*.src_ptr.add(usize(np))).*)) <= i32(0x7A))) || ((i32(unsafe((self.*.src_ptr.add(usize(np))).*)) >= i32(0x30)) && (i32(unsafe((self.*.src_ptr.add(usize(np))).*)) <= i32(0x39))))), {
                 nlen = (nlen + i32(1));
                 np = (np + i32(1));
               });
-              if((np < end) && (i32((self.*.src_ptr.add(usize(np))).*) == i32(0x3B)), {
-                (name_ptr : *u8) = self.*.src_ptr.add(usize(i + i32(1)));
-                self.*.entity_buf.clear();
-                if(decode_named_entity(name_ptr, nlen, addr_of(self.*.entity_buf)), {
-                  match(
-                    self.*.entity_buf.ptr(),
-                    .Some(p) => escape_html_buf(addr_of(self.*.buf), p, i32(0), i32(self.*.entity_buf.len())),
-                    .None => ()
+              if((np < end) && (i32(unsafe((self.*.src_ptr.add(usize(np))).*)) == i32(0x3B)), {
+                (name_ptr : *u8) = unsafe(self.*.src_ptr.add(usize(i + i32(1))));
+                unsafe(self.*.entity_buf.clear());
+                if(unsafe(decode_named_entity(name_ptr, nlen, addr_of(self.*.entity_buf))), {
+                  unsafe(
+                    match(
+                      self.*.entity_buf.ptr(),
+                      .Some(p) => escape_html_buf(addr_of(self.*.buf), p, i32(0), i32(self.*.entity_buf.len())),
+                      .None => ()
+                    )
                   );
                   i = (np + i32(1));
                 }, {
-                  escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, i, i + i32(1));
+                  unsafe(escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, i, i + i32(1)));
                   i = (i + i32(1));
                 });
               }, {
-                escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, i, i + i32(1));
+                unsafe(escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, i, i + i32(1)));
                 i = (i + i32(1));
               });
             }, {
-              escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, i, i + i32(1));
+              unsafe(escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, i, i + i32(1)));
               i = (i + i32(1));
             });
           });
         },
         true => {
-          escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, i, i + i32(1));
+          unsafe(escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, i, i + i32(1)));
           i = (i + i32(1));
         }
       );
@@ -1799,80 +1809,82 @@ impl(
   }),
   // Append raw source bytes [start, end) (no escaping)
   raw : (fn(self : *Self, start : i32, end : i32) -> unit)(
-    append_raw_buf(addr_of(self.*.buf), self.*.src_ptr, start, end)
+    unsafe(append_raw_buf(addr_of(self.*.buf), self.*.src_ptr, start, end))
   ),
   // Append a single byte
   byte : (fn(self : *Self, b : u8) -> unit)({
-    _ := self.*.buf.push(b);
+    _ := unsafe(self.*.buf.push(b));
   }),
   // Append a String (for dynamic content like lang_prefix)
   push_string : (fn(self : *Self, s : &String) -> unit)(
-    append_string(addr_of(self.*.buf), s)
+    unsafe(append_string(addr_of(self.*.buf), s))
   ),
   // Copy raw source bytes [start, end) to output buffer
   push_range : (fn(self : *Self, start : i32, end : i32) -> unit)({
     if(start < end, {
-      self.*.buf.extend_from_ptr(self.*.src_ptr.add(usize(start)), usize(end - start));
+      unsafe(self.*.buf.extend_from_ptr(self.*.src_ptr.add(usize(start)), usize(end - start)));
     });
   }),
   // Copy source bytes [start, end) to output, converting ASCII uppercase to lowercase
   push_range_lower : (fn(self : *Self, start : i32, end : i32) -> unit)({
     (mut(ri) : i32) = start;
     while(ri < end, {
-      (ch : u8) = (self.*.src_ptr.add(usize(ri))).*;
+      (ch : u8) = unsafe((self.*.src_ptr.add(usize(ri))).*);
       if((ch >= u8(0x41)) && (ch <= u8(0x5A)), {
-        self.*.buf.push(ch + u8(0x20));
+        unsafe(self.*.buf.push(ch + u8(0x20)));
       }, {
-        self.*.buf.push(ch);
+        unsafe(self.*.buf.push(ch));
       });
       ri = (ri + i32(1));
     });
   }),
   // Append HTML-escaped content from a String
   escaped_string : (fn(self : *Self, s : &String) -> unit)(
-    escape_html_string(addr_of(self.*.buf), s)
+    unsafe(escape_html_string(addr_of(self.*.buf), s))
   ),
   // Write HTML-escaped content from a raw buffer (avoids String wrapper overhead)
   escaped_raw : (fn(self : *Self, buf : *ArrayList(u8)) -> unit)(
-    match(
-      buf.*.ptr(),
-      .Some(p) => escape_html_buf(addr_of(self.*.buf), p, i32(0), i32(buf.*.len())),
-      .None => ()
+    unsafe(
+      match(
+        buf.*.ptr(),
+        .Some(p) => escape_html_buf(addr_of(self.*.buf), p, i32(0), i32(buf.*.len())),
+        .None => ()
+      )
     )
   ),
   // -------------------------------------------------------------------
   // Block-level events
   // -------------------------------------------------------------------
   open_paragraph : (fn(self : *Self) -> unit)({
-    if(self.*._callout_first == i32(1), {
+    if(unsafe(self.*._callout_first) == i32(1), {
       // The callout's first block continues the marker paragraph: markdown-it
       // gives the paragraph the marker line as its start, so the source line
       // is the marker's, not the first body line's.
-      self.*._slice_p_start = self.*.buf.len();
-      self.*.lit("<p");
-      if(self.*.options.*.enable_source_map && (self.*._callout_marker_line >= i32(0)), {
-        self.*.lit(" data-source-line=\"");
-        _write_i32(addr_of(self.*.buf), self.*._callout_marker_line + i32(1));
-        _ := self.*.buf.push(u8(0x22)); // "
+      unsafe(self.*._slice_p_start = self.*.buf.len());
+      unsafe(self.*.lit("<p"));
+      if(unsafe(self.*.options.*.enable_source_map) && (unsafe(self.*._callout_marker_line) >= i32(0)), {
+        unsafe(self.*.lit(" data-source-line=\""));
+        unsafe(_write_i32(addr_of(self.*.buf), self.*._callout_marker_line + i32(1)));
+        _ := unsafe(self.*.buf.push(u8(0x22))); // "
       });
-      self.*._source_line = (i32(0) - i32(1));
-      self.*._callout_first = i32(0);
+      unsafe(self.*._source_line = (i32(0) - i32(1)));
+      unsafe(self.*._callout_first = i32(0));
     }, {
-      self.*.marker_para_kludge();
-      self.*.lit("<p");
-      self.*.source_attr();
+      unsafe(self.*.marker_para_kludge());
+      unsafe(self.*.lit("<p"));
+      unsafe(self.*.source_attr());
     });
-    _ := self.*.buf.push(u8(0x3E)); // >
+    _ := unsafe(self.*.buf.push(u8(0x3E))); // >
   }),
   close_paragraph : (fn(self : *Self) -> unit)({
-    if(self.*._slice_active, {
-      self.*._slice_active = false;
+    if(unsafe(self.*._slice_active), {
+      unsafe(self.*._slice_active = false);
       // what follows the first line break; without one, nothing does
       (cut_to : usize) = cond(
-        (self.*._slice_break > self.*._slice_from) => self.*._slice_break,
-        true => self.*.buf.len()
+        (unsafe(self.*._slice_break) > unsafe(self.*._slice_from)) => unsafe(self.*._slice_break),
+        true => unsafe(self.*.buf.len())
       );
-      (tail : usize) = (self.*.buf.len() - cut_to);
+      (tail : usize) = (unsafe(self.*.buf.len()) - cut_to);
       if(tail > usize(0), {
         _ := unsafe(
           memmove(
@@ -1882,201 +1894,205 @@ impl(
           )
         );
       });
-      self.*.buf.truncate(self.*._slice_from + tail);
+      unsafe(self.*.buf.truncate(self.*._slice_from + tail));
       if(tail == usize(0), {
         // The paragraph holds nothing after the marker line: crossnote hides
         // it. Its tag goes too, and the next visible block gets the newline
         // renderToken puts after a hidden close token.
-        _ := self.*.buf.truncate(self.*._slice_p_start);
-        self.*._callout_first = i32(2);
+        _ := unsafe(self.*.buf.truncate(self.*._slice_p_start));
+        unsafe(self.*._callout_first = i32(2));
       }, {
-        self.*.lit("</p>\n");
+        unsafe(self.*.lit("</p>\n"));
       });
     }, {
-      self.*.lit("</p>\n");
+      unsafe(self.*.lit("</p>\n"));
     });
   }),
   open_heading : (fn(self : *Self, level : i32) -> unit)({
-    self.*.marker_para_kludge();
+    unsafe(self.*.marker_para_kludge());
     cond(
-      (level == i32(1)) => self.*.lit("<h1"),
-      (level == i32(2)) => self.*.lit("<h2"),
-      (level == i32(3)) => self.*.lit("<h3"),
-      (level == i32(4)) => self.*.lit("<h4"),
-      (level == i32(5)) => self.*.lit("<h5"),
-      true => self.*.lit("<h6")
+      (level == i32(1)) => unsafe(self.*.lit("<h1")),
+      (level == i32(2)) => unsafe(self.*.lit("<h2")),
+      (level == i32(3)) => unsafe(self.*.lit("<h3")),
+      (level == i32(4)) => unsafe(self.*.lit("<h4")),
+      (level == i32(5)) => unsafe(self.*.lit("<h5")),
+      true => unsafe(self.*.lit("<h6"))
     );
     // The curly pass splices the heading's `{ … }` attributes right here,
     // before the data-source-line attribute markdown-it adds at render time
-    if(self.*.options.*.enable_attributes, {
-      self.*.attr_insert_pos = i32(self.*.buf.len());
+    if(unsafe(self.*.options.*.enable_attributes), {
+      unsafe(self.*.attr_insert_pos = i32(self.*.buf.len()));
     });
-    self.*.source_attr();
-    _ := self.*.buf.push(u8(0x3E)); // >
+    unsafe(self.*.source_attr());
+    _ := unsafe(self.*.buf.push(u8(0x3E))); // >
   }),
   close_heading : (fn(self : *Self, level : i32) -> unit)(
     cond(
-      (level == i32(1)) => self.*.lit("</h1>\n"),
-      (level == i32(2)) => self.*.lit("</h2>\n"),
-      (level == i32(3)) => self.*.lit("</h3>\n"),
-      (level == i32(4)) => self.*.lit("</h4>\n"),
-      (level == i32(5)) => self.*.lit("</h5>\n"),
-      true => self.*.lit("</h6>\n")
+      (level == i32(1)) => unsafe(self.*.lit("</h1>\n")),
+      (level == i32(2)) => unsafe(self.*.lit("</h2>\n")),
+      (level == i32(3)) => unsafe(self.*.lit("</h3>\n")),
+      (level == i32(4)) => unsafe(self.*.lit("</h4>\n")),
+      (level == i32(5)) => unsafe(self.*.lit("</h5>\n")),
+      true => unsafe(self.*.lit("</h6>\n"))
     )
   ),
   open_blockquote : (fn(self : *Self) -> unit)({
     // crossnote replaces the blockquote_open renderer rule (callout.ts), so a
     // blockquote tag never carries data-source-line and never eats renderToken's
     // hidden-neighbor newline
-    self.*.marker_para_clear();
-    self.*.lit("<blockquote>\n");
+    unsafe(self.*.marker_para_clear());
+    unsafe(self.*.lit("<blockquote>\n"));
     // Save position after the \n to detect empty blockquotes
-    self.*.bq_buf_pos = i32(self.*.buf.len());
+    unsafe(self.*.bq_buf_pos = i32(self.*.buf.len()));
   }),
   close_blockquote : (fn(self : *Self) -> unit)({
     // If no content was emitted since open, remove the trailing \n
     // to produce <blockquote></blockquote> instead of <blockquote>\n</blockquote>
     // (markdown-it's renderToken). With callouts on the tags are crossnote's
     // raw strings, and the newline stays.
-    if(!self.*.options.*.enable_callout && (self.*.bq_buf_pos >= i32(0)) && (i32(self.*.buf.len()) == self.*.bq_buf_pos), {
+    if(!unsafe(self.*.options.*.enable_callout) && (unsafe(self.*.bq_buf_pos) >= i32(0)) && (i32(unsafe(self.*.buf.len())) == unsafe(self.*.bq_buf_pos)), {
       // Remove the \n that was added after <blockquote>
-      self.*.buf.pop();
+      unsafe(self.*.buf.pop());
     });
-    self.*.bq_buf_pos = (i32(0) - i32(1));
-    self.*.lit("</blockquote>\n");
+    unsafe(self.*.bq_buf_pos = (i32(0) - i32(1)));
+    unsafe(self.*.lit("</blockquote>\n"));
   }),
   open_unordered_list : (fn(self : *Self) -> unit)({
-    self.*.marker_para_kludge();
-    self.*.lit("<ul");
-    self.*.source_attr();
-    self.*.lit(">\n");
+    unsafe(self.*.marker_para_kludge());
+    unsafe(self.*.lit("<ul"));
+    unsafe(self.*.source_attr());
+    unsafe(self.*.lit(">\n"));
   }),
   close_unordered_list : (fn(self : *Self) -> unit)(
-    self.*.lit("</ul>\n")
+    unsafe(self.*.lit("</ul>\n"))
   ),
   open_ordered_list : (fn(self : *Self, start : i32) -> unit)({
-    self.*.marker_para_kludge();
+    unsafe(self.*.marker_para_kludge());
     // attribute order matches markdown-it: the `start` attr is part of the
     // token, data-source-line is attrSet afterwards by crossnote's sourcemap
     if(start == i32(1), {
-      self.*.lit("<ol");
-      self.*.source_attr();
-      self.*.lit(">\n");
+      unsafe(self.*.lit("<ol"));
+      unsafe(self.*.source_attr());
+      unsafe(self.*.lit(">\n"));
     }, {
-      self.*.lit("<ol start=\"");
-      _write_i32(addr_of(self.*.buf), start);
-      self.*.lit("\"");
-      self.*.source_attr();
-      self.*.lit(">\n");
+      unsafe(self.*.lit("<ol start=\""));
+      unsafe(_write_i32(addr_of(self.*.buf), start));
+      unsafe(self.*.lit("\""));
+      unsafe(self.*.source_attr());
+      unsafe(self.*.lit(">\n"));
     })
   }),
   close_ordered_list : (fn(self : *Self) -> unit)(
-    self.*.lit("</ol>\n")
+    unsafe(self.*.lit("</ol>\n"))
   ),
   open_list_item : (fn(self : *Self) -> unit)({
-    self.*.lit("<li");
-    self.*.source_attr();
-    self.*.lit(">\n");
+    unsafe(self.*.lit("<li"));
+    unsafe(self.*.source_attr());
+    unsafe(self.*.lit(">\n"));
   }),
   open_list_item_with_info : (fn(self : *Self, info : &String) -> unit)({
     // info is the marker string, e.g. "1." for ordered lists (used by markdown-it)
-    self.*.lit("<li>");
+    unsafe(self.*.lit("<li>"));
   }),
   close_list_item : (fn(self : *Self) -> unit)({
     // If the last bytes in buffer are "<li>\n", remove the trailing \n
     // This handles empty list items: <li>\n</li> → <li></li>
-    (bl : usize) = self.*.buf.len();
+    (bl : usize) = unsafe(self.*.buf.len());
     if(bl >= usize(5), {
-      match(
-        self.*.buf.ptr(),
-        .Some(p) => {
-          if(_buf_ends_with_open_tag(p, bl - usize(1), u8(0x6C), u8(0x69)), {
-            // Truncate the trailing \n after <li>
-            self.*.buf.truncate(bl - usize(1));
-          });
-        },
-        .None => ()
+      unsafe(
+        match(
+          self.*.buf.ptr(),
+          .Some(p) => {
+            if(_buf_ends_with_open_tag(p, bl - usize(1), u8(0x6C), u8(0x69)), {
+              // Truncate the trailing \n after <li>
+              self.*.buf.truncate(bl - usize(1));
+            });
+          },
+          .None => ()
+        )
       );
     });
     // crossnote's code-block role renderer adds a newline after `</pre>` when
     // the next token closes a list item — when nothing was rendered between
     // the fence and this close
-    if((self.*._code_block_role_end != usize(0)) && (i32(self.*.buf.len()) == i32(self.*._code_block_role_end)), {
-      _ := self.*.buf.push(u8(0x0A));
+    if((unsafe(self.*._code_block_role_end) != usize(0)) && (i32(unsafe(self.*.buf.len())) == i32(unsafe(self.*._code_block_role_end))), {
+      _ := unsafe(self.*.buf.push(u8(0x0A)));
     });
-    self.*._code_block_role_end = usize(0);
-    self.*.lit("</li>\n");
+    unsafe(self.*._code_block_role_end = usize(0));
+    unsafe(self.*.lit("</li>\n"));
   }),
   // Definition list methods
   dl_open : (fn(self : *Self) -> unit)({
-    self.*.marker_para_kludge();
-    self.*.lit("<dl");
-    self.*.source_attr();
-    self.*.lit(">\n");
+    unsafe(self.*.marker_para_kludge());
+    unsafe(self.*.lit("<dl"));
+    unsafe(self.*.source_attr());
+    unsafe(self.*.lit(">\n"));
   }),
   dl_close : (fn(self : *Self) -> unit)(
-    self.*.lit("</dl>\n")
+    unsafe(self.*.lit("</dl>\n"))
   ),
   dt_open : (fn(self : *Self) -> unit)({
-    self.*.lit("<dt");
-    self.*.source_attr();
-    _ := self.*.buf.push(u8(0x3E)); // >
+    unsafe(self.*.lit("<dt"));
+    unsafe(self.*.source_attr());
+    _ := unsafe(self.*.buf.push(u8(0x3E))); // >
   }),
   dt_close : (fn(self : *Self) -> unit)(
-    self.*.lit("</dt>\n")
+    unsafe(self.*.lit("</dt>\n"))
   ),
   dd_open : (fn(self : *Self) -> unit)({
-    self.*.lit("<dd");
-    self.*.source_attr();
-    self.*.lit(">\n");
+    unsafe(self.*.lit("<dd"));
+    unsafe(self.*.source_attr());
+    unsafe(self.*.lit(">\n"));
   }),
   dd_close : (fn(self : *Self) -> unit)({
     // Same pattern as close_list_item: remove trailing \n after <dd> for empty defs
-    (bl : usize) = self.*.buf.len();
+    (bl : usize) = unsafe(self.*.buf.len());
     if(bl >= usize(5), {
-      match(
-        self.*.buf.ptr(),
-        .Some(p) => {
-          if(_buf_ends_with_open_tag(p, bl - usize(1), u8(0x64), u8(0x64)), {
-            self.*.buf.truncate(bl - usize(1));
-          });
-        },
-        .None => ()
+      unsafe(
+        match(
+          self.*.buf.ptr(),
+          .Some(p) => {
+            if(_buf_ends_with_open_tag(p, bl - usize(1), u8(0x64), u8(0x64)), {
+              self.*.buf.truncate(bl - usize(1));
+            });
+          },
+          .None => ()
+        )
       );
     });
-    self.*.lit("</dd>\n");
+    unsafe(self.*.lit("</dd>\n"));
   }),
   // Write admonition title text only (no wrapping tags).
   // Caller handles empty-title "" special case and tag wrapping.
   // When title_start >= title_end, emits the default capitalized type title.
   _admonition_title_text : (fn(self : *Self, type_start : i32, type_end : i32, title_start : i32, title_end : i32, known_type : bool) -> unit)({
     if(title_start < title_end, {
-      self.*.escaped(title_start, title_end);
+      unsafe(self.*.escaped(title_start, title_end));
     }, {
       // Default title = capitalize first letter of validated type
       if(known_type, {
         // Special cases: tldr → TL;DR, faq → FAQ
-        if(_src_eq_ci(self.*.src_ptr, type_start, type_end, (*u8)("tldr"), i32(4)), {
-          self.*.lit("TL;DR");
+        if(unsafe(_src_eq_ci(self.*.src_ptr, type_start, type_end, (*u8)("tldr"), i32(4))), {
+          unsafe(self.*.lit("TL;DR"));
         }, {
-          if(_src_eq_ci(self.*.src_ptr, type_start, type_end, (*u8)("faq"), i32(3)), {
-            self.*.lit("FAQ");
+          if(unsafe(_src_eq_ci(self.*.src_ptr, type_start, type_end, (*u8)("faq"), i32(3))), {
+            unsafe(self.*.lit("FAQ"));
           }, {
             // Capitalize first letter of the source type
-            (tc : u8) = (self.*.src_ptr.add(usize(type_start))).*;
+            (tc : u8) = unsafe((self.*.src_ptr.add(usize(type_start))).*);
             if((tc >= u8(0x61)) && (tc <= u8(0x7A)), {
-              self.*.buf.push(tc - u8(0x20));
+              unsafe(self.*.buf.push(tc - u8(0x20)));
             }, {
-              self.*.buf.push(tc);
+              unsafe(self.*.buf.push(tc));
             });
             if((type_start + i32(1)) < type_end, {
-              self.*.push_range(type_start + i32(1), type_end);
+              unsafe(self.*.push_range(type_start + i32(1), type_end));
             });
           });
         });
       }, {
         // Unknown type defaults to "Note"
-        self.*.lit("Note");
+        unsafe(self.*.lit("Note"));
       });
     });
   }),
@@ -2084,97 +2100,97 @@ impl(
   // collapsible: 0 = static div, 1 = details open, -1 = details closed
   admonition_open : (fn(self : *Self, type_start : i32, type_end : i32, title_start : i32, title_end : i32, collapsible : i32) -> unit)({
     // If type is not in the known list, default to "note"
-    (known_type : bool) = _is_known_admonition_type(self.*.src_ptr, type_start, type_end);
+    (known_type : bool) = unsafe(_is_known_admonition_type(self.*.src_ptr, type_start, type_end));
     // Empty title "" — no title content; collapsible still needs empty <summary>
     (empty_title : bool) = (
       ((title_end - title_start) == i32(2)) &&
-        ((self.*.src_ptr.add(usize(title_start))).* == u8(0x22))
+        (unsafe((self.*.src_ptr.add(usize(title_start))).*) == u8(0x22))
         &&
-          ((self.*.src_ptr.add(usize(title_end - i32(1)))).* == u8(0x22))
+          (unsafe((self.*.src_ptr.add(usize(title_end - i32(1)))).*) == u8(0x22))
     );
 
     if(collapsible != i32(0), {
-      self.*.lit("<details class=\"admonition ");
+      unsafe(self.*.lit("<details class=\"admonition "));
       if(known_type, {
-        self.*.push_range_lower(type_start, type_end);
+        unsafe(self.*.push_range_lower(type_start, type_end));
       }, {
-        self.*.lit("note");
+        unsafe(self.*.lit("note"));
       });
-      self.*.lit("\"");
-      self.*.source_attr();
+      unsafe(self.*.lit("\""));
+      unsafe(self.*.source_attr());
       if(collapsible == i32(1), {
-        self.*.lit(" open");
+        unsafe(self.*.lit(" open"));
       });
-      self.*.lit(">\n");
+      unsafe(self.*.lit(">\n"));
       if(empty_title, {
-        self.*.lit("<summary class=\"admonition-title\"></summary>\n");
+        unsafe(self.*.lit("<summary class=\"admonition-title\"></summary>\n"));
       }, {
-        self.*.lit("<summary class=\"admonition-title\">");
-        self.*._admonition_title_text(type_start, type_end, title_start, title_end, known_type);
-        self.*.lit("</summary>\n");
+        unsafe(self.*.lit("<summary class=\"admonition-title\">"));
+        unsafe(self.*._admonition_title_text(type_start, type_end, title_start, title_end, known_type));
+        unsafe(self.*.lit("</summary>\n"));
       });
     }, {
-      self.*.lit("<div class=\"admonition ");
+      unsafe(self.*.lit("<div class=\"admonition "));
       if(known_type, {
-        self.*.push_range_lower(type_start, type_end);
+        unsafe(self.*.push_range_lower(type_start, type_end));
       }, {
-        self.*.lit("note");
+        unsafe(self.*.lit("note"));
       });
-      self.*.lit("\"");
-      self.*.source_attr();
-      self.*.lit(">\n");
+      unsafe(self.*.lit("\""));
+      unsafe(self.*.source_attr());
+      unsafe(self.*.lit(">\n"));
       if(!empty_title, {
-        self.*.lit("<p class=\"admonition-title\">");
-        self.*._admonition_title_text(type_start, type_end, title_start, title_end, known_type);
-        self.*.lit("</p>\n");
+        unsafe(self.*.lit("<p class=\"admonition-title\">"));
+        unsafe(self.*._admonition_title_text(type_start, type_end, title_start, title_end, known_type));
+        unsafe(self.*.lit("</p>\n"));
       });
     });
   }),
   admonition_close : (fn(self : *Self, collapsible : i32) -> unit)(
     cond(
-      (collapsible != i32(0)) => self.*.lit("</details>\n"),
-      true => self.*.lit("</div>\n")
+      (collapsible != i32(0)) => unsafe(self.*.lit("</details>\n")),
+      true => unsafe(self.*.lit("</div>\n"))
     )
   ),
   // Crossnote's `!!! type [title]` admonition — the div opens first and the
   // caller inline-parses the title between admonition_title_open/close.
   admonition_div_open : (fn(self : *Self, type_start : i32, type_end : i32) -> unit)({
-    self.*.marker_para_kludge();
-    self.*.lit("<div class=\"admonition ");
-    if(_is_known_admonition_type(self.*.src_ptr, type_start, type_end), {
-      self.*.push_range_lower(type_start, type_end);
+    unsafe(self.*.marker_para_kludge());
+    unsafe(self.*.lit("<div class=\"admonition "));
+    if(unsafe(_is_known_admonition_type(self.*.src_ptr, type_start, type_end)), {
+      unsafe(self.*.push_range_lower(type_start, type_end));
     }, {
-      self.*.lit("note");
+      unsafe(self.*.lit("note"));
     });
-    self.*.lit("\"");
-    self.*.source_attr();
-    self.*.lit(">\n");
+    unsafe(self.*.lit("\""));
+    unsafe(self.*.source_attr());
+    unsafe(self.*.lit(">\n"));
   }),
   admonition_title_open : (fn(self : *Self) -> unit)({
-    self.*.lit("<p class=\"admonition-title\"");
-    self.*.source_attr();
-    _ := self.*.buf.push(u8(0x3E)); // >
+    unsafe(self.*.lit("<p class=\"admonition-title\""));
+    unsafe(self.*.source_attr());
+    _ := unsafe(self.*.buf.push(u8(0x3E))); // >
   }),
   admonition_title_close : (fn(self : *Self) -> unit)(
-    self.*.lit("</p>\n")
+    unsafe(self.*.lit("</p>\n"))
   ),
   // The default title of a crossnote admonition: the lowercased type with its
   // first letter uppercased ("note" → "Note", "tldr" → "Tldr"); an unknown
   // type becomes "note" first, so it renders "Note" as well.
   admonition_default_title : (fn(self : *Self, type_start : i32, type_end : i32) -> unit)({
-    if((type_start < type_end) && _is_known_admonition_type(self.*.src_ptr, type_start, type_end), {
-      (tc : u8) = (self.*.src_ptr.add(usize(type_start))).*;
+    if((type_start < type_end) && unsafe(_is_known_admonition_type(self.*.src_ptr, type_start, type_end)), {
+      (tc : u8) = unsafe((self.*.src_ptr.add(usize(type_start))).*);
       (lower : u8) = cond(((tc >= u8(0x41)) && (tc <= u8(0x5A))) => (tc + u8(0x20)), true => tc);
       if((lower >= u8(0x61)) && (lower <= u8(0x7A)), {
-        self.*.buf.push(lower - u8(0x20));
+        unsafe(self.*.buf.push(lower - u8(0x20)));
       }, {
-        self.*.buf.push(lower);
+        unsafe(self.*.buf.push(lower));
       });
       if((type_start + i32(1)) < type_end, {
-        self.*.push_range_lower(type_start + i32(1), type_end);
+        unsafe(self.*.push_range_lower(type_start + i32(1), type_end));
       });
     }, {
-      self.*.lit("Note");
+      unsafe(self.*.lit("Note"));
     });
   }),
   // Callout: > [!type] optional title — rendered from blockquote detection.
@@ -2185,51 +2201,51 @@ impl(
   // type's default title from callout_default_title.
   callout_div_open : (fn(self : *Self, type_start : i32, type_end : i32, foldable : i32) -> unit)({
     // foldable: 0 = not foldable, 1 = foldable open, -1 = foldable closed
-    self.*.marker_para_clear();
+    unsafe(self.*.marker_para_clear());
     if(foldable != i32(0), {
-      self.*.lit("<details class=\"callout\" data-callout=\"");
-      self.*.push_range_lower(type_start, type_end);
-      self.*.lit("\"");
+      unsafe(self.*.lit("<details class=\"callout\" data-callout=\""));
+      unsafe(self.*.push_range_lower(type_start, type_end));
+      unsafe(self.*.lit("\""));
       if(foldable == i32(1), {
-        self.*.lit(" open");
+        unsafe(self.*.lit(" open"));
       });
-      self.*.lit(">\n");
+      unsafe(self.*.lit(">\n"));
     }, {
-      self.*.lit("<div class=\"callout\" data-callout=\"");
-      self.*.push_range_lower(type_start, type_end);
-      self.*.lit("\">\n");
+      unsafe(self.*.lit("<div class=\"callout\" data-callout=\""));
+      unsafe(self.*.push_range_lower(type_start, type_end));
+      unsafe(self.*.lit("\">\n"));
     });
   }),
   callout_title_open : (fn(self : *Self, foldable : i32) -> unit)(
     cond(
-      (foldable != i32(0)) => self.*.lit("<summary class=\"callout-title\">"),
-      true => self.*.lit("<div class=\"callout-title\">")
+      (foldable != i32(0)) => unsafe(self.*.lit("<summary class=\"callout-title\">")),
+      true => unsafe(self.*.lit("<div class=\"callout-title\">"))
     )
   ),
   callout_title_close : (fn(self : *Self, foldable : i32) -> unit)(
     cond(
-      (foldable != i32(0)) => self.*.lit("</summary>\n"),
-      true => self.*.lit("</div>\n")
+      (foldable != i32(0)) => unsafe(self.*.lit("</summary>\n")),
+      true => unsafe(self.*.lit("</div>\n"))
     )
   ),
   // Default callout titles — crossnote's _calloutTitleMap: TL;DR and FAQ are
   // special, every other type capitalizes its first letter.
   callout_default_title : (fn(self : *Self, type_start : i32, type_end : i32) -> unit)({
-    if(_src_eq_ci(self.*.src_ptr, type_start, type_end, (*u8)("tldr"), i32(4)), {
-      self.*.lit("TL;DR");
+    if(unsafe(_src_eq_ci(self.*.src_ptr, type_start, type_end, (*u8)("tldr"), i32(4))), {
+      unsafe(self.*.lit("TL;DR"));
     }, {
-      if(_src_eq_ci(self.*.src_ptr, type_start, type_end, (*u8)("faq"), i32(3)), {
-        self.*.lit("FAQ");
+      if(unsafe(_src_eq_ci(self.*.src_ptr, type_start, type_end, (*u8)("faq"), i32(3))), {
+        unsafe(self.*.lit("FAQ"));
       }, {
         // Capitalize first letter of type, rest lowercase
-        (tc : u8) = (self.*.src_ptr.add(usize(type_start))).*;
+        (tc : u8) = unsafe((self.*.src_ptr.add(usize(type_start))).*);
         if((tc >= u8(0x61)) && (tc <= u8(0x7A)), {
-          self.*.buf.push(tc - u8(0x20));
+          unsafe(self.*.buf.push(tc - u8(0x20)));
         }, {
-          self.*.buf.push(tc);
+          unsafe(self.*.buf.push(tc));
         });
         if((type_start + i32(1)) < type_end, {
-          self.*.push_range_lower(type_start + i32(1), type_end);
+          unsafe(self.*.push_range_lower(type_start + i32(1), type_end));
         });
       });
     });
@@ -2237,10 +2253,10 @@ impl(
   callout_close : (fn(self : *Self, foldable : i32) -> unit)({
     // an unconsumed marker-paragraph state (empty callout body) must not
     // leak into the blocks that follow the callout
-    self.*._callout_first = i32(0);
+    unsafe(self.*._callout_first = i32(0));
     cond(
-      (foldable != i32(0)) => self.*.lit("</details>\n"),
-      true => self.*.lit("</div>\n")
+      (foldable != i32(0)) => unsafe(self.*.lit("</details>\n")),
+      true => unsafe(self.*.lit("</div>\n"))
     );
   }),
   // -------------------------------------------------------------------
@@ -2248,23 +2264,23 @@ impl(
   // -------------------------------------------------------------------
   // Register a footnote definition (called during prescan)
   fn_add_def : (fn(self : *Self, def : FootnoteDef) -> unit)({
-    _ := self.*._fn_ref_ids.push(i32(0) - i32(1));
-    _ := self.*.fn_ref_counts.push(i32(0));
-    _ := self.*.fn_defs.push(def);
+    _ := unsafe(self.*._fn_ref_ids.push(i32(0) - i32(1)));
+    _ := unsafe(self.*.fn_ref_counts.push(i32(0)));
+    _ := unsafe(self.*.fn_defs.push(def));
   }),
   // The footnote definition the prescan registered at `line`, or -1. The
   // block pass skips a definition's lines through this, not through the
   // label: two definitions can share a label, and jumping to the other one's
   // end would move the parse backwards and never finish.
   fn_def_at_line : (fn(self : *Self, line : i32) -> i32)({
-    (n : usize) = self.*.fn_defs.len();
+    (n : usize) = unsafe(self.*.fn_defs.len());
     if(n == usize(0), {
       return(i32(0) - i32(1));
     });
-    (defs_ptr : *FootnoteDef) = self.*.fn_defs.ptr().unwrap();
+    (defs_ptr : *FootnoteDef) = unsafe(self.*.fn_defs.ptr().unwrap());
     (mut(i) : usize) = usize(0);
     while(i < n, {
-      if((defs_ptr.add(i)).*.line_start == line, {
+      if(unsafe((defs_ptr.add(i)).*.line_start) == line, {
         return(i32(i));
       });
       i = (i + usize(1));
@@ -2277,25 +2293,25 @@ impl(
   // markdown-it-footnote (each definition overwrites the label's content).
   fn_find_def : (fn(self : *Self, label_start : i32, label_end : i32, label_ptr : *u8) -> i32)({
     (mut(result) : i32) = (i32(0) - i32(1));
-    (n : usize) = self.*.fn_defs.len();
+    (n : usize) = unsafe(self.*.fn_defs.len());
     if(n == usize(0), {
       return(i32(0) - i32(1));
     });
-    (defs_ptr : *FootnoteDef) = self.*.fn_defs.ptr().unwrap();
-    (src : *u8) = self.*._orig_src;
+    (defs_ptr : *FootnoteDef) = unsafe(self.*.fn_defs.ptr().unwrap());
+    (src : *u8) = unsafe(self.*._orig_src);
     (label_len : i32) = (label_end - label_start);
     (mut(i) : usize) = n;
     while((i > usize(0)) && (result == (i32(0) - i32(1))), {
       i = (i - usize(1));
-      (def : *FootnoteDef) = defs_ptr.add(i);
-      (def_label_len : i32) = (def.*.label_end - def.*.label_start);
+      (def : *FootnoteDef) = unsafe(defs_ptr.add(i));
+      (def_label_len : i32) = (unsafe(def.*.label_end) - unsafe(def.*.label_start));
       if(def_label_len == label_len, {
-        (lp : *u8) = src.add(usize(def.*.label_start));
-        (sp : *u8) = label_ptr.add(usize(label_start));
+        (lp : *u8) = unsafe(src.add(usize(def.*.label_start)));
+        (sp : *u8) = unsafe(label_ptr.add(usize(label_start)));
         (mut(j) : i32) = i32(0);
         (mut(label_match) : bool) = true;
         while((j < label_len) && label_match, {
-          if((lp.add(usize(j))).* != (sp.add(usize(j))).*, {
+          if(unsafe((lp.add(usize(j))).*) != unsafe((sp.add(usize(j))).*), {
             // Labels are case-sensitive, as in markdown-it-footnote
             label_match = false;
           });
@@ -2312,98 +2328,98 @@ impl(
   // and the subId (0 for first reference, 1 for second, etc.)
   fn_ref : (fn(self : *Self, def_idx : i32) -> unit)({
     (idx : usize) = usize(def_idx);
-    (ids_ptr : *i32) = self.*._fn_ref_ids.ptr().unwrap();
-    (ref_id : i32) = (ids_ptr.add(idx)).*;
+    (ids_ptr : *i32) = unsafe(self.*._fn_ref_ids.ptr().unwrap());
+    (ref_id : i32) = unsafe((ids_ptr.add(idx)).*);
     (fn_num : i32) = cond(
       (ref_id < i32(0)) => {
         // First reference — assign next number
-        self.*._fn_count = (self.*._fn_count + i32(1));
-        consume((ids_ptr.add(idx)).* = self.*._fn_count);
-        _ := self.*.fn_ref_order.push(def_idx);
-        self.*._fn_count
+        unsafe(self.*._fn_count = (self.*._fn_count + i32(1)));
+        unsafe(consume((ids_ptr.add(idx)).* = self.*._fn_count));
+        _ := unsafe(self.*.fn_ref_order.push(def_idx));
+        unsafe(self.*._fn_count)
       },
       true => ref_id
     );
-    (counts_ptr : *i32) = self.*.fn_ref_counts.ptr().unwrap();
-    (sub_id : i32) = (counts_ptr.add(idx)).*;
-    consume((counts_ptr.add(idx)).* = (sub_id + i32(1)));
+    (counts_ptr : *i32) = unsafe(self.*.fn_ref_counts.ptr().unwrap());
+    (sub_id : i32) = unsafe((counts_ptr.add(idx)).*);
+    unsafe(consume((counts_ptr.add(idx)).* = (sub_id + i32(1))));
 
     // Emit: <sup class="footnote-ref"><a href="#fnN" id="fnrefN[:subId]">[N[:subId]]</a></sup>
-    self.*.lit("<sup class=\"footnote-ref\"><a href=\"#fn");
-    _write_i32(addr_of(self.*.buf), fn_num);
-    self.*.lit("\" id=\"fnref");
-    _write_i32(addr_of(self.*.buf), fn_num);
+    unsafe(self.*.lit("<sup class=\"footnote-ref\"><a href=\"#fn"));
+    unsafe(_write_i32(addr_of(self.*.buf), fn_num));
+    unsafe(self.*.lit("\" id=\"fnref"));
+    unsafe(_write_i32(addr_of(self.*.buf), fn_num));
     if(sub_id > i32(0), {
-      self.*.byte(u8(0x3A)); // :
-      _write_i32(addr_of(self.*.buf), sub_id);
+      unsafe(self.*.byte(u8(0x3A))); // :
+      unsafe(_write_i32(addr_of(self.*.buf), sub_id));
     });
-    self.*.lit("\">[");
-    _write_i32(addr_of(self.*.buf), fn_num);
+    unsafe(self.*.lit("\">["));
+    unsafe(_write_i32(addr_of(self.*.buf), fn_num));
     if(sub_id > i32(0), {
-      self.*.byte(u8(0x3A)); // :
-      _write_i32(addr_of(self.*.buf), sub_id);
+      unsafe(self.*.byte(u8(0x3A))); // :
+      unsafe(_write_i32(addr_of(self.*.buf), sub_id));
     });
-    self.*.lit("]</a></sup>");
+    unsafe(self.*.lit("]</a></sup>"));
   }),
   // Record an inline footnote ^[content]. Returns the 1-based footnote number.
   fn_inline_ref : (fn(self : *Self, content_start : i32, content_end : i32) -> unit)({
-    self.*._fn_count = (self.*._fn_count + i32(1));
-    (fn_num : i32) = self.*._fn_count;
+    unsafe(self.*._fn_count = (self.*._fn_count + i32(1)));
+    (fn_num : i32) = unsafe(self.*._fn_count);
     // Store inline content ranges — def_idx is -(inline_index + 1) to distinguish from regular defs
-    _ := self.*.fn_inline_starts.push(content_start);
-    _ := self.*.fn_inline_ends.push(content_end);
-    (inline_idx : i32) = (i32(self.*.fn_inline_starts.len()) - i32(1));
+    _ := unsafe(self.*.fn_inline_starts.push(content_start));
+    _ := unsafe(self.*.fn_inline_ends.push(content_end));
+    (inline_idx : i32) = (i32(unsafe(self.*.fn_inline_starts.len())) - i32(1));
     // Use negative def index: -(inline_idx + 1)
-    _ := self.*.fn_ref_order.push(i32(0) - (inline_idx + i32(1)));
+    _ := unsafe(self.*.fn_ref_order.push(i32(0) - (inline_idx + i32(1))));
 
     // Emit reference
-    self.*.lit("<sup class=\"footnote-ref\"><a href=\"#fn");
-    _write_i32(addr_of(self.*.buf), fn_num);
-    self.*.lit("\" id=\"fnref");
-    _write_i32(addr_of(self.*.buf), fn_num);
-    self.*.lit("\">[");
-    _write_i32(addr_of(self.*.buf), fn_num);
-    self.*.lit("]</a></sup>");
+    unsafe(self.*.lit("<sup class=\"footnote-ref\"><a href=\"#fn"));
+    unsafe(_write_i32(addr_of(self.*.buf), fn_num));
+    unsafe(self.*.lit("\" id=\"fnref"));
+    unsafe(_write_i32(addr_of(self.*.buf), fn_num));
+    unsafe(self.*.lit("\">["));
+    unsafe(_write_i32(addr_of(self.*.buf), fn_num));
+    unsafe(self.*.lit("]</a></sup>"));
   }),
   // Check if any footnotes were referenced
   fn_has_refs : (fn(self : *Self) -> bool)(
-    self.*._fn_count > i32(0)
+    unsafe(self.*._fn_count) > i32(0)
   ),
   hr : (fn(self : *Self) -> unit)({
     // `hr` is not an *_open token: crossnote's sourcemap wrapper never tags it
-    self.*.marker_para_kludge();
+    unsafe(self.*.marker_para_kludge());
     cond(
-      self.*.options.*.xhtml_out => self.*.lit("<hr />\n"),
-      true => self.*.lit("<hr>\n")
+      unsafe(self.*.options.*.xhtml_out) => unsafe(self.*.lit("<hr />\n")),
+      true => unsafe(self.*.lit("<hr>\n"))
     );
   }),
   // Code block (indented code, 4-space) — `code_block` is not *_open either
   code_block : (fn(self : *Self, start : i32, end : i32) -> unit)({
-    self.*.marker_para_clear();
-    self.*.lit("<pre><code>");
-    self.*.escaped(start, end);
-    self.*.lit("</code></pre>\n");
+    unsafe(self.*.marker_para_clear());
+    unsafe(self.*.lit("<pre><code>"));
+    unsafe(self.*.escaped(start, end));
+    unsafe(self.*.lit("</code></pre>\n"));
   }),
   // Fenced code block with optional language — the fence renderer is a raw
   // string rule in crossnote, so it carries no source line
   fence : (fn(self : *Self, content_start : i32, content_end : i32, lang_start : i32, lang_end : i32) -> unit)({
-    self.*.marker_para_clear();
-    self.*.lit("<pre");
+    unsafe(self.*.marker_para_clear());
+    unsafe(self.*.lit("<pre"));
     if(lang_start < lang_end, {
-      self.*.lit("><code class=\"");
-      self.*.push_string(&self.*.options.*.lang_prefix);
-      self.*.escaped_unesc(lang_start, lang_end);
-      self.*.lit("\">");
+      unsafe(self.*.lit("><code class=\""));
+      unsafe(self.*.push_string(&self.*.options.*.lang_prefix));
+      unsafe(self.*.escaped_unesc(lang_start, lang_end));
+      unsafe(self.*.lit("\">"));
     }, {
-      self.*.lit("><code>");
+      unsafe(self.*.lit("><code>"));
     });
-    self.*.escaped(content_start, content_end);
-    self.*.lit("</code></pre>\n");
+    unsafe(self.*.escaped(content_start, content_end));
+    unsafe(self.*.lit("</code></pre>\n"));
   }),
   // Append source bytes [start, end) escaped as html-escaper's `escape` does
   // (it escapes the apostrophe too, which markdown-it's escapeHtml does not)
   escaped_escaper : (fn(self : *Self, start : i32, end : i32) -> unit)(
-    escape_html_escaper_buf(addr_of(self.*.buf), self.*.src_ptr, start, end)
+    unsafe(escape_html_escaper_buf(addr_of(self.*.buf), self.*.src_ptr, start, end))
   ),
   // -------------------------------------------------------------------
   // crossnote's code-block role and colon-fence renderers
@@ -2420,33 +2436,33 @@ impl(
     (normalized : BlockInfo) = normalize_block_info(&parsed);
     (mut(parsed_json) : String) = block_info_json(&parsed);
     (mut(normalized_json) : String) = block_info_json(&normalized);
-    self.*.lit("<pre data-role=\"codeBlock\" data-info=\"");
-    escape_html_escaper_string(addr_of(self.*.buf), &info);
-    self.*.lit("\" data-parsed-info=\"");
-    escape_html_escaper_string(addr_of(self.*.buf), &parsed_json);
-    self.*.lit("\" data-normalized-info=\"");
-    escape_html_escaper_string(addr_of(self.*.buf), &normalized_json);
+    unsafe(self.*.lit("<pre data-role=\"codeBlock\" data-info=\""));
+    unsafe(escape_html_escaper_string(addr_of(self.*.buf), &info));
+    unsafe(self.*.lit("\" data-parsed-info=\""));
+    unsafe(escape_html_escaper_string(addr_of(self.*.buf), &parsed_json));
+    unsafe(self.*.lit("\" data-normalized-info=\""));
+    unsafe(escape_html_escaper_string(addr_of(self.*.buf), &normalized_json));
     // the template puts a space before the optional attribute and `>`
-    self.*.lit("\" ");
+    unsafe(self.*.lit("\" "));
     (dsl_idx : i32) = attrs_find(&parsed.attributes, "data-source-line");
     if(dsl_idx >= i32(0), {
-      self.*.lit("data-source-line=\"");
+      unsafe(self.*.lit("data-source-line=\""));
       (value : String) = attr_value_to_string(&parsed.attributes.values(usize(dsl_idx)));
-      append_string(addr_of(self.*.buf), &value);
-      self.*.lit("\"");
+      unsafe(append_string(addr_of(self.*.buf), &value));
+      unsafe(self.*.lit("\""));
     });
-    _ := self.*.buf.push(u8(0x3E)); // >
+    _ := unsafe(self.*.buf.push(u8(0x3E))); // >
   }),
   // The role fence's `</pre>`: recorded so close_list_item knows whether the
   // fence was the last thing rendered in its list item
   code_block_role_close : (fn(self : *Self) -> unit)({
-    self.*.lit("</pre>");
-    self.*._code_block_role_end = self.*.buf.len();
+    unsafe(self.*.lit("</pre>"));
+    unsafe(self.*._code_block_role_end = self.*.buf.len());
   }),
   // crossnote's colon_div_open renderer: <div class="…" id="…"
   // data-source-line="…" …> over the info string parsed as block info
   colon_div_open : (fn(self : *Self, info : &String, source_line : &String, has_source_line : bool) -> unit)({
-    self.*.lit("<div");
+    unsafe(self.*.lit("<div"));
     (parsed : BlockInfo) = parse_block_info(info);
     // classes: (attributes.class ?? language).toString().split(/\s+/), the
     // empties dropped; parseBlockInfo always leaves a class key
@@ -2473,9 +2489,9 @@ impl(
         joined.push_str(classes(i).as_str());
         i = (i + usize(1));
       });
-      self.*.lit(" class=\"");
-      escape_html_string(addr_of(self.*.buf), &joined);
-      self.*.lit("\"");
+      unsafe(self.*.lit(" class=\""));
+      unsafe(escape_html_string(addr_of(self.*.buf), &joined));
+      unsafe(self.*.lit("\""));
     });
     (id_idx : i32) = attrs_find(&parsed.attributes, "id");
     if(id_idx >= i32(0), {
@@ -2483,110 +2499,110 @@ impl(
         &parsed.attributes.values(usize(id_idx)),
         .Str(s) => {
           if(s.len() > usize(0), {
-            self.*.lit(" id=\"");
-            escape_html_string(addr_of(self.*.buf), s);
-            self.*.lit("\"");
+            unsafe(self.*.lit(" id=\""));
+            unsafe(escape_html_string(addr_of(self.*.buf), s));
+            unsafe(self.*.lit("\""));
           });
         },
         other => {
           // JS truthiness decides whether the id renders at all
           if(_attr_is_truthy(other), {
             (value : String) = attr_value_to_string(other);
-            self.*.lit(" id=\"");
-            escape_html_string(addr_of(self.*.buf), &value);
-            self.*.lit("\"");
+            unsafe(self.*.lit(" id=\""));
+            unsafe(escape_html_string(addr_of(self.*.buf), &value));
+            unsafe(self.*.lit("\""));
           });
         }
       );
     });
     if(has_source_line, {
-      self.*.lit(" data-source-line=\"");
-      append_string(addr_of(self.*.buf), source_line);
-      self.*.lit("\"");
+      unsafe(self.*.lit(" data-source-line=\""));
+      unsafe(append_string(addr_of(self.*.buf), source_line));
+      unsafe(self.*.lit("\""));
     });
     // every other attribute in the object's key order
     (mut(i) : usize) = usize(0);
     while(i < parsed.attributes.keys.len(), {
       if((parsed.attributes.keys(i).as_str() != "class") && (parsed.attributes.keys(i).as_str() != "id"), {
-        self.*.lit(" ");
-        escape_html_string(addr_of(self.*.buf), &parsed.attributes.keys(i));
-        self.*.lit("=\"");
+        unsafe(self.*.lit(" "));
+        unsafe(escape_html_string(addr_of(self.*.buf), &parsed.attributes.keys(i)));
+        unsafe(self.*.lit("=\""));
         (value : String) = attr_value_to_string(&parsed.attributes.values(i));
-        escape_html_string(addr_of(self.*.buf), &value);
-        self.*.lit("\"");
+        unsafe(escape_html_string(addr_of(self.*.buf), &value));
+        unsafe(self.*.lit("\""));
       });
       i = (i + usize(1));
     });
-    self.*.lit(">\n");
+    unsafe(self.*.lit(">\n"));
   }),
   colon_div_close : (fn(self : *Self) -> unit)(
-    self.*.lit("</div>\n")
+    unsafe(self.*.lit("</div>\n"))
   ),
   // Raw HTML block
   html_block : (fn(self : *Self, start : i32, end : i32) -> unit)({
-    self.*.marker_para_clear();
-    self.*.raw(start, end);
-    self.*.byte(u8(0x0A));
+    unsafe(self.*.marker_para_clear());
+    unsafe(self.*.raw(start, end));
+    unsafe(self.*.byte(u8(0x0A)));
   }),
   // -------------------------------------------------------------------
   // Table events
   // -------------------------------------------------------------------
   open_table : (fn(self : *Self) -> unit)({
-    self.*.marker_para_kludge();
-    self.*.lit("<table");
-    self.*.source_attr();
-    self.*.lit(">\n");
+    unsafe(self.*.marker_para_kludge());
+    unsafe(self.*.lit("<table"));
+    unsafe(self.*.source_attr());
+    unsafe(self.*.lit(">\n"));
   }),
   close_table : (fn(self : *Self) -> unit)(
-    self.*.lit("</table>\n")
+    unsafe(self.*.lit("</table>\n"))
   ),
   open_thead : (fn(self : *Self) -> unit)({
-    self.*.lit("<thead");
-    self.*.source_attr();
-    self.*.lit(">\n");
+    unsafe(self.*.lit("<thead"));
+    unsafe(self.*.source_attr());
+    unsafe(self.*.lit(">\n"));
   }),
   close_thead : (fn(self : *Self) -> unit)(
-    self.*.lit("</thead>\n")
+    unsafe(self.*.lit("</thead>\n"))
   ),
   open_tbody : (fn(self : *Self) -> unit)({
-    self.*.lit("<tbody");
-    self.*.source_attr();
-    self.*.lit(">\n");
+    unsafe(self.*.lit("<tbody"));
+    unsafe(self.*.source_attr());
+    unsafe(self.*.lit(">\n"));
   }),
   close_tbody : (fn(self : *Self) -> unit)(
-    self.*.lit("</tbody>\n")
+    unsafe(self.*.lit("</tbody>\n"))
   ),
   open_tr : (fn(self : *Self) -> unit)({
-    self.*.lit("<tr");
-    self.*.source_attr();
-    self.*.lit(">\n");
+    unsafe(self.*.lit("<tr"));
+    unsafe(self.*.source_attr());
+    unsafe(self.*.lit(">\n"));
   }),
   close_tr : (fn(self : *Self) -> unit)(
-    self.*.lit("</tr>\n")
+    unsafe(self.*.lit("</tr>\n"))
   ),
   open_th : (fn(self : *Self, align : TableAlign) -> unit)(
     match(
       align,
-      .Left => self.*.lit("<th style=\"text-align:left\">"),
-      .Center => self.*.lit("<th style=\"text-align:center\">"),
-      .Right => self.*.lit("<th style=\"text-align:right\">"),
-      .None => self.*.lit("<th>")
+      .Left => unsafe(self.*.lit("<th style=\"text-align:left\">")),
+      .Center => unsafe(self.*.lit("<th style=\"text-align:center\">")),
+      .Right => unsafe(self.*.lit("<th style=\"text-align:right\">")),
+      .None => unsafe(self.*.lit("<th>"))
     )
   ),
   close_th : (fn(self : *Self) -> unit)(
-    self.*.lit("</th>\n")
+    unsafe(self.*.lit("</th>\n"))
   ),
   open_td : (fn(self : *Self, align : TableAlign) -> unit)(
     match(
       align,
-      .Left => self.*.lit("<td style=\"text-align:left\">"),
-      .Center => self.*.lit("<td style=\"text-align:center\">"),
-      .Right => self.*.lit("<td style=\"text-align:right\">"),
-      .None => self.*.lit("<td>")
+      .Left => unsafe(self.*.lit("<td style=\"text-align:left\">")),
+      .Center => unsafe(self.*.lit("<td style=\"text-align:center\">")),
+      .Right => unsafe(self.*.lit("<td style=\"text-align:right\">")),
+      .None => unsafe(self.*.lit("<td>"))
     )
   ),
   close_td : (fn(self : *Self) -> unit)(
-    self.*.lit("</td>\n")
+    unsafe(self.*.lit("</td>\n"))
   ),
   // -------------------------------------------------------------------
   // Inline events
@@ -2596,219 +2612,219 @@ impl(
   // rule rewrites every text token after inline parsing. Image alt text is
   // exempt: the emoji rule never descends into an image's children.
   text : (fn(self : *Self, start : i32, end : i32) -> unit)(
-    if(self.*.options.*.enable_emoji && (self.*.img_nest == i32(0)), {
-      _emit_text_with_shortcuts(self, start, end);
+    if(unsafe(self.*.options.*.enable_emoji) && (unsafe(self.*.img_nest) == i32(0)), {
+      unsafe(_emit_text_with_shortcuts(self, start, end));
     }, {
-      self.*.text_plain(start, end);
+      unsafe(self.*.text_plain(start, end));
     })
   ),
   // Render a text range without the shortcut scan
   text_plain : (fn(self : *Self, start : i32, end : i32) -> unit)(
-    if(self.*.abbrs.len() > usize(0), {
-      self.*.escaped_abbr(start, end);
+    if(unsafe(self.*.abbrs.len()) > usize(0), {
+      unsafe(self.*.escaped_abbr(start, end));
     }, {
-      if(self.*.options.*.typographer, {
-        _typographer_text(addr_of(self.*.buf), self.*.src_ptr, start, end);
+      if(unsafe(self.*.options.*.typographer), {
+        unsafe(_typographer_text(addr_of(self.*.buf), self.*.src_ptr, start, end));
       }, {
-        self.*.escaped(start, end);
+        unsafe(self.*.escaped(start, end));
       });
     })
   ),
   text_string : (fn(self : *Self, s : &String) -> unit)(
-    self.*.escaped_string(s)
+    unsafe(self.*.escaped_string(s))
   ),
   code_inline : (fn(self : *Self, start : i32, end : i32) -> unit)({
-    if(self.*.img_nest > i32(0), {
+    if(unsafe(self.*.img_nest) > i32(0), {
       return();
     });
-    self.*.lit("<code>");
+    unsafe(self.*.lit("<code>"));
     // Line endings are treated as spaces in code spans (CommonMark spec)
     (mut(i) : i32) = start;
     (mut(run_start) : i32) = start;
     while(i < end, {
-      (ch : u8) = (self.*.src_ptr.add(usize(i))).*;
+      (ch : u8) = unsafe((self.*.src_ptr.add(usize(i))).*);
       if(ch == u8(0x0A), {
         // Flush preceding run with HTML escaping
         if(i > run_start, {
-          escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, run_start, i);
+          unsafe(escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, run_start, i));
         });
         // Emit space instead of newline
-        self.*.lit(" ");
+        unsafe(self.*.lit(" "));
         run_start = (i + i32(1));
       });
       i = (i + i32(1));
     });
     // Flush remaining
     if(end > run_start, {
-      escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, run_start, end);
+      unsafe(escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, run_start, end));
     });
-    self.*.lit("</code>");
+    unsafe(self.*.lit("</code>"));
   }),
   open_em : (fn(self : *Self) -> unit)(
-    if(self.*.img_nest == i32(0), {
-      self.*.lit("<em>");
+    if(unsafe(self.*.img_nest) == i32(0), {
+      unsafe(self.*.lit("<em>"));
     })
   ),
   close_em : (fn(self : *Self) -> unit)(
-    if(self.*.img_nest == i32(0), {
-      self.*.lit("</em>");
+    if(unsafe(self.*.img_nest) == i32(0), {
+      unsafe(self.*.lit("</em>"));
     })
   ),
   open_strong : (fn(self : *Self) -> unit)(
-    if(self.*.img_nest == i32(0), {
-      self.*.lit("<strong>");
+    if(unsafe(self.*.img_nest) == i32(0), {
+      unsafe(self.*.lit("<strong>"));
     })
   ),
   close_strong : (fn(self : *Self) -> unit)(
-    if(self.*.img_nest == i32(0), {
-      self.*.lit("</strong>");
+    if(unsafe(self.*.img_nest) == i32(0), {
+      unsafe(self.*.lit("</strong>"));
     })
   ),
   open_strikethrough : (fn(self : *Self) -> unit)(
-    if(self.*.img_nest == i32(0), {
-      self.*.lit("<s>");
+    if(unsafe(self.*.img_nest) == i32(0), {
+      unsafe(self.*.lit("<s>"));
     })
   ),
   close_strikethrough : (fn(self : *Self) -> unit)(
-    if(self.*.img_nest == i32(0), {
-      self.*.lit("</s>");
+    if(unsafe(self.*.img_nest) == i32(0), {
+      unsafe(self.*.lit("</s>"));
     })
   ),
   open_subscript : (fn(self : *Self) -> unit)(
-    if(self.*.img_nest == i32(0), {
-      self.*.lit("<sub>");
+    if(unsafe(self.*.img_nest) == i32(0), {
+      unsafe(self.*.lit("<sub>"));
     })
   ),
   close_subscript : (fn(self : *Self) -> unit)(
-    if(self.*.img_nest == i32(0), {
-      self.*.lit("</sub>");
+    if(unsafe(self.*.img_nest) == i32(0), {
+      unsafe(self.*.lit("</sub>"));
     })
   ),
   open_superscript : (fn(self : *Self) -> unit)(
-    if(self.*.img_nest == i32(0), {
-      self.*.lit("<sup>");
+    if(unsafe(self.*.img_nest) == i32(0), {
+      unsafe(self.*.lit("<sup>"));
     })
   ),
   close_superscript : (fn(self : *Self) -> unit)(
-    if(self.*.img_nest == i32(0), {
-      self.*.lit("</sup>");
+    if(unsafe(self.*.img_nest) == i32(0), {
+      unsafe(self.*.lit("</sup>"));
     })
   ),
   open_mark : (fn(self : *Self) -> unit)(
-    if(self.*.img_nest == i32(0), {
-      self.*.lit("<mark>");
+    if(unsafe(self.*.img_nest) == i32(0), {
+      unsafe(self.*.lit("<mark>"));
     })
   ),
   close_mark : (fn(self : *Self) -> unit)(
-    if(self.*.img_nest == i32(0), {
-      self.*.lit("</mark>");
+    if(unsafe(self.*.img_nest) == i32(0), {
+      unsafe(self.*.lit("</mark>"));
     })
   ),
   // Math inline: crossnote's parseMath in its MathJax shape — the escaped
   // `openTag content closeTag` text wrapped in
   // <span class="mathjax-exps">…</span>
   math_inline : (fn(self : *Self, ptr : *u8, len : i32) -> unit)({
-    if(self.*.img_nest > i32(0), {
+    if(unsafe(self.*.img_nest) > i32(0), {
       return();
     });
-    append_mathjax_exps_text(addr_of(self.*.buf), false, ptr, len);
+    unsafe(append_mathjax_exps_text(addr_of(self.*.buf), false, ptr, len));
   }),
   // Math block: the same wrapper in display mode, a <div>
   math_block : (fn(self : *Self, ptr : *u8, len : i32) -> unit)({
-    if(self.*.img_nest > i32(0), {
+    if(unsafe(self.*.img_nest) > i32(0), {
       return();
     });
-    append_mathjax_exps_text(addr_of(self.*.buf), true, ptr, len);
+    unsafe(append_mathjax_exps_text(addr_of(self.*.buf), true, ptr, len));
   }),
   // Link open: <a href="..." title="...">
   open_link : (fn(self : *Self, href : &String, title : &String) -> unit)({
-    if(self.*.img_nest > i32(0), {
-      self.*._attrs_len = (i32(0) - i32(1));
+    if(unsafe(self.*.img_nest) > i32(0), {
+      unsafe(self.*._attrs_len = (i32(0) - i32(1)));
       return();
     });
-    self.*.lit("<a href=\"");
-    self.*.escaped_string(href);
+    unsafe(self.*.lit("<a href=\""));
+    unsafe(self.*.escaped_string(href));
     if(title.len() > usize(0), {
-      self.*.lit("\" title=\"");
-      self.*.escaped_string(title);
+      unsafe(self.*.lit("\" title=\""));
+      unsafe(self.*.escaped_string(title));
     });
-    self.*.lit("\">");
+    unsafe(self.*.lit("\">"));
   }),
   // Buffer-based: href from buf, title from String
   open_link_buf : (fn(self : *Self, href_buf : *ArrayList(u8), title : &String) -> unit)({
-    if(self.*.img_nest > i32(0), {
-      self.*._attrs_len = (i32(0) - i32(1));
+    if(unsafe(self.*.img_nest) > i32(0), {
+      unsafe(self.*._attrs_len = (i32(0) - i32(1)));
       return();
     });
-    self.*.lit("<a href=\"");
-    self.*.escaped_raw(href_buf);
+    unsafe(self.*.lit("<a href=\""));
+    unsafe(self.*.escaped_raw(href_buf));
     if(title.len() > usize(0), {
-      self.*.lit("\" title=\"");
-      self.*.escaped_string(title);
+      unsafe(self.*.lit("\" title=\""));
+      unsafe(self.*.escaped_string(title));
     });
-    self.*.lit("\">");
+    unsafe(self.*.lit("\">"));
   }),
   // Buffer-based: href from buf, title from raw bytes (zero-RC)
   open_link_buf_raw : (fn(self : *Self, href_buf : *ArrayList(u8), title_ptr : *u8, title_len : i32) -> unit)({
-    if(self.*.img_nest > i32(0), {
-      self.*._attrs_len = (i32(0) - i32(1));
+    if(unsafe(self.*.img_nest) > i32(0), {
+      unsafe(self.*._attrs_len = (i32(0) - i32(1)));
       return();
     });
-    self.*.lit("<a href=\"");
-    self.*.escaped_raw(href_buf);
-    if(self.*._attrs_len >= i32(0), {
+    unsafe(self.*.lit("<a href=\""));
+    unsafe(self.*.escaped_raw(href_buf));
+    if(unsafe(self.*._attrs_len) >= i32(0), {
       // The written attributes join the href and the title, the rest follow
-      self.*._attrs_len = (i32(0) - i32(1));
-      self.*._split_pending_attrs(false, title_len > i32(0));
-      self.*.escaped_raw(addr_of(self.*._url_join));
+      unsafe(self.*._attrs_len = (i32(0) - i32(1)));
+      unsafe(self.*._split_pending_attrs(false, title_len > i32(0)));
+      unsafe(self.*.escaped_raw(addr_of(self.*._url_join)));
       if(title_len > i32(0), {
-        self.*.lit("\" title=\"");
-        escape_html_buf(addr_of(self.*.buf), title_ptr, i32(0), title_len);
-        self.*.escaped_raw(addr_of(self.*._title_join));
+        unsafe(self.*.lit("\" title=\""));
+        unsafe(escape_html_buf(addr_of(self.*.buf), title_ptr, i32(0), title_len));
+        unsafe(self.*.escaped_raw(addr_of(self.*._title_join)));
       });
-      self.*.byte(u8(0x22)); // "
-      self.*._emit_other_attrs();
-      self.*.lit(">");
+      unsafe(self.*.byte(u8(0x22))); // "
+      unsafe(self.*._emit_other_attrs());
+      unsafe(self.*.lit(">"));
     }, {
       if(title_len > i32(0), {
-        self.*.lit("\" title=\"");
-        escape_html_buf(addr_of(self.*.buf), title_ptr, i32(0), title_len);
+        unsafe(self.*.lit("\" title=\""));
+        unsafe(escape_html_buf(addr_of(self.*.buf), title_ptr, i32(0), title_len));
       });
-      self.*.lit("\">");
+      unsafe(self.*.lit("\">"));
     });
   }),
   // Buffer-based: href from buf, title from buf
   open_link_raw : (fn(self : *Self, href_buf : *ArrayList(u8), title_buf : *ArrayList(u8)) -> unit)({
-    if(self.*.img_nest > i32(0), {
-      self.*._attrs_len = (i32(0) - i32(1));
+    if(unsafe(self.*.img_nest) > i32(0), {
+      unsafe(self.*._attrs_len = (i32(0) - i32(1)));
       return();
     });
-    self.*.lit("<a href=\"");
-    self.*.escaped_raw(href_buf);
-    if(self.*._attrs_len >= i32(0), {
+    unsafe(self.*.lit("<a href=\""));
+    unsafe(self.*.escaped_raw(href_buf));
+    if(unsafe(self.*._attrs_len) >= i32(0), {
       // The written attributes join the href and the title, the rest follow
-      self.*._attrs_len = (i32(0) - i32(1));
-      self.*._split_pending_attrs(false, title_buf.*.len() > usize(0));
-      self.*.escaped_raw(addr_of(self.*._url_join));
-      if(title_buf.*.len() > usize(0), {
-        self.*.lit("\" title=\"");
-        self.*.escaped_raw(title_buf);
-        self.*.escaped_raw(addr_of(self.*._title_join));
+      unsafe(self.*._attrs_len = (i32(0) - i32(1)));
+      unsafe(self.*._split_pending_attrs(false, title_buf.*.len() > usize(0)));
+      unsafe(self.*.escaped_raw(addr_of(self.*._url_join)));
+      if(unsafe(title_buf.*.len()) > usize(0), {
+        unsafe(self.*.lit("\" title=\""));
+        unsafe(self.*.escaped_raw(title_buf));
+        unsafe(self.*.escaped_raw(addr_of(self.*._title_join)));
       });
-      self.*.byte(u8(0x22)); // "
-      self.*._emit_other_attrs();
-      self.*.lit(">");
+      unsafe(self.*.byte(u8(0x22))); // "
+      unsafe(self.*._emit_other_attrs());
+      unsafe(self.*.lit(">"));
     }, {
-      if(title_buf.*.len() > usize(0), {
-        self.*.lit("\" title=\"");
-        self.*.escaped_raw(title_buf);
+      if(unsafe(title_buf.*.len()) > usize(0), {
+        unsafe(self.*.lit("\" title=\""));
+        unsafe(self.*.escaped_raw(title_buf));
       });
-      self.*.lit("\">");
+      unsafe(self.*.lit("\">"));
     });
   }),
   close_link : (fn(self : *Self) -> unit)(
-    if(self.*.img_nest == i32(0), {
-      self.*.lit("</a>");
+    if(unsafe(self.*.img_nest) == i32(0), {
+      unsafe(self.*.lit("</a>"));
     })
   ),
   // Image: <img src="..." alt="..." title="...">
@@ -2817,181 +2833,183 @@ impl(
   // When img_nest > 0, we're inside another image's alt text — suppress the tag,
   // but still increment nest so we track depth properly.
   open_image : (fn(self : *Self, src : &String, title : &String) -> unit)({
-    self.*._attrs_len = (i32(0) - i32(1));
-    if(self.*.img_nest > i32(0), {
-      self.*.img_nest = (self.*.img_nest + i32(1));
+    unsafe(self.*._attrs_len = (i32(0) - i32(1)));
+    if(unsafe(self.*.img_nest) > i32(0), {
+      unsafe(self.*.img_nest = (self.*.img_nest + i32(1)));
       return();
     });
-    self.*.lit("<img src=\"");
-    self.*.escaped_string(src);
-    self.*.lit("\" alt=\"");
+    unsafe(self.*.lit("<img src=\""));
+    unsafe(self.*.escaped_string(src));
+    unsafe(self.*.lit("\" alt=\""));
     // Kept until close_image, after the caller's title may have changed: a copy.
-    self.*.img_title = title.clone();
-    self.*.img_nest = (self.*.img_nest + i32(1));
+    unsafe(self.*.img_title = title.clone());
+    unsafe(self.*.img_nest = (self.*.img_nest + i32(1)));
   }),
   // Buffer-based: src from buf, title from String
   open_image_buf : (fn(self : *Self, src_buf : *ArrayList(u8), title : &String) -> unit)({
-    self.*._attrs_len = (i32(0) - i32(1));
-    if(self.*.img_nest > i32(0), {
-      self.*.img_nest = (self.*.img_nest + i32(1));
+    unsafe(self.*._attrs_len = (i32(0) - i32(1)));
+    if(unsafe(self.*.img_nest) > i32(0), {
+      unsafe(self.*.img_nest = (self.*.img_nest + i32(1)));
       return();
     });
-    self.*.lit("<img src=\"");
-    self.*.escaped_raw(src_buf);
-    self.*.lit("\" alt=\"");
+    unsafe(self.*.lit("<img src=\""));
+    unsafe(self.*.escaped_raw(src_buf));
+    unsafe(self.*.lit("\" alt=\""));
     // Kept until close_image, after the caller's title may have changed: a copy.
-    self.*.img_title = title.clone();
-    self.*.img_nest = (self.*.img_nest + i32(1));
+    unsafe(self.*.img_title = title.clone());
+    unsafe(self.*.img_nest = (self.*.img_nest + i32(1)));
   }),
   // Buffer-based: src from buf, title from raw bytes (zero-RC)
   open_image_buf_raw : (fn(self : *Self, src_buf : *ArrayList(u8), title_ptr : *u8, title_len : i32) -> unit)({
     // Take the queued attributes off the books either way: a nested image's
     // bundle belongs to no one, a top one is kept for close_image
     (mut(keep_attrs) : bool) = false;
-    if((self.*.img_nest == i32(0)) && (self.*._attrs_len >= i32(0)), {
+    if((unsafe(self.*.img_nest) == i32(0)) && (unsafe(self.*._attrs_len) >= i32(0)), {
       keep_attrs = true;
     });
-    self.*._attrs_len = (i32(0) - i32(1));
-    if(self.*.img_nest > i32(0), {
-      self.*.img_nest = (self.*.img_nest + i32(1));
+    unsafe(self.*._attrs_len = (i32(0) - i32(1)));
+    if(unsafe(self.*.img_nest) > i32(0), {
+      unsafe(self.*.img_nest = (self.*.img_nest + i32(1)));
       return();
     });
-    self.*._img_attrs.clear();
+    unsafe(self.*._img_attrs.clear());
     // The written attributes: one joins the src, one joins the title (kept
     // for close_image in img_title), the rest are the tag's last attributes
     (mut(title_bytes) : ArrayList(u8)) = ArrayList(u8).new();
     if(title_len > i32(0), {
-      title_bytes.extend_from_ptr(title_ptr, usize(title_len));
+      unsafe(title_bytes.extend_from_ptr(title_ptr, usize(title_len)));
     });
     if(keep_attrs, {
-      self.*._split_pending_attrs(true, title_len > i32(0));
-      self.*._img_attrs = self.*._other_attrs.clone();
+      unsafe(self.*._split_pending_attrs(true, title_len > i32(0)));
+      unsafe(self.*._img_attrs = self.*._other_attrs.clone());
     });
-    self.*.lit("<img src=\"");
-    self.*.escaped_raw(src_buf);
+    unsafe(self.*.lit("<img src=\""));
+    unsafe(self.*.escaped_raw(src_buf));
     if(keep_attrs, {
-      self.*.escaped_raw(addr_of(self.*._url_join));
+      unsafe(self.*.escaped_raw(addr_of(self.*._url_join)));
     });
-    self.*.lit("\" alt=\"");
+    unsafe(self.*.lit("\" alt=\""));
     // Store title as String for close_image (images are rare, so allocation is fine)
-    if(keep_attrs && (title_bytes.len() > usize(0)) && (self.*._title_value.len() > usize(0)), {
+    if(keep_attrs && (title_bytes.len() > usize(0)) && (unsafe(self.*._title_value.len()) > usize(0)), {
       _ := title_bytes.push(u8(0x20));
-      append_string(addr_of(title_bytes), &self.*._title_value);
+      unsafe(append_string(addr_of(title_bytes), &self.*._title_value));
     });
-    self.*.img_title = String.from_bytes(title_bytes);
-    self.*.img_nest = (self.*.img_nest + i32(1));
+    unsafe(self.*.img_title = String.from_bytes(title_bytes));
+    unsafe(self.*.img_nest = (self.*.img_nest + i32(1)));
   }),
   // Buffer-based: src from buf, title from buf
   open_image_raw : (fn(self : *Self, src_buf : *ArrayList(u8), title_buf : *ArrayList(u8)) -> unit)({
     // Take the queued attributes off the books either way: a nested image's
     // bundle belongs to no one, a top one is kept for close_image
     (mut(keep_attrs) : bool) = false;
-    if((self.*.img_nest == i32(0)) && (self.*._attrs_len >= i32(0)), {
+    if((unsafe(self.*.img_nest) == i32(0)) && (unsafe(self.*._attrs_len) >= i32(0)), {
       keep_attrs = true;
     });
-    self.*._attrs_len = (i32(0) - i32(1));
-    if(self.*.img_nest > i32(0), {
-      self.*.img_nest = (self.*.img_nest + i32(1));
+    unsafe(self.*._attrs_len = (i32(0) - i32(1)));
+    if(unsafe(self.*.img_nest) > i32(0), {
+      unsafe(self.*.img_nest = (self.*.img_nest + i32(1)));
       return();
     });
-    self.*._img_attrs.clear();
+    unsafe(self.*._img_attrs.clear());
     // The written attributes: one joins the src, one joins the title (kept
     // for close_image in img_title), the rest are the tag's last attributes
     (mut(title_bytes) : ArrayList(u8)) = ArrayList(u8).new();
-    match(
-      title_buf.*.ptr(),
-      .Some(p) => title_bytes.extend_from_ptr(p, title_buf.*.len()),
-      .None => ()
+    unsafe(
+      match(
+        title_buf.*.ptr(),
+        .Some(p) => title_bytes.extend_from_ptr(p, title_buf.*.len()),
+        .None => ()
+      )
     );
     if(keep_attrs, {
-      self.*._split_pending_attrs(true, title_bytes.len() > usize(0));
-      self.*._img_attrs = self.*._other_attrs.clone();
+      unsafe(self.*._split_pending_attrs(true, title_bytes.len() > usize(0)));
+      unsafe(self.*._img_attrs = self.*._other_attrs.clone());
     });
-    self.*.lit("<img src=\"");
-    self.*.escaped_raw(src_buf);
+    unsafe(self.*.lit("<img src=\""));
+    unsafe(self.*.escaped_raw(src_buf));
     if(keep_attrs, {
-      self.*.escaped_raw(addr_of(self.*._url_join));
+      unsafe(self.*.escaped_raw(addr_of(self.*._url_join)));
     });
-    self.*.lit("\" alt=\"");
+    unsafe(self.*.lit("\" alt=\""));
     // Must copy title into String for close_image (images are rare)
-    if(keep_attrs && (title_bytes.len() > usize(0)) && (self.*._title_value.len() > usize(0)), {
+    if(keep_attrs && (title_bytes.len() > usize(0)) && (unsafe(self.*._title_value.len()) > usize(0)), {
       _ := title_bytes.push(u8(0x20));
-      append_string(addr_of(title_bytes), &self.*._title_value);
+      unsafe(append_string(addr_of(title_bytes), &self.*._title_value));
     });
-    self.*.img_title = String.from_bytes(title_bytes);
-    self.*.img_nest = (self.*.img_nest + i32(1));
+    unsafe(self.*.img_title = String.from_bytes(title_bytes));
+    unsafe(self.*.img_nest = (self.*.img_nest + i32(1)));
   }),
   close_image : (fn(self : *Self) -> unit)({
-    self.*.img_nest = (self.*.img_nest - i32(1));
-    if(self.*.img_nest > i32(0), {
+    unsafe(self.*.img_nest = (self.*.img_nest - i32(1)));
+    if(unsafe(self.*.img_nest) > i32(0), {
       return();
     });
-    if(self.*.img_title.len() > usize(0), {
-      self.*.lit("\" title=\"");
-      self.*.escaped_string(&self.*.img_title);
+    if(unsafe(self.*.img_title.len()) > usize(0), {
+      unsafe(self.*.lit("\" title=\""));
+      unsafe(self.*.escaped_string(&self.*.img_title));
     });
-    if(self.*._img_attrs.len() > usize(0), {
+    if(unsafe(self.*._img_attrs.len()) > usize(0), {
       // Close the quote the alt or the title left open, add the attributes,
       // then finish the tag without the extra quote
-      self.*.byte(u8(0x22)); // "
-      (attrs_ptr : ?*u8) = self.*._img_attrs.ptr();
+      unsafe(self.*.byte(u8(0x22))); // "
+      (attrs_ptr : ?*u8) = unsafe(self.*._img_attrs.ptr());
       match(
         attrs_ptr,
-        .Some(p) => self.*.buf.extend_from_ptr(p, self.*._img_attrs.len()),
+        .Some(p) => unsafe(self.*.buf.extend_from_ptr(p, self.*._img_attrs.len())),
         .None => ()
       );
-      self.*._img_attrs.clear();
+      unsafe(self.*._img_attrs.clear());
       cond(
-        self.*.options.*.xhtml_out => self.*.lit(" />"),
-        true => self.*.lit(">")
+        unsafe(self.*.options.*.xhtml_out) => unsafe(self.*.lit(" />")),
+        true => unsafe(self.*.lit(">"))
       );
     }, {
       cond(
-        self.*.options.*.xhtml_out => self.*.lit("\" />"),
-        true => self.*.lit("\">")
+        unsafe(self.*.options.*.xhtml_out) => unsafe(self.*.lit("\" />")),
+        true => unsafe(self.*.lit("\">"))
       );
     });
   }),
   softbreak : (fn(self : *Self) -> unit)({
     cond(
-      (self.*.img_nest > i32(0)) => self.*.lit("\n"),
-      self.*.options.*.breaks => cond(
-        self.*.options.*.xhtml_out => self.*.lit("<br />\n"),
-        true => self.*.lit("<br>\n")
+      (unsafe(self.*.img_nest) > i32(0)) => unsafe(self.*.lit("\n")),
+      unsafe(self.*.options.*.breaks) => cond(
+        unsafe(self.*.options.*.xhtml_out) => unsafe(self.*.lit("<br />\n")),
+        true => unsafe(self.*.lit("<br>\n"))
       ),
-      true => self.*.lit("\n")
+      true => unsafe(self.*.lit("\n"))
     );
-    self.*.slice_break_seen();
+    unsafe(self.*.slice_break_seen());
   }),
   hardbreak : (fn(self : *Self) -> unit)({
     cond(
-      (self.*.img_nest > i32(0)) => self.*.lit("\n"),
-      self.*.options.*.xhtml_out => self.*.lit("<br />\n"),
-      true => self.*.lit("<br>\n")
+      (unsafe(self.*.img_nest) > i32(0)) => unsafe(self.*.lit("\n")),
+      unsafe(self.*.options.*.xhtml_out) => unsafe(self.*.lit("<br />\n")),
+      true => unsafe(self.*.lit("<br>\n"))
     );
-    self.*.slice_break_seen();
+    unsafe(self.*.slice_break_seen());
   }),
   html_inline : (fn(self : *Self, start : i32, end : i32) -> unit)(
-    if(self.*.img_nest > i32(0), {
+    if(unsafe(self.*.img_nest) > i32(0), {
       // Inside image alt text — render HTML tags as escaped text
-      escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, start, end);
+      unsafe(escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, start, end));
     }, {
-      self.*.raw(start, end);
+      unsafe(self.*.raw(start, end));
     })
   ),
   // Entity: decode and emit
   entity : (fn(self : *Self, start : i32, end : i32) -> unit)({
     // Check if it's a numeric entity: &#123; or &#x41;
     if((end - start) >= i32(4), {
-      (c1 : i32) = i32((self.*.src_ptr.add(usize(start + i32(1)))).*);
+      (c1 : i32) = i32(unsafe((self.*.src_ptr.add(usize(start + i32(1)))).*));
       if(c1 == i32(0x23), {
-        (c2 : i32) = i32((self.*.src_ptr.add(usize(start + i32(2)))).*);
+        (c2 : i32) = i32(unsafe((self.*.src_ptr.add(usize(start + i32(2)))).*));
         if((c2 == i32(0x78)) || (c2 == i32(0x58)), {
           // Hex: &#xHHHH;
           (mut(code) : i32) = i32(0);
           (mut(p) : i32) = (start + i32(3));
           while(p < (end - i32(1)), {
-            (d : i32) = i32((self.*.src_ptr.add(usize(p))).*);
+            (d : i32) = i32(unsafe((self.*.src_ptr.add(usize(p))).*));
             code = (code * i32(16));
             cond(
               ((d >= i32(0x30)) && (d <= i32(0x39))) => {
@@ -3007,37 +3025,39 @@ impl(
             );
             p = (p + i32(1));
           });
-          _emit_code_point(addr_of(self.*.buf), code);
+          unsafe(_emit_code_point(addr_of(self.*.buf), code));
           return();
         }, {
           // Decimal: &#DDD;
           (mut(code) : i32) = i32(0);
           (mut(p) : i32) = (start + i32(2));
           while(p < (end - i32(1)), {
-            (d : i32) = i32((self.*.src_ptr.add(usize(p))).*);
+            (d : i32) = i32(unsafe((self.*.src_ptr.add(usize(p))).*));
             code = ((code * i32(10)) + (d - i32(0x30)));
             p = (p + i32(1));
           });
-          _emit_code_point(addr_of(self.*.buf), code);
+          unsafe(_emit_code_point(addr_of(self.*.buf), code));
           return();
         });
       });
     });
     // Named entity — decode into temp buffer then HTML-escape into output
     // Entity format: &name; — name starts at start+1, ends at end-1
-    (name_ptr : *u8) = self.*.src_ptr.add(usize(start + i32(1)));
+    (name_ptr : *u8) = unsafe(self.*.src_ptr.add(usize(start + i32(1))));
     (name_len : i32) = (end - start - i32(2));
-    self.*.entity_buf.clear();
-    if(decode_named_entity(name_ptr, name_len, addr_of(self.*.entity_buf)), {
+    unsafe(self.*.entity_buf.clear());
+    if(unsafe(decode_named_entity(name_ptr, name_len, addr_of(self.*.entity_buf))), {
       // HTML-escape the decoded bytes
-      match(
-        self.*.entity_buf.ptr(),
-        .Some(p) => escape_html_buf(addr_of(self.*.buf), p, i32(0), i32(self.*.entity_buf.len())),
-        .None => ()
+      unsafe(
+        match(
+          self.*.entity_buf.ptr(),
+          .Some(p) => escape_html_buf(addr_of(self.*.buf), p, i32(0), i32(self.*.entity_buf.len())),
+          .None => ()
+        )
       );
     }, {
       // Unknown entity — pass through as-is
-      self.*.raw(start, end);
+      unsafe(self.*.raw(start, end));
     });
   }),
   // Emoji — :shortname: → Unicode emoji character
@@ -3045,71 +3065,73 @@ impl(
   emoji : (fn(self : *Self, start : i32, end : i32) -> unit)({
     // Inside image alt text the shortcode stays as written: the emoji rule
     // never descends into an image's children
-    if(self.*.img_nest > i32(0), {
-      self.*.raw(start, end);
+    if(unsafe(self.*.img_nest) > i32(0), {
+      unsafe(self.*.raw(start, end));
       return();
     });
     // Name is between the colons: start+1 to end-1
-    (name_ptr : *u8) = self.*.src_ptr.add(usize(start + i32(1)));
+    (name_ptr : *u8) = unsafe(self.*.src_ptr.add(usize(start + i32(1))));
     (name_len : i32) = (end - start - i32(2));
     // A Font Awesome name becomes an <i> icon (crossnote's emoji.ts renderer)
-    if(is_fontawesome(name_ptr, name_len), {
-      self.*.lit("<i class=\"");
-      if(is_fontawesome_brand(name_ptr, name_len), {
-        self.*.lit("fa-brands");
+    if(unsafe(is_fontawesome(name_ptr, name_len)), {
+      unsafe(self.*.lit("<i class=\""));
+      if(unsafe(is_fontawesome_brand(name_ptr, name_len)), {
+        unsafe(self.*.lit("fa-brands"));
       }, {
-        self.*.lit("fa-solid");
+        unsafe(self.*.lit("fa-solid"));
       });
-      self.*.lit(" ");
-      self.*.raw(start + i32(1), end - i32(1));
-      self.*.lit("\" aria-hidden=\"true\"></i>");
+      unsafe(self.*.lit(" "));
+      unsafe(self.*.raw(start + i32(1), end - i32(1)));
+      unsafe(self.*.lit("\" aria-hidden=\"true\"></i>"));
       return();
     });
-    self.*.entity_buf.clear();
-    if(lookup_emoji(name_ptr, name_len, addr_of(self.*.entity_buf)), {
+    unsafe(self.*.entity_buf.clear());
+    if(unsafe(lookup_emoji(name_ptr, name_len, addr_of(self.*.entity_buf))), {
       // Output emoji bytes directly (no HTML escaping needed for Unicode chars)
-      match(
-        self.*.entity_buf.ptr(),
-        .Some(p) => self.*.buf.extend_from_ptr(p, usize(self.*.entity_buf.len())),
-        .None => ()
+      unsafe(
+        match(
+          self.*.entity_buf.ptr(),
+          .Some(p) => self.*.buf.extend_from_ptr(p, usize(self.*.entity_buf.len())),
+          .None => ()
+        )
       );
     }, {
       // Unknown — pass through as-is (shouldn't happen since parser validated)
-      self.*.raw(start, end);
+      unsafe(self.*.raw(start, end));
     });
   }),
   // Inline #tag — <a class="tag" data-tag="…" href="tag://…">#…</a>
   // Dropped inside image alt text: markdown-it's renderInlineAsText skips a
   // tag token, so the whole `#name` vanishes from the alt.
   tag : (fn(self : *Self, start : i32, end : i32) -> unit)({
-    if(self.*.img_nest > i32(0), {
+    if(unsafe(self.*.img_nest) > i32(0), {
       return();
     });
-    self.*.lit("<a class=\"tag\" data-tag=\"");
-    self.*.escaped(start, end);
-    self.*.lit("\" href=\"tag://");
-    _encode_uri_component(addr_of(self.*.buf), self.*.src_ptr, start, end);
-    self.*.lit("\">#");
-    self.*.escaped(start, end);
-    self.*.lit("</a>");
+    unsafe(self.*.lit("<a class=\"tag\" data-tag=\""));
+    unsafe(self.*.escaped(start, end));
+    unsafe(self.*.lit("\" href=\"tag://"));
+    unsafe(_encode_uri_component(addr_of(self.*.buf), self.*.src_ptr, start, end));
+    unsafe(self.*.lit("\">#"));
+    unsafe(self.*.escaped(start, end));
+    unsafe(self.*.lit("</a>"));
   }),
   // Wikilink — [[target]] or [[target|display text]]
   wikilink : (fn(self : *Self, href_start : i32, href_end : i32, display_start : i32, display_end : i32) -> unit)({
-    self.*.lit("<a href=\"");
-    escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, href_start, href_end);
-    self.*.lit("\" class=\"wikilink\">");
-    escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, display_start, display_end);
-    self.*.lit("</a>");
+    unsafe(self.*.lit("<a href=\""));
+    unsafe(escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, href_start, href_end));
+    unsafe(self.*.lit("\" class=\"wikilink\">"));
+    unsafe(escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, display_start, display_end));
+    unsafe(self.*.lit("</a>"));
   }),
   // Wikilink whose display text the parser transformed (the | side picked
   // and trimmed, or the " > " formatting of a target without an alias) —
   // the bytes live in the inline state's string buffer
   wikilink_stored : (fn(self : *Self, href_start : i32, href_end : i32, display_ptr : *u8, display_len : i32) -> unit)({
-    self.*.lit("<a href=\"");
-    escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, href_start, href_end);
-    self.*.lit("\" class=\"wikilink\">");
-    escape_html_buf(addr_of(self.*.buf), display_ptr, i32(0), display_len);
-    self.*.lit("</a>");
+    unsafe(self.*.lit("<a href=\""));
+    unsafe(escape_html_buf(addr_of(self.*.buf), self.*.src_ptr, href_start, href_end));
+    unsafe(self.*.lit("\" class=\"wikilink\">"));
+    unsafe(escape_html_buf(addr_of(self.*.buf), display_ptr, i32(0), display_len));
+    unsafe(self.*.lit("</a>"));
   }),
   critic_markup : (fn(self : *Self, markup_char : u8, info_start : i32, info_end : i32, title_start : i32, title_end : i32) -> unit)({
     (m : i32) = i32(markup_char);
@@ -3118,40 +3140,40 @@ impl(
     cond(
       // {++text++} → <ins>text</ins>
       (m == i32(0x2B)) => {
-        self.*.lit("<ins>");
-        self.*.raw(info_start, info_end);
-        self.*.lit("</ins>");
+        unsafe(self.*.lit("<ins>"));
+        unsafe(self.*.raw(info_start, info_end));
+        unsafe(self.*.lit("</ins>"));
       },
       // {--text--} → <del>text</del>
       (m == i32(0x2D)) => {
-        self.*.lit("<del>");
-        self.*.raw(info_start, info_end);
-        self.*.lit("</del>");
+        unsafe(self.*.lit("<del>"));
+        unsafe(self.*.raw(info_start, info_end));
+        unsafe(self.*.lit("</del>"));
       },
       // {~~old~>new~~} → <del>old</del><ins>new</ins>;
       // title_start = -1: the content did not split into exactly two parts
       (m == i32(0x7E)) => {
         if(title_start < i32(0), {
-          self.*.lit("<code>Error: ~> not found.</code>");
+          unsafe(self.*.lit("<code>Error: ~> not found.</code>"));
         }, {
-          self.*.lit("<del>");
-          self.*.raw(info_start, info_end);
-          self.*.lit("</del><ins>");
-          self.*.raw(title_start, title_end);
-          self.*.lit("</ins>");
+          unsafe(self.*.lit("<del>"));
+          unsafe(self.*.raw(info_start, info_end));
+          unsafe(self.*.lit("</del><ins>"));
+          unsafe(self.*.raw(title_start, title_end));
+          unsafe(self.*.lit("</ins>"));
         });
       },
       // {==text==} → <mark>text</mark>
       (m == i32(0x3D)) => {
-        self.*.lit("<mark>");
-        self.*.raw(info_start, info_end);
-        self.*.lit("</mark>");
+        unsafe(self.*.lit("<mark>"));
+        unsafe(self.*.raw(info_start, info_end));
+        unsafe(self.*.lit("</mark>"));
       },
       // {>>text<<} → <span style="display:none">text</span>
       (m == i32(0x3E)) => {
-        self.*.lit("<span style=\"display:none\">");
-        self.*.raw(info_start, info_end);
-        self.*.lit("</span>");
+        unsafe(self.*.lit("<span style=\"display:none\">"));
+        unsafe(self.*.raw(info_start, info_end));
+        unsafe(self.*.lit("</span>"));
       },
       true => ()
     );
@@ -3165,20 +3187,20 @@ impl(
   ),
   // Get current buffer position (for list tight paragraph removal)
   buf_pos : (fn(self : *Self) -> usize)(
-    self.*.buf.len()
+    unsafe(self.*.buf.len())
   ),
   // Remove <p> and </p>\n from buffer starting at `from_pos`.
   // Only removes direct-child paragraphs of list items (at the correct nesting level).
   // Tracks nesting depth so paragraphs inside blockquotes/sublists are preserved.
   // Uses in-place compaction: two-pointer scan over [from_pos, end) only.
   mark_tight_paragraphs : (fn(self : *Self, from_pos : usize) -> unit)(
-    _compact_tight_range(self, from_pos, self.*.buf.len())
+    unsafe(_compact_tight_range(self, from_pos, self.*.buf.len()))
   ),
   // Like mark_tight_paragraphs, but bounded to [from_pos, to_pos): the bytes
   // after to_pos are preserved (moved down if the range compacted). Used to
   // tighten a single <dd> while leaving the rest of the document alone.
   mark_tight_paragraphs_range : (fn(self : *Self, from_pos : usize, to_pos : usize) -> unit)(
-    _compact_tight_range(self, from_pos, to_pos)
+    unsafe(_compact_tight_range(self, from_pos, to_pos))
   ),
   // Decide whether a <dd>'s rendered bytes [from_pos, to_pos) hold exactly one
   // top-level block and that block is a paragraph (markdown-it-deflist's
@@ -3188,12 +3210,12 @@ impl(
   // used inline (<div>x</div> in text) does count — bytes alone cannot tell
   // the two apart, and the block reading is the one containers need.
   dd_single_paragraph : (fn(self : *Self, from_pos : usize, to_pos : usize) -> bool)({
-    (src_buf : *ArrayList(u8)) = addr_of(self.*.buf);
-    (total : usize) = src_buf.*.len();
+    (src_buf : *ArrayList(u8)) = unsafe(addr_of(self.*.buf));
+    (total : usize) = unsafe(src_buf.*.len());
     if((to_pos > total) || (from_pos >= to_pos), {
       return(false);
     });
-    (maybe_ptr : Option(*u8)) = src_buf.*.ptr();
+    (maybe_ptr : Option(*u8)) = unsafe(src_buf.*.ptr());
     if(maybe_ptr.is_none(), {
       return(false);
     });
@@ -3203,7 +3225,7 @@ impl(
     (mut(count_other) : i32) = i32(0);
     (mut(ri) : usize) = from_pos;
     while(ri < to_pos, {
-      (ch : u8) = (s.add(ri)).*;
+      (ch : u8) = unsafe((s.add(ri)).*);
       if(ch != u8(0x3C), {
         ri = (ri + usize(1));
       }, {
@@ -3211,11 +3233,11 @@ impl(
         if(after_lt >= to_pos, {
           ri = (ri + usize(1));
         }, {
-          (c1 : u8) = (s.add(after_lt)).*;
+          (c1 : u8) = unsafe((s.add(after_lt)).*);
           if(c1 == u8(0x2F), {
             // Closing tag — only the depth-tracked containers matter
             (mut(close_len) : usize) = usize(0);
-            _dd_close_len(s, after_lt, to_pos, addr_of(close_len));
+            unsafe(_dd_close_len(s, after_lt, to_pos, addr_of(close_len)));
             if(close_len > usize(0), {
               depth = (depth - i32(1));
               ri = (after_lt + close_len);
@@ -3226,11 +3248,11 @@ impl(
             // Opening tag — classify by name
             (mut(kind) : i32) = i32(0);
             (mut(name_len) : usize) = usize(0);
-            _dd_open_kind(s, after_lt, to_pos, addr_of(kind), addr_of(name_len));
+            unsafe(_dd_open_kind(s, after_lt, to_pos, addr_of(kind), addr_of(name_len)));
             if(kind == i32(0), {
               ri = (ri + usize(1));
             }, {
-              (tag_end : usize) = _scan_tag_end(s, after_lt + name_len, to_pos);
+              (tag_end : usize) = unsafe(_scan_tag_end(s, after_lt + name_len, to_pos));
               if(tag_end == usize(0), {
                 // Not a real tag (<p... without > or space)
                 ri = (ri + usize(1));

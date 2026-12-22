@@ -1479,13 +1479,13 @@ _fa_prefix :: (fn(name_ptr : *u8, name_len : i32) -> bool)({
   if(name_len <= FA_PREFIX_LEN, {
     return(false);
   });
-  if((name_ptr.add(usize(0))).* != u8(0x66), {
+  if(unsafe((name_ptr.add(usize(0))).*) != u8(0x66), {
     return(false);
   });
-  if((name_ptr.add(usize(1))).* != u8(0x61), {
+  if(unsafe((name_ptr.add(usize(1))).*) != u8(0x61), {
     return(false);
   });
-  (name_ptr.add(usize(2))).* == u8(0x2D)
+  unsafe((name_ptr.add(usize(2))).*) == u8(0x2D)
 });
 
 // Compare name[0..name_len) with entry `entry`, byte by byte: -1 when the
@@ -1497,8 +1497,8 @@ _fa_cmp :: (fn(name_ptr : *u8, name_len : i32, entry : i32) -> i32)({
   (n : i32) = cond((name_len < entry_len) => name_len, true => entry_len);
   (mut(i) : i32) = i32(0);
   while(i < n, {
-    (a : u8) = (name_ptr.add(usize(i))).*;
-    (b : u8) = (pk.add(usize(start + i))).*;
+    (a : u8) = unsafe((name_ptr.add(usize(i))).*);
+    (b : u8) = unsafe((pk.add(usize(start + i))).*);
     if(a != b, {
       return(cond((a < b) => (i32(0) - i32(1)), true => i32(1)));
     });
@@ -1518,7 +1518,7 @@ _fa_find :: (fn(name_ptr : *u8, name_len : i32, lo : i32, hi : i32) -> bool)({
   (mut(b) : i32) = hi;
   while(a < b, {
     (mid : i32) = ((a + b) / i32(2));
-    (cmp : i32) = _fa_cmp(name_ptr, name_len, mid);
+    (cmp : i32) = unsafe(_fa_cmp(name_ptr, name_len, mid));
     if(cmp == i32(0), {
       return(true);
     });
@@ -1534,27 +1534,29 @@ _fa_find :: (fn(name_ptr : *u8, name_len : i32, lo : i32, hi : i32) -> bool)({
 // Whether name is a Font Awesome shortcode name (fa-...): a solid or a
 // brand icon
 is_fontawesome :: (fn(name_ptr : *u8, name_len : i32) -> bool)({
-  if(!_fa_prefix(name_ptr, name_len), {
+  if(!unsafe(_fa_prefix(name_ptr, name_len)), {
     return(false);
   });
-  (rest : *u8) = name_ptr.add(usize(FA_PREFIX_LEN));
+  (rest : *u8) = unsafe(name_ptr.add(usize(FA_PREFIX_LEN)));
   (rest_len : i32) = (name_len - FA_PREFIX_LEN);
-  if(_fa_find(rest, rest_len, i32(0), FA_BRAND_FIRST), {
+  if(unsafe(_fa_find(rest, rest_len, i32(0), FA_BRAND_FIRST)), {
     return(true);
   });
-  _fa_find(rest, rest_len, FA_BRAND_FIRST, FA_COUNT)
+  unsafe(_fa_find(rest, rest_len, FA_BRAND_FIRST, FA_COUNT))
 });
 
 // Whether name is a Font Awesome brand icon (fa-brands class)
 is_fontawesome_brand :: (fn(name_ptr : *u8, name_len : i32) -> bool)({
-  if(!_fa_prefix(name_ptr, name_len), {
+  if(!unsafe(_fa_prefix(name_ptr, name_len)), {
     return(false);
   });
-  _fa_find(
-    name_ptr.add(usize(FA_PREFIX_LEN)),
-    name_len - FA_PREFIX_LEN,
-    FA_BRAND_FIRST,
-    FA_COUNT
+  unsafe(
+    _fa_find(
+      name_ptr.add(usize(FA_PREFIX_LEN)),
+      name_len - FA_PREFIX_LEN,
+      FA_BRAND_FIRST,
+      FA_COUNT
+    )
   )
 });
 

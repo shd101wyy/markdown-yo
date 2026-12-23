@@ -11,23 +11,23 @@ pragma(Pragma.AllowUnsafe);
 // Scan delimiter run for open/close properties (CommonMark §6.2)
 _scan_delims :: (fn(state : *InlineState, start : i32, marker : u8) -> i32)({
   (mut(pos) : i32) = start;
-  (max : i32) = state.*.pos_max;
+  (max : i32) = unsafe(state.*.pos_max);
 
   // Count consecutive markers
-  while((pos < max) && ((state.*.src_ptr.add(usize(pos))).* == marker), {
+  while((pos < max) && (unsafe((state.*.src_ptr.add(usize(pos))).*) == marker), {
     pos = (pos + i32(1));
   });
   (count : i32) = (pos - start);
 
   // Character before the run (or start-of-string = newline equivalent)
   (char_before : i32) = cond(
-    (start > i32(0)) => i32((state.*.src_ptr.add(usize(start - i32(1)))).*),
+    (start > i32(0)) => i32(unsafe((state.*.src_ptr.add(usize(start - i32(1)))).*)),
     true => i32(0x0A)
   );
 
   // Character after the run (or end-of-string = newline equivalent)
   (char_after : i32) = cond(
-    (pos < max) => i32((state.*.src_ptr.add(usize(pos))).*),
+    (pos < max) => i32(unsafe((state.*.src_ptr.add(usize(pos))).*)),
     true => i32(0x0A)
   );
 
@@ -69,15 +69,15 @@ _scan_delims :: (fn(state : *InlineState, start : i32, marker : u8) -> i32)({
 });
 
 inline_emphasis :: (fn(state : *InlineState) -> bool)({
-  (pos : i32) = state.*.pos;
-  (marker : u8) = (state.*.src_ptr.add(usize(pos))).*;
+  (pos : i32) = unsafe(state.*.pos);
+  (marker : u8) = unsafe((state.*.src_ptr.add(usize(pos))).*);
 
   // Only * and _ handled here
   if((i32(marker) != i32(0x2A)) && (i32(marker) != i32(0x5F)), {
     return(false);
   });
 
-  (scan_result : i32) = _scan_delims(state, pos, marker);
+  (scan_result : i32) = unsafe(_scan_delims(state, pos, marker));
   (count : i32) = (scan_result & i32(0xFFFF));
   (can_open : bool) = ((scan_result & i32(0x10000)) != i32(0));
   (can_close : bool) = ((scan_result & i32(0x20000)) != i32(0));
@@ -85,34 +85,36 @@ inline_emphasis :: (fn(state : *InlineState) -> bool)({
   if(!can_open && !can_close, {
     // Can't be used as delimiter — consume entire run as text to prevent
     // individual characters from being re-scanned with different context.
-    state.*.pending_end = (pos + count);
-    state.*.pos = (pos + count);
+    unsafe(state.*.pending_end = (pos + count));
+    unsafe(state.*.pos = (pos + count));
     return(true);
   });
 
   // Push pending text
-  state.*.push_pending();
+  unsafe(state.*.push_pending());
 
   // Add text token for the marker characters
-  _ := state.*.tokens.push(InlineToken.text(pos, pos + count, state.*.level));
-  (tok_idx : i32) = (i32(state.*.tokens.len()) - i32(1));
+  _ := unsafe(state.*.tokens.push(InlineToken.text(pos, pos + count, state.*.level)));
+  (tok_idx : i32) = (i32(unsafe(state.*.tokens.len())) - i32(1));
 
   // Add delimiter entry
-  _ := state.*.delimiters.push(
-    Delimiter(
-      marker : marker,
-      length : count,
-      token_idx : tok_idx,
-      end : (i32(0) - i32(1)),
-      jump : i32(0),
-      open : can_open,
-      close : can_close
+  _ := unsafe(
+    state.*.delimiters.push(
+      Delimiter(
+        marker : marker,
+        length : count,
+        token_idx : tok_idx,
+        end : (i32(0) - i32(1)),
+        jump : i32(0),
+        open : can_open,
+        close : can_close
+      )
     )
   );
 
-  state.*.pos = (pos + count);
-  state.*.pending_start = state.*.pos;
-  state.*.pending_end = state.*.pos;
+  unsafe(state.*.pos = (pos + count));
+  unsafe(state.*.pending_start = state.*.pos);
+  unsafe(state.*.pending_end = state.*.pos);
   true
 });
 

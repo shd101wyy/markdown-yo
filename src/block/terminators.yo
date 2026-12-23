@@ -31,21 +31,21 @@ _init_block_start_table :: (fn() -> *u8)({
       (*u8)("")
     }
   );
-  (ptr.add(usize(0x23))).* = u8(1); // # heading
-  (ptr.add(usize(0x2A))).* = u8(1); // * hr/list
-  (ptr.add(usize(0x2B))).* = u8(1); // + list
-  (ptr.add(usize(0x2D))).* = u8(1); // - hr/list
-  (ptr.add(usize(0x3C))).* = u8(1); // < html
-  (ptr.add(usize(0x3E))).* = u8(1); // > blockquote
-  (ptr.add(usize(0x3A))).* = u8(1); // : deflist
-  (ptr.add(usize(0x60))).* = u8(1); // ` fence
-  (ptr.add(usize(0x7E))).* = u8(1); // ~ fence
-  (ptr.add(usize(0x5F))).* = u8(1); // _ hr
-  (ptr.add(usize(0x7C))).* = u8(1); // | table
+  unsafe((ptr.add(usize(0x23))).* = u8(1)); // # heading
+  unsafe((ptr.add(usize(0x2A))).* = u8(1)); // * hr/list
+  unsafe((ptr.add(usize(0x2B))).* = u8(1)); // + list
+  unsafe((ptr.add(usize(0x2D))).* = u8(1)); // - hr/list
+  unsafe((ptr.add(usize(0x3C))).* = u8(1)); // < html
+  unsafe((ptr.add(usize(0x3E))).* = u8(1)); // > blockquote
+  unsafe((ptr.add(usize(0x3A))).* = u8(1)); // : deflist
+  unsafe((ptr.add(usize(0x60))).* = u8(1)); // ` fence
+  unsafe((ptr.add(usize(0x7E))).* = u8(1)); // ~ fence
+  unsafe((ptr.add(usize(0x5F))).* = u8(1)); // _ hr
+  unsafe((ptr.add(usize(0x7C))).* = u8(1)); // | table
   // 0-9 ordered list
   (mut(d) : i32) = i32(0x30);
   while(d <= i32(0x39), {
-    (ptr.add(usize(d))).* = u8(1);
+    unsafe((ptr.add(usize(d))).* = u8(1));
     d = (d + i32(1));
   });
   ptr
@@ -66,84 +66,84 @@ _get_block_start_table :: (fn() -> *u8)(
 _could_start_block :: (fn(ch : i32) -> bool)(
   cond(
     (ch >= i32(128)) => false,
-    true => ((_get_block_start_table().add(usize(ch))).* != u8(0))
+    true => (unsafe((_get_block_start_table().add(usize(ch))).*) != u8(0))
   )
 );
 
 // Check if any terminator rule matches at the given line
 _try_block_terminate :: (fn(state : *BlockState, line : i32, end_line : i32) -> bool)({
   // Abbreviation definition (consumed by the prescan)
-  if(block_abbr(state, line, end_line, true), {
+  if(unsafe(block_abbr(state, line, end_line, true)), {
     return(true);
   });
 
   // Footnote definition — markdown-it's footnote_def block rule sits before
   // 'reference' with 'paragraph' in its alt chain, so it terminates a
   // paragraph and claims its line for the footnote block
-  if(state.*.options.*.enable_footnote, {
+  if(unsafe(state.*.options.*.enable_footnote), {
     (fn_ls : i32) = i32(0);
     (fn_le : i32) = i32(0);
     (fn_cs : i32) = i32(0);
-    if(check_footnote_def(state, line, addr_of(fn_ls), addr_of(fn_le), addr_of(fn_cs)), {
+    if(unsafe(check_footnote_def(state, line, addr_of(fn_ls), addr_of(fn_le), addr_of(fn_cs))), {
       return(true);
     });
   });
 
   // Table — must check first because header line can start with any character
-  if(state.*.options.*.enable_table && block_table(state, line, end_line, true), {
+  if(unsafe(state.*.options.*.enable_table) && unsafe(block_table(state, line, end_line, true)), {
     return(true);
   });
 
   // Fast reject: check if first non-space char could start any non-table block rule
-  (bm : i32) = state.bm(line);
-  (ts : i32) = state.ts(line);
-  (em : i32) = state.em(line);
+  (bm : i32) = unsafe(state.bm(line));
+  (ts : i32) = unsafe(state.ts(line));
+  (em : i32) = unsafe(state.em(line));
   (first_pos : i32) = (bm + ts);
   if(first_pos >= em, {
     return(false);
   });
-  (first_ch : i32) = i32((state.*.src_ptr.add(usize(first_pos))).*);
+  (first_ch : i32) = i32(unsafe((state.*.src_ptr.add(usize(first_pos))).*));
   if(!_could_start_block(first_ch), {
     return(false);
   });
 
   // Colon fence (:::)
-  if(state.*.options.*.enable_colon_fence && check_colon_fence(state, line), {
+  if(unsafe(state.*.options.*.enable_colon_fence) && unsafe(check_colon_fence(state, line)), {
     return(true);
   });
 
   // Fence
-  if(block_fence(state, line, end_line, true), {
+  if(unsafe(block_fence(state, line, end_line, true)), {
     return(true);
   });
 
   // Blockquote (returns i32: >0 means match, -1 means no match)
-  if(block_blockquote(state, line, end_line, true) > i32(0), {
+  if(unsafe(block_blockquote(state, line, end_line, true)) > i32(0), {
     return(true);
   });
 
   // Horizontal rule
-  if(block_hr(state, line, end_line, true), {
+  if(unsafe(block_hr(state, line, end_line, true)), {
     return(true);
   });
 
   // List
-  if(block_list(state, line, end_line, true), {
+  if(unsafe(block_list(state, line, end_line, true)), {
     return(true);
   });
 
   // HTML block
-  if(state.*.options.*.html && block_html(state, line, end_line, true), {
+  if(unsafe(state.*.options.*.html) && unsafe(block_html(state, line, end_line, true)), {
     return(true);
   });
 
   // ATX heading
-  if(block_heading(state, line, end_line, true), {
+  if(unsafe(block_heading(state, line, end_line, true)), {
     return(true);
   });
 
   // Definition list marker — only terminates paragraph when inside a deflist (dd_indent >= 0)
-  if((state.*.options.*.enable_deflist && (state.*.dd_indent >= i32(0))) && (skip_deflist_marker(state, line) >= i32(0)), {
+  if(unsafe(state.*.options.*.enable_deflist) && (unsafe(state.*.dd_indent) >= i32(0)) && (unsafe(skip_deflist_marker(state, line)) >= i32(0)), {
     return(true);
   });
 
@@ -155,36 +155,36 @@ _try_block_terminate :: (fn(state : *BlockState, line : i32, end_line : i32) -> 
 // fence, blockquote, hr, html_block, heading
 _try_list_terminate :: (fn(state : *BlockState, line : i32, end_line : i32) -> bool)({
   // Fast reject: check if first non-space char could start any block rule
-  (bm : i32) = state.bm(line);
-  (ts : i32) = state.ts(line);
-  (em : i32) = state.em(line);
+  (bm : i32) = unsafe(state.bm(line));
+  (ts : i32) = unsafe(state.ts(line));
+  (em : i32) = unsafe(state.em(line));
   (first_pos : i32) = (bm + ts);
   if(first_pos >= em, {
     return(false);
   });
-  (first_ch : i32) = i32((state.*.src_ptr.add(usize(first_pos))).*);
+  (first_ch : i32) = i32(unsafe((state.*.src_ptr.add(usize(first_pos))).*));
   if(!_could_start_block(first_ch), {
     return(false);
   });
 
   // Colon fence (:::) — the rule's alt chain includes 'list', though inside a
   // list the level check keeps it from ever matching
-  if(state.*.options.*.enable_colon_fence && check_colon_fence(state, line), {
+  if(unsafe(state.*.options.*.enable_colon_fence) && unsafe(check_colon_fence(state, line)), {
     return(true);
   });
-  if(block_fence(state, line, end_line, true), {
+  if(unsafe(block_fence(state, line, end_line, true)), {
     return(true);
   });
-  if(block_blockquote(state, line, end_line, true) > i32(0), {
+  if(unsafe(block_blockquote(state, line, end_line, true)) > i32(0), {
     return(true);
   });
-  if(block_hr(state, line, end_line, true), {
+  if(unsafe(block_hr(state, line, end_line, true)), {
     return(true);
   });
-  if(state.*.options.*.html && block_html(state, line, end_line, true), {
+  if(unsafe(state.*.options.*.html) && unsafe(block_html(state, line, end_line, true)), {
     return(true);
   });
-  if(block_heading(state, line, end_line, true), {
+  if(unsafe(block_heading(state, line, end_line, true)), {
     return(true);
   });
   false

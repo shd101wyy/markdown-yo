@@ -21,19 +21,19 @@ import("std/string");
 { InlineType } :: import("../types.yo");
 
 inline_critic :: (fn(state : *InlineState) -> bool)({
-  (src : *u8) = state.*.src_ptr;
-  max := state.*.pos_max;
-  pos := state.*.pos;
+  (src : *u8) = unsafe(state.*.src_ptr);
+  max := unsafe(state.*.pos_max);
+  pos := unsafe(state.*.pos);
 
   // Need at least {XX...XX} → minimum 7 chars for {++a++}
   if((pos + i32(6)) > max, return(false));
 
   // Must start with {
-  if(i32((src.add(usize(pos))).*) != i32(0x7B), return(false));
+  if(i32(unsafe((src.add(usize(pos))).*)) != i32(0x7B), return(false));
 
   // Check the second and third chars to determine type
-  (c1 : i32) = i32((src.add(usize(pos + i32(1)))).*);
-  (c2 : i32) = i32((src.add(usize(pos + i32(2)))).*);
+  (c1 : i32) = i32(unsafe((src.add(usize(pos + i32(1)))).*));
+  (c2 : i32) = i32(unsafe((src.add(usize(pos + i32(2)))).*));
 
   // Determine marker type: ++, --, ~~, ==, >>
   (marker : i32) = cond(
@@ -67,12 +67,12 @@ inline_critic :: (fn(state : *InlineState) -> bool)({
     if((scan + i32(2)) > max, {
       return(false);
     });
-    (ch : i32) = i32((src.add(usize(scan))).*);
+    (ch : i32) = i32(unsafe((src.add(usize(scan))).*));
 
     // For substitution, track ~> position
     if((marker == i32(0x7E)) && (ch == i32(0x7E)) && (sub_pos == (i32(0) - i32(1))), {
       if((scan + i32(1)) < max, {
-        (next : i32) = i32((src.add(usize(scan + i32(1)))).*);
+        (next : i32) = i32(unsafe((src.add(usize(scan + i32(1)))).*));
         if(next == i32(0x3E), {
           sub_pos = scan;
           scan = (scan + i32(2));
@@ -84,8 +84,8 @@ inline_critic :: (fn(state : *InlineState) -> bool)({
     // Check for closing: close1 close1 }
     if(ch == close1, {
       if((scan + i32(2)) <= max, {
-        (n1 : i32) = i32((src.add(usize(scan + i32(1)))).*);
-        (n2 : i32) = i32((src.add(usize(scan + i32(2)))).*);
+        (n1 : i32) = i32(unsafe((src.add(usize(scan + i32(1)))).*));
+        (n2 : i32) = i32(unsafe((src.add(usize(scan + i32(2)))).*));
         if((n1 == close1) && (n2 == i32(0x7D)), {
           break;
         });
@@ -118,7 +118,7 @@ inline_critic :: (fn(state : *InlineState) -> bool)({
     if(split_ok, {
       (mut(p) : i32) = (sub_pos + i32(2));
       while((p + i32(1)) < content_end, {
-        if(((src.add(usize(p))).* == u8(0x7E)) && ((src.add(usize(p + i32(1)))).* == u8(0x3E)), {
+        if((unsafe((src.add(usize(p))).*) == u8(0x7E)) && (unsafe((src.add(usize(p + i32(1)))).*) == u8(0x3E)), {
           split_ok = false;
           p = content_end;
         }, {
@@ -135,13 +135,13 @@ inline_critic :: (fn(state : *InlineState) -> bool)({
     });
   });
 
-  state.*.push_pending();
+  unsafe(state.*.push_pending());
   tok := InlineToken(
     type_name : .CriticMarkup,
     start : pos,
     end : (scan + i32(3)),
     nesting : i32(0),
-    level : state.*.level,
+    level : unsafe(state.*.level),
     info_start : info_s,
     info_end : info_e,
     title_start : title_s,
@@ -155,10 +155,10 @@ inline_critic :: (fn(state : *InlineState) -> bool)({
     title_idx : (i32(0) - i32(1))
   );
 
-  _ := state.*.tokens.push(tok);
-  state.*.pos = (scan + i32(3));
-  state.*.pending_start = state.*.pos;
-  state.*.pending_end = state.*.pos;
+  _ := unsafe(state.*.tokens.push(tok));
+  unsafe(state.*.pos = (scan + i32(3)));
+  unsafe(state.*.pending_start = state.*.pos);
+  unsafe(state.*.pending_end = state.*.pos);
   return(true);
 });
 

@@ -73,27 +73,27 @@ _math_first_bit :: (fn(state : *InlineState, ch : i32) -> bool)({
   (word : i32) = (ch >> 6);
   (bit : u64) = u64(ch & i32(63));
   cond(
-    (word == 0) => (((state.*._math_bits0 >> bit) & u64(1)) == u64(1)),
-    (word == 1) => (((state.*._math_bits1 >> bit) & u64(1)) == u64(1)),
-    (word == 2) => (((state.*._math_bits2 >> bit) & u64(1)) == u64(1)),
-    true => (((state.*._math_bits3 >> bit) & u64(1)) == u64(1))
+    (word == 0) => (((unsafe(state.*._math_bits0) >> bit) & u64(1)) == u64(1)),
+    (word == 1) => (((unsafe(state.*._math_bits1) >> bit) & u64(1)) == u64(1)),
+    (word == 2) => (((unsafe(state.*._math_bits2) >> bit) & u64(1)) == u64(1)),
+    true => (((unsafe(state.*._math_bits3) >> bit) & u64(1)) == u64(1))
   )
 });
 
 // Shared dispatch loop for inline parsing
 _inline_dispatch :: (fn(state : *InlineState) -> unit)({
-  (table : *u8) = state.*.special_table;
+  (table : *u8) = unsafe(state.*.special_table);
   // Main dispatch loop: try each inline rule at current position
-  while(state.*.pos < state.*.pos_max, {
+  while(unsafe(state.*.pos) < unsafe(state.*.pos_max), {
     (mut(matched) : bool) = false;
 
-    (ch : i32) = i32((state.*.src_ptr.add(usize(state.*.pos))).*);
+    (ch : i32) = i32(unsafe((state.*.src_ptr.add(usize(state.*.pos))).*));
 
     // Math before everything: in markdown-it's inline chain the math rule
     // sits before `escape`, so it is tried ahead of every other rule
-    if(state.*.options.*.enable_math, {
-      if(_math_first_bit(state, ch), {
-        matched = inline_math(state);
+    if(unsafe(state.*.options.*.enable_math), {
+      if(unsafe(_math_first_bit(state, ch)), {
+        matched = unsafe(inline_math(state));
       });
     });
 
@@ -104,95 +104,101 @@ _inline_dispatch :: (fn(state : *InlineState) -> unit)({
       cond(
         // Newline
         (ch == i32(0x0A)) => {
-          matched = inline_newline(state);
+          matched = unsafe(inline_newline(state));
         },
         // Backslash escape
         (ch == i32(0x5C)) => {
-          matched = inline_escape(state);
+          matched = unsafe(inline_escape(state));
         },
         // Backtick — code span
         (ch == i32(0x60)) => {
-          matched = inline_backticks(state);
+          matched = unsafe(inline_backticks(state));
         },
         // * or _ — emphasis
         ((ch == i32(0x2A)) || (ch == i32(0x5F))) => {
-          matched = inline_emphasis(state);
+          matched = unsafe(inline_emphasis(state));
         },
         // ~ — strikethrough or subscript
         (ch == i32(0x7E)) => {
-          if(state.*.options.*.enable_strikethrough, {
-            matched = inline_strikethrough(state);
+          if(unsafe(state.*.options.*.enable_strikethrough), {
+            matched = unsafe(inline_strikethrough(state));
           });
-          if(!matched && state.*.options.*.enable_subscript, {
-            matched = inline_subscript(state);
-          });
+          unsafe(
+            if(!matched && state.*.options.*.enable_subscript, {
+              matched = inline_subscript(state);
+            })
+          );
         },
         // ^ — superscript or inline footnote
         (ch == i32(0x5E)) => {
-          if(state.*.options.*.enable_footnote && !state.*.no_footnotes, {
-            matched = inline_footnote_inline(state);
+          if(unsafe(state.*.options.*.enable_footnote) && !unsafe(state.*.no_footnotes), {
+            matched = unsafe(inline_footnote_inline(state));
           });
-          if(!matched && state.*.options.*.enable_superscript, {
-            matched = inline_superscript(state);
-          });
+          unsafe(
+            if(!matched && state.*.options.*.enable_superscript, {
+              matched = inline_superscript(state);
+            })
+          );
         },
         // = — mark/highlight
         (ch == i32(0x3D)) => {
-          if(state.*.options.*.enable_mark, {
-            matched = inline_mark(state);
+          if(unsafe(state.*.options.*.enable_mark), {
+            matched = unsafe(inline_mark(state));
           });
         },
         // $ — math is tried above from the math bits
         (ch == i32(0x24)) => (),
         // : — linkify (the `://` rule) or emoji shortcode
         (ch == i32(0x3A)) => {
-          if(state.*.options.*.linkify, {
-            matched = inline_linkify(state);
+          if(unsafe(state.*.options.*.linkify), {
+            matched = unsafe(inline_linkify(state));
           });
-          if(!matched && state.*.options.*.enable_emoji, {
-            matched = inline_emoji(state);
-          });
+          unsafe(
+            if(!matched && state.*.options.*.enable_emoji, {
+              matched = inline_emoji(state);
+            })
+          );
         },
         // [ or ! — wikilink, footnote reference, or link/image open bracket
         ((ch == i32(0x5B)) || (ch == i32(0x21))) => {
-          if(state.*.options.*.enable_wikilink && (ch == i32(0x5B)), {
-            matched = inline_wikilink(state);
+          if(unsafe(state.*.options.*.enable_wikilink) && (ch == i32(0x5B)), {
+            matched = unsafe(inline_wikilink(state));
           });
-          if(!matched && (state.*.options.*.enable_footnote && !state.*.no_footnotes && (ch == i32(0x5B))), {
-            matched = inline_footnote_ref(state);
+          if(!matched && (unsafe(state.*.options.*.enable_footnote) && !unsafe(state.*.no_footnotes) && (ch == i32(0x5B))), {
+            matched = unsafe(inline_footnote_ref(state));
           });
           if(!matched, {
-            matched = inline_link_open(state);
+            matched = unsafe(inline_link_open(state));
           });
         },
         // ] — link/image close bracket
         (ch == i32(0x5D)) => {
-          matched = inline_link_close(state);
+          matched = unsafe(inline_link_close(state));
         },
         // < — autolink or html inline
         (ch == i32(0x3C)) => {
-          matched = inline_autolink(state);
+          matched = unsafe(inline_autolink(state));
           if(!matched, {
-            if(state.*.options.*.html, {
-              matched = inline_html(state);
+            if(unsafe(state.*.options.*.html), {
+              matched = unsafe(inline_html(state));
             });
           });
         },
         // & — entity
         (ch == i32(0x26)) => {
-          matched = inline_entity(state);
+          matched = unsafe(inline_entity(state));
         },
         // { — critic markup
         (ch == i32(0x7B)) => {
-          if(state.*.options.*.enable_critic, {
-            matched = inline_critic(state);
+          if(unsafe(state.*.options.*.enable_critic), {
+            matched = unsafe(inline_critic(state));
           });
         },
         // # — inline tag (the dispatch only reaches it when enable_tag made
         // the byte special)
         (ch == i32(0x23)) => {
-          if(state.*.options.*.enable_tag, {
-            matched = inline_tag(state);
+          if(unsafe(state.*.options.*.enable_tag), {
+            matched = unsafe(inline_tag(state));
           });
         },
         true => ()
@@ -201,13 +207,13 @@ _inline_dispatch :: (fn(state : *InlineState) -> unit)({
 
     // If no rule matched, scan forward to next special char (lookup table)
     if(!matched, {
-      (mut(scan) : i32) = (state.*.pos + i32(1));
-      (src : *u8) = state.*.src_ptr;
-      (scan_max : i32) = state.*.pos_max;
+      (mut(scan) : i32) = (unsafe(state.*.pos) + i32(1));
+      (src : *u8) = unsafe(state.*.src_ptr);
+      (scan_max : i32) = unsafe(state.*.pos_max);
       // 8-byte batch scan: check 8 bytes per iteration using u64 load
       // table[byte] & 1 is 1 only for inline specials (0&1=0, 1&1=1, 2&1=0)
       while((scan + i32(7)) < scan_max, {
-        (w : u64) = (*u64)(src.add(usize(scan))).*;
+        (w : u64) = unsafe((*u64)(src.add(usize(scan))).*);
         (c0 : u8) = u8(w);
         (c1 : u8) = u8(w >> u64(8));
         (c2 : u8) = u8(w >> u64(16));
@@ -216,14 +222,14 @@ _inline_dispatch :: (fn(state : *InlineState) -> unit)({
         (c5 : u8) = u8(w >> u64(40));
         (c6 : u8) = u8(w >> u64(48));
         (c7 : u8) = u8(w >> u64(56));
-        (b0 : u8) = ((table.add(usize(c0))).* & u8(1));
-        (b1 : u8) = ((table.add(usize(c1))).* & u8(1));
-        (b2 : u8) = ((table.add(usize(c2))).* & u8(1));
-        (b3 : u8) = ((table.add(usize(c3))).* & u8(1));
-        (b4 : u8) = ((table.add(usize(c4))).* & u8(1));
-        (b5 : u8) = ((table.add(usize(c5))).* & u8(1));
-        (b6 : u8) = ((table.add(usize(c6))).* & u8(1));
-        (b7 : u8) = ((table.add(usize(c7))).* & u8(1));
+        (b0 : u8) = (unsafe((table.add(usize(c0))).*) & u8(1));
+        (b1 : u8) = (unsafe((table.add(usize(c1))).*) & u8(1));
+        (b2 : u8) = (unsafe((table.add(usize(c2))).*) & u8(1));
+        (b3 : u8) = (unsafe((table.add(usize(c3))).*) & u8(1));
+        (b4 : u8) = (unsafe((table.add(usize(c4))).*) & u8(1));
+        (b5 : u8) = (unsafe((table.add(usize(c5))).*) & u8(1));
+        (b6 : u8) = (unsafe((table.add(usize(c6))).*) & u8(1));
+        (b7 : u8) = (unsafe((table.add(usize(c7))).*) & u8(1));
         (any : u8) =
           (b0 | b1 | b2 | b3 | b4 | b5 | b6 | b7);
         if(any != u8(0), {
@@ -232,28 +238,28 @@ _inline_dispatch :: (fn(state : *InlineState) -> unit)({
         scan = (scan + i32(8));
       });
       // Byte-by-byte for remaining bytes or exact position within batch hit
-      while((scan < scan_max) && ((table.add(usize((src.add(usize(scan))).*))).* != u8(1)), {
+      while((scan < scan_max) && (unsafe((table.add(usize((src.add(usize(scan))).*))).*) != u8(1)), {
         scan = (scan + i32(1));
       });
-      state.*.pending_end = scan;
-      state.*.pos = scan;
+      unsafe(state.*.pending_end = scan);
+      unsafe(state.*.pos = scan);
     });
   });
 
   // Flush any remaining pending text
-  state.*.push_pending();
+  unsafe(state.*.push_pending());
 
   // The core linkify pass (markdown-it runs it on the finished token list,
   // before the replacements and smartquotes) and the render pass.
-  core_linkify(state);
-  inline_render(state);
+  unsafe(core_linkify(state));
+  unsafe(inline_render(state));
 });
 
 // Parse inline content from a source string and render directly to the HtmlRenderer.
 // Uses the provided reusable InlineState to avoid repeated allocations.
 inline_parse :: (fn(inline_state : *InlineState, src : &String) -> unit)({
-  inline_state.*.reset_for_string(src);
-  _inline_dispatch(inline_state);
+  unsafe(inline_state.*.reset_for_string(src));
+  unsafe(_inline_dispatch(inline_state));
 });
 
 // Parse inline content from source byte range [start, end) and render.
@@ -264,27 +270,27 @@ inline_parse_range :: (fn(inline_state : *InlineState, src_ptr : *u8, start : i3
   if(end <= start, {
     // no dispatch happens, so a heading waiting for its attribute splice is
     // cancelled here: a pending spot must never leak into the next block
-    inline_state.*.renderer.*.cancel_heading_attrs();
+    unsafe(inline_state.*.renderer.*.cancel_heading_attrs());
     return();
   });
 
   // Fast path: pre-scan using combined table (1=inline special, 2=HTML-escape-only).
   // Single table lookup per byte instead of table lookup + 4 comparisons.
-  (table : *u8) = inline_state.*.special_table;
+  (table : *u8) = unsafe(inline_state.*.special_table);
   (mut(p) : i32) = start;
   (mut(has_special) : bool) = false;
   (mut(has_html_char) : bool) = false;
   // 8-byte batch pre-scan: quickly detect inline specials and HTML chars
   while((p + i32(7)) < end, {
-    (w : u64) = (*u64)(src_ptr.add(usize(p))).*;
-    (t0 : u8) = (table.add(usize(u8(w)))).*;
-    (t1 : u8) = (table.add(usize(u8(w >> u64(8))))).*;
-    (t2 : u8) = (table.add(usize(u8(w >> u64(16))))).*;
-    (t3 : u8) = (table.add(usize(u8(w >> u64(24))))).*;
-    (t4 : u8) = (table.add(usize(u8(w >> u64(32))))).*;
-    (t5 : u8) = (table.add(usize(u8(w >> u64(40))))).*;
-    (t6 : u8) = (table.add(usize(u8(w >> u64(48))))).*;
-    (t7 : u8) = (table.add(usize(u8(w >> u64(56))))).*;
+    (w : u64) = unsafe((*u64)(src_ptr.add(usize(p))).*);
+    (t0 : u8) = unsafe((table.add(usize(u8(w)))).*);
+    (t1 : u8) = unsafe((table.add(usize(u8(w >> u64(8))))).*);
+    (t2 : u8) = unsafe((table.add(usize(u8(w >> u64(16))))).*);
+    (t3 : u8) = unsafe((table.add(usize(u8(w >> u64(24))))).*);
+    (t4 : u8) = unsafe((table.add(usize(u8(w >> u64(32))))).*);
+    (t5 : u8) = unsafe((table.add(usize(u8(w >> u64(40))))).*);
+    (t6 : u8) = unsafe((table.add(usize(u8(w >> u64(48))))).*);
+    (t7 : u8) = unsafe((table.add(usize(u8(w >> u64(56))))).*);
     (any_or : u8) = (t0 | t1 | t2 | t3 | t4 | t5 | t6 | t7);
     if(any_or == u8(0), {
       p = (p + i32(8));
@@ -300,7 +306,7 @@ inline_parse_range :: (fn(inline_state : *InlineState, src_ptr : *u8, start : i3
   });
   // Byte-by-byte for remaining 0-7 bytes
   while(p < end, {
-    (tag : u8) = (table.add(usize((src_ptr.add(usize(p))).*))).*;
+    (tag : u8) = unsafe((table.add(usize((src_ptr.add(usize(p))).*))).*);
     if(tag == u8(1), {
       has_special = true;
       p = end;
@@ -313,26 +319,26 @@ inline_parse_range :: (fn(inline_state : *InlineState, src_ptr : *u8, start : i3
   // The linkify pass must see plain text too: with the option on, every
   // inline range goes through the dispatch (its gate rejects a text without
   // a link mark quickly).
-  if(has_special || inline_state.*.options.*.linkify, {
+  if(has_special || unsafe(inline_state.*.options.*.linkify), {
     (len : i32) = (end - start);
-    inline_state.*.reset_for_ptr(src_ptr.add(usize(start)), len);
-    _inline_dispatch(inline_state);
+    unsafe(inline_state.*.reset_for_ptr(src_ptr.add(usize(start)), len));
+    unsafe(_inline_dispatch(inline_state));
   }, {
     // no dispatch happens on the paths below, so a heading waiting for its
     // attribute splice is cancelled here: a pending spot must never leak
     // into the next block
-    inline_state.*.renderer.*.cancel_heading_attrs();
-    if(inline_state.*.options.*.typographer, {
+    unsafe(inline_state.*.renderer.*.cancel_heading_attrs());
+    if(unsafe(inline_state.*.options.*.typographer), {
       (len : i32) = (end - start);
-      inline_state.*.reset_for_ptr(src_ptr.add(usize(start)), len);
-      _inline_dispatch(inline_state);
+      unsafe(inline_state.*.reset_for_ptr(src_ptr.add(usize(start)), len));
+      unsafe(_inline_dispatch(inline_state));
     }, {
-      if(has_html_char || (inline_state.*.renderer.*.abbrs.len() > usize(0)) || inline_state.*.options.*.enable_emoji, {
+      if(has_html_char || (unsafe(inline_state.*.renderer.*.abbrs.len()) > usize(0)) || unsafe(inline_state.*.options.*.enable_emoji), {
         // Has HTML chars, abbreviations, or emoji shortcuts — escape/replace via text()
-        inline_state.*.renderer.*.text(start, end);
+        unsafe(inline_state.*.renderer.*.text(start, end));
       }, {
         // Pure text, no HTML chars, no abbreviations — direct copy to output buffer
-        inline_state.*.renderer.*.buf.extend_from_ptr(src_ptr.add(usize(start)), usize(end - start));
+        unsafe(inline_state.*.renderer.*.buf.extend_from_ptr(src_ptr.add(usize(start)), usize(end - start)));
       });
     });
   });

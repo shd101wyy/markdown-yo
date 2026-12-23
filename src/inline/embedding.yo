@@ -26,7 +26,7 @@ pragma(Pragma.AllowUnsafe);
 
 // The value of attribute `key` as `String(value)` spells it, or ""
 _attr_string :: (fn(state : *InlineState, values_idx : i32, key : &str) -> String)({
-  (attrs : BlockAttributes) = state.*.attr_values(usize(values_idx)).clone();
+  (attrs : BlockAttributes) = unsafe(state.*.attr_values(usize(values_idx)).clone());
   (idx : i32) = attrs_find(&attrs, &key.*);
   if(idx < i32(0), {
     return(``);
@@ -37,23 +37,23 @@ _attr_string :: (fn(state : *InlineState, values_idx : i32, key : &str) -> Strin
 // Whether the token at `tok_idx` (an ImageOpen) is an embedding widget: its
 // first alt token is a plain text token of exactly `@embedding`
 _is_embedding_image :: (fn(state : *InlineState, tok_idx : i32) -> bool)({
-  (len : i32) = i32(state.*.tokens.len());
+  (len : i32) = i32(unsafe(state.*.tokens.len()));
   (alt : i32) = (tok_idx + i32(1));
   if(alt >= len, {
     return(false);
   });
-  (tok : InlineToken) = state.*.tokens(usize(alt));
+  (tok : InlineToken) = unsafe(state.*.tokens(usize(alt)));
   if(i32(tok.type_name) != i32(InlineType.Text), {
     return(false);
   });
-  ((tok.end - tok.start) == i32(10)) && _src_eq(state, tok.start, (*u8)("@embedding"), usize(10))
+  ((tok.end - tok.start) == i32(10)) && unsafe(_src_eq(state, tok.start, (*u8)("@embedding"), usize(10)))
 });
 
 // Whether the source bytes [start, start+lit_len) match `lit`
 _src_eq :: (fn(state : *InlineState, start : i32, lit : *u8, lit_len : usize) -> bool)({
   (mut(i) : usize) = usize(0);
   while(i < lit_len, {
-    if((state.*.src_ptr.add(usize(start) + i)).* != (lit.add(i)).*, {
+    if(unsafe((state.*.src_ptr.add(usize(start) + i)).*) != unsafe((lit.add(i)).*), {
       return(false);
     });
     i = (i + usize(1));
@@ -65,25 +65,25 @@ _src_eq :: (fn(state : *InlineState, start : i32, lit : *u8, lit_len : usize) ->
 // index of its matching ImageClose (the caller jumps past it), or -1 when
 // the token is not an embedding.
 try_render_embedding :: (fn(state : *InlineState, tok_idx : i32) -> i32)({
-  (renderer : *HtmlRenderer) = state.*.renderer;
-  if(!state.*.options.*.enable_embedding, {
+  (renderer : *HtmlRenderer) = unsafe(state.*.renderer);
+  if(!unsafe(state.*.options.*.enable_embedding), {
     return(i32(0) - i32(1));
   });
-  if(renderer.*.img_nest > i32(0), {
+  if(unsafe(renderer.*.img_nest) > i32(0), {
     // inside another image's alt text the widget never fires: markdown-it's
     // renderInlineAsText walks the children as plain text
     return(i32(0) - i32(1));
   });
-  if(!_is_embedding_image(state, tok_idx), {
+  if(!unsafe(_is_embedding_image(state, tok_idx)), {
     return(i32(0) - i32(1));
   });
 
   // The widget's attributes, when the curly pass attached any
   (mut(values_idx) : i32) = (i32(0) - i32(1));
   (mut(p) : i32) = i32(0);
-  (pair_count : i32) = i32(state.*.attr_pairs.len());
+  (pair_count : i32) = i32(unsafe(state.*.attr_pairs.len()));
   while(p < pair_count, {
-    (pair : AttrPair) = state.*.attr_pairs(usize(p));
+    (pair : AttrPair) = unsafe(state.*.attr_pairs(usize(p)));
     if(pair.token_idx == tok_idx, {
       values_idx = pair.values_idx;
     });
@@ -96,11 +96,11 @@ try_render_embedding :: (fn(state : *InlineState, tok_idx : i32) -> i32)({
   if(values_idx >= i32(0), {
     (error_key : &str) = "error";
     (embedding_key : &str) = "embedding";
-    (error : String) = _attr_string(state, values_idx, error_key);
+    (error : String) = unsafe(_attr_string(state, values_idx, error_key));
     if(error.len() > usize(0), {
       text = error;
     }, {
-      text = _attr_string(state, values_idx, embedding_key);
+      text = unsafe(_attr_string(state, values_idx, embedding_key));
       render_it = true;
     });
   }, {
@@ -147,26 +147,26 @@ try_render_embedding :: (fn(state : *InlineState, tok_idx : i32) -> i32)({
       if(render_it, {
         // a fresh parse with the source map off, as crossnote re-inits its
         // markdown-it for the widget's markdown
-        (mut(opts) : Options) = state.*.options.*.clone();
+        (mut(opts) : Options) = unsafe(state.*.options.*.clone());
         opts.enable_source_map = false;
-        (html : String) = (renderer.*.markdown_renderer)(&d, &opts);
-        (start : i32) = i32(renderer.*.buf.len());
-        append_string(addr_of(renderer.*.buf), &html);
-        _ := renderer.*.widget_spans.push(BufSpan(start : start, len : i32(html.len())));
+        (html : String) = (unsafe(renderer.*.markdown_renderer))(&d, &opts);
+        (start : i32) = i32(unsafe(renderer.*.buf.len()));
+        unsafe(append_string(addr_of(renderer.*.buf), &html));
+        _ := unsafe(renderer.*.widget_spans.push(BufSpan(start : start, len : i32(html.len()))));
       }, {
-        (start : i32) = i32(renderer.*.buf.len());
-        append_string(addr_of(renderer.*.buf), &d);
-        _ := renderer.*.widget_spans.push(BufSpan(start : start, len : i32(d.len())));
+        (start : i32) = i32(unsafe(renderer.*.buf.len()));
+        unsafe(append_string(addr_of(renderer.*.buf), &d));
+        _ := unsafe(renderer.*.widget_spans.push(BufSpan(start : start, len : i32(d.len()))));
       });
     }
   );
 
   // skip the alt tokens: find the matching ImageClose
-  (len : i32) = i32(state.*.tokens.len());
+  (len : i32) = i32(unsafe(state.*.tokens.len()));
   (mut(k) : i32) = (tok_idx + i32(1));
   (mut(depth) : i32) = i32(1);
   while((k < len) && (depth > i32(0)), {
-    (kt : i32) = i32(state.*.tokens(usize(k)).type_name);
+    (kt : i32) = i32(unsafe(state.*.tokens(usize(k)).type_name));
     if(kt == i32(InlineType.ImageOpen), {
       depth = (depth + i32(1));
     });

@@ -125,26 +125,26 @@ is_md_punct_byte :: (fn(ch : u8) -> bool)(
 // Returns (codepoint, byte_length) where byte_length is 1-4.
 // If invalid, returns (0xFFFD, 1).
 read_utf8_codepoint :: (fn(src_ptr : *u8, offset : i32, src_len : i32) -> i32)({
-  (b0 : i32) = i32((src_ptr.add(usize(offset))).*);
+  (b0 : i32) = i32(unsafe((src_ptr.add(usize(offset))).*));
   if(b0 < i32(0x80), {
     return(b0);
   });
 
   if((b0 >= i32(0xC0)) && (b0 < i32(0xE0)) && ((offset + i32(1)) < src_len), {
-    (b1 : i32) = i32((src_ptr.add(usize(offset + i32(1)))).*);
+    (b1 : i32) = i32(unsafe((src_ptr.add(usize(offset + i32(1)))).*));
     return(((b0 - i32(0xC0)) * i32(64)) + (b1 - i32(0x80)));
   });
 
   if((b0 >= i32(0xE0)) && (b0 < i32(0xF0)) && ((offset + i32(2)) < src_len), {
-    (b1 : i32) = i32((src_ptr.add(usize(offset + i32(1)))).*);
-    (b2 : i32) = i32((src_ptr.add(usize(offset + i32(2)))).*);
+    (b1 : i32) = i32(unsafe((src_ptr.add(usize(offset + i32(1)))).*));
+    (b2 : i32) = i32(unsafe((src_ptr.add(usize(offset + i32(2)))).*));
     return(((b0 - i32(0xE0)) * i32(4096)) + ((b1 - i32(0x80)) * i32(64)) + (b2 - i32(0x80)));
   });
 
   if((b0 >= i32(0xF0)) && (b0 < i32(0xF8)) && ((offset + i32(3)) < src_len), {
-    (b1 : i32) = i32((src_ptr.add(usize(offset + i32(1)))).*);
-    (b2 : i32) = i32((src_ptr.add(usize(offset + i32(2)))).*);
-    (b3 : i32) = i32((src_ptr.add(usize(offset + i32(3)))).*);
+    (b1 : i32) = i32(unsafe((src_ptr.add(usize(offset + i32(1)))).*));
+    (b2 : i32) = i32(unsafe((src_ptr.add(usize(offset + i32(2)))).*));
+    (b3 : i32) = i32(unsafe((src_ptr.add(usize(offset + i32(3)))).*));
     return(((b0 - i32(0xF0)) * i32(262144)) + ((b1 - i32(0x80)) * i32(4096)) + ((b2 - i32(0x80)) * i32(64)) + (b3 - i32(0x80)));
   });
 
@@ -183,10 +183,10 @@ _init_html_esc_table :: (fn() -> *u8)({
   // 2 = &lt;    (4 bytes)
   // 3 = &gt;    (4 bytes)
   // 4 = &quot;  (6 bytes)
-  (ptr.add(usize(0x26))).* = u8(1); // &
-  (ptr.add(usize(0x3C))).* = u8(2); // <
-  (ptr.add(usize(0x3E))).* = u8(3); // >
-  (ptr.add(usize(0x22))).* = u8(4); // "
+  unsafe((ptr.add(usize(0x26))).* = u8(1)); // &
+  unsafe((ptr.add(usize(0x3C))).* = u8(2)); // <
+  unsafe((ptr.add(usize(0x3E))).* = u8(3)); // >
+  unsafe((ptr.add(usize(0x22))).* = u8(4)); // "
   ptr
 });
 
@@ -212,8 +212,8 @@ escape_html_buf :: (fn(out : *ArrayList(u8), src_ptr : *u8, start : i32, end : i
   });
   // Pre-reserve capacity: typical text has <10% escapes, so reserve ~12.5% extra + margin
   (needed : usize) = usize(input_len + (input_len / i32(8)) + i32(64));
-  (cur_len : usize) = out.*.len();
-  out.*.ensure_total_capacity(needed + cur_len);
+  (cur_len : usize) = unsafe(out.*.len());
+  unsafe(out.*.ensure_total_capacity(needed + cur_len));
   (esc_table : *u8) = _get_html_esc_table();
   (mut(i) : i32) = start;
   (mut(run_start) : i32) = start;
@@ -221,15 +221,15 @@ escape_html_buf :: (fn(out : *ArrayList(u8), src_ptr : *u8, start : i32, end : i
   while(i < end, {
     // 8-byte batch scan for safe runs: skip 8 bytes at a time when no escapes needed
     while((i + i32(7)) < end, {
-      (w : u64) = (*u64)(src_ptr.add(usize(i))).*;
-      (e0 : u8) = (esc_table.add(usize(u8(w)))).*;
-      (e1 : u8) = (esc_table.add(usize(u8(w >> u64(8))))).*;
-      (e2 : u8) = (esc_table.add(usize(u8(w >> u64(16))))).*;
-      (e3 : u8) = (esc_table.add(usize(u8(w >> u64(24))))).*;
-      (e4 : u8) = (esc_table.add(usize(u8(w >> u64(32))))).*;
-      (e5 : u8) = (esc_table.add(usize(u8(w >> u64(40))))).*;
-      (e6 : u8) = (esc_table.add(usize(u8(w >> u64(48))))).*;
-      (e7 : u8) = (esc_table.add(usize(u8(w >> u64(56))))).*;
+      (w : u64) = unsafe((*u64)(src_ptr.add(usize(i))).*);
+      (e0 : u8) = unsafe((esc_table.add(usize(u8(w)))).*);
+      (e1 : u8) = unsafe((esc_table.add(usize(u8(w >> u64(8))))).*);
+      (e2 : u8) = unsafe((esc_table.add(usize(u8(w >> u64(16))))).*);
+      (e3 : u8) = unsafe((esc_table.add(usize(u8(w >> u64(24))))).*);
+      (e4 : u8) = unsafe((esc_table.add(usize(u8(w >> u64(32))))).*);
+      (e5 : u8) = unsafe((esc_table.add(usize(u8(w >> u64(40))))).*);
+      (e6 : u8) = unsafe((esc_table.add(usize(u8(w >> u64(48))))).*);
+      (e7 : u8) = unsafe((esc_table.add(usize(u8(w >> u64(56))))).*);
       (any : u8) =
         (e0 | e1 | e2 | e3 | e4 | e5 | e6 | e7);
       if(any != u8(0), {
@@ -240,22 +240,22 @@ escape_html_buf :: (fn(out : *ArrayList(u8), src_ptr : *u8, start : i32, end : i
     if(i >= end, {
       break;
     });
-    (ch : u8) = (src_ptr.add(usize(i))).*;
-    (esc_idx : u8) = (esc_table.add(usize(ch))).*;
+    (ch : u8) = unsafe((src_ptr.add(usize(i))).*);
+    (esc_idx : u8) = unsafe((esc_table.add(usize(ch))).*);
     if(esc_idx != u8(0), {
       // Flush preceding safe run directly via pointer copy
       if(i > run_start, {
         (run_len : usize) = usize(i - run_start);
-        out.*.extend_from_ptr(src_ptr.add(usize(run_start)), run_len);
+        unsafe(out.*.extend_from_ptr(src_ptr.add(usize(run_start)), run_len));
       });
       // Append the escape sequence. `extend_from_ptr` grows the buffer
       // when it must: the reservation above is a performance hint, and
       // escape-dense text (6 bytes per `"`) outgrows it.
       cond(
-        (esc_idx == u8(1)) => out.*.extend_from_ptr((*u8)("&amp;"), usize(5)),
-        (esc_idx == u8(2)) => out.*.extend_from_ptr((*u8)("&lt;"), usize(4)),
-        (esc_idx == u8(3)) => out.*.extend_from_ptr((*u8)("&gt;"), usize(4)),
-        true => out.*.extend_from_ptr((*u8)("&quot;"), usize(6))
+        (esc_idx == u8(1)) => unsafe(out.*.extend_from_ptr((*u8)("&amp;"), usize(5))),
+        (esc_idx == u8(2)) => unsafe(out.*.extend_from_ptr((*u8)("&lt;"), usize(4))),
+        (esc_idx == u8(3)) => unsafe(out.*.extend_from_ptr((*u8)("&gt;"), usize(4))),
+        true => unsafe(out.*.extend_from_ptr((*u8)("&quot;"), usize(6)))
       );
       run_start = (i + i32(1));
     });
@@ -263,20 +263,20 @@ escape_html_buf :: (fn(out : *ArrayList(u8), src_ptr : *u8, start : i32, end : i
   });
   // Flush remaining
   if(end > run_start, {
-    out.*.extend_from_ptr(src_ptr.add(usize(run_start)), usize(end - run_start));
+    unsafe(out.*.extend_from_ptr(src_ptr.add(usize(run_start)), usize(end - run_start)));
   });
 });
 
 // Append raw bytes from source to buffer (no escaping)
 append_raw_buf :: (fn(out : *ArrayList(u8), src_ptr : *u8, start : i32, end : i32) -> unit)(
   if(end > start, {
-    out.*.extend_from_ptr(src_ptr.add(usize(start)), usize(end - start));
+    unsafe(out.*.extend_from_ptr(src_ptr.add(usize(start)), usize(end - start)));
   })
 );
 
 // Append a literal string to the output buffer
 append_lit :: (fn(out : *ArrayList(u8), s : &(str, static)) -> unit)(
-  out.*.extend_from_ptr(s.ptr(), s.len())
+  unsafe(out.*.extend_from_ptr(s.ptr(), s.len()))
 );
 
 // ============================================================================
@@ -299,10 +299,10 @@ string_bytes :: (fn(s : &String) -> ArrayList(u8))({
 // Append `s`'s bytes to `out`, reading the String in place (no copy).
 append_string :: (fn(out : *ArrayList(u8), s : &String) -> unit)({
   (n : usize) = s.len();
-  out.*.ensure_total_capacity(out.*.len() + n);
+  unsafe(out.*.ensure_total_capacity(out.*.len() + n));
   (mut(i) : usize) = usize(0);
   while(i < n, {
-    _ := out.*.push(s.byte_at(i));
+    _ := unsafe(out.*.push(s.byte_at(i)));
     i = (i + usize(1));
   });
 });
@@ -314,20 +314,20 @@ escape_html_string :: (fn(out : *ArrayList(u8), s : &String) -> unit)({
     return();
   });
   (needed : usize) = (n + (n / usize(8)) + usize(64));
-  out.*.ensure_total_capacity(needed + out.*.len());
+  unsafe(out.*.ensure_total_capacity(needed + out.*.len()));
   (esc_table : *u8) = _get_html_esc_table();
   (mut(i) : usize) = usize(0);
   while(i < n, {
     (ch : u8) = s.byte_at(i);
-    (esc_idx : u8) = (esc_table.add(usize(ch))).*;
+    (esc_idx : u8) = unsafe((esc_table.add(usize(ch))).*);
     cond(
       (esc_idx == u8(0)) => {
-        _ := out.*.push(ch);
+        _ := unsafe(out.*.push(ch));
       },
-      (esc_idx == u8(1)) => out.*.extend_from_ptr((*u8)("&amp;"), usize(5)),
-      (esc_idx == u8(2)) => out.*.extend_from_ptr((*u8)("&lt;"), usize(4)),
-      (esc_idx == u8(3)) => out.*.extend_from_ptr((*u8)("&gt;"), usize(4)),
-      true => out.*.extend_from_ptr((*u8)("&quot;"), usize(6))
+      (esc_idx == u8(1)) => unsafe(out.*.extend_from_ptr((*u8)("&amp;"), usize(5))),
+      (esc_idx == u8(2)) => unsafe(out.*.extend_from_ptr((*u8)("&lt;"), usize(4))),
+      (esc_idx == u8(3)) => unsafe(out.*.extend_from_ptr((*u8)("&gt;"), usize(4))),
+      true => unsafe(out.*.extend_from_ptr((*u8)("&quot;"), usize(6)))
     );
     i = (i + usize(1));
   });
@@ -350,11 +350,11 @@ _init_html_escaper_table :: (fn() -> *u8)({
       (*u8)("")
     }
   );
-  (ptr.add(usize(0x26))).* = u8(1); // &
-  (ptr.add(usize(0x3C))).* = u8(2); // <
-  (ptr.add(usize(0x3E))).* = u8(3); // >
-  (ptr.add(usize(0x27))).* = u8(4); // '
-  (ptr.add(usize(0x22))).* = u8(5); // "
+  unsafe((ptr.add(usize(0x26))).* = u8(1)); // &
+  unsafe((ptr.add(usize(0x3C))).* = u8(2)); // <
+  unsafe((ptr.add(usize(0x3E))).* = u8(3)); // >
+  unsafe((ptr.add(usize(0x27))).* = u8(4)); // '
+  unsafe((ptr.add(usize(0x22))).* = u8(5)); // "
   ptr
 });
 
@@ -376,23 +376,23 @@ _escape_escaper_buf :: (fn(out : *ArrayList(u8), src_ptr : *u8, start : i32, end
     return();
   });
   (needed : usize) = usize(input_len + (input_len / i32(8)) + i32(64));
-  (cur_len : usize) = out.*.len();
-  out.*.ensure_total_capacity(needed + cur_len);
+  (cur_len : usize) = unsafe(out.*.len());
+  unsafe(out.*.ensure_total_capacity(needed + cur_len));
   (esc_table : *u8) = _get_html_escaper_table();
   (mut(i) : i32) = start;
   (mut(run_start) : i32) = start;
 
   while(i < end, {
     while((i + i32(7)) < end, {
-      (w : u64) = (*u64)(src_ptr.add(usize(i))).*;
-      (e0 : u8) = (esc_table.add(usize(u8(w)))).*;
-      (e1 : u8) = (esc_table.add(usize(u8(w >> u64(8))))).*;
-      (e2 : u8) = (esc_table.add(usize(u8(w >> u64(16))))).*;
-      (e3 : u8) = (esc_table.add(usize(u8(w >> u64(24))))).*;
-      (e4 : u8) = (esc_table.add(usize(u8(w >> u64(32))))).*;
-      (e5 : u8) = (esc_table.add(usize(u8(w >> u64(40))))).*;
-      (e6 : u8) = (esc_table.add(usize(u8(w >> u64(48))))).*;
-      (e7 : u8) = (esc_table.add(usize(u8(w >> u64(56))))).*;
+      (w : u64) = unsafe((*u64)(src_ptr.add(usize(i))).*);
+      (e0 : u8) = unsafe((esc_table.add(usize(u8(w)))).*);
+      (e1 : u8) = unsafe((esc_table.add(usize(u8(w >> u64(8))))).*);
+      (e2 : u8) = unsafe((esc_table.add(usize(u8(w >> u64(16))))).*);
+      (e3 : u8) = unsafe((esc_table.add(usize(u8(w >> u64(24))))).*);
+      (e4 : u8) = unsafe((esc_table.add(usize(u8(w >> u64(32))))).*);
+      (e5 : u8) = unsafe((esc_table.add(usize(u8(w >> u64(40))))).*);
+      (e6 : u8) = unsafe((esc_table.add(usize(u8(w >> u64(48))))).*);
+      (e7 : u8) = unsafe((esc_table.add(usize(u8(w >> u64(56))))).*);
       (any : u8) = (e0 | e1 | e2 | e3 | e4 | e5 | e6 | e7);
       if(any != u8(0), {
         break;
@@ -402,31 +402,31 @@ _escape_escaper_buf :: (fn(out : *ArrayList(u8), src_ptr : *u8, start : i32, end
     if(i >= end, {
       break;
     });
-    (ch : u8) = (src_ptr.add(usize(i))).*;
-    (esc_idx : u8) = (esc_table.add(usize(ch))).*;
+    (ch : u8) = unsafe((src_ptr.add(usize(i))).*);
+    (esc_idx : u8) = unsafe((esc_table.add(usize(ch))).*);
     if(esc_idx != u8(0), {
       if(i > run_start, {
-        out.*.extend_from_ptr(src_ptr.add(usize(run_start)), usize(i - run_start));
+        unsafe(out.*.extend_from_ptr(src_ptr.add(usize(run_start)), usize(i - run_start)));
       });
       cond(
-        (esc_idx == u8(1)) => out.*.extend_from_ptr((*u8)("&amp;"), usize(5)),
-        (esc_idx == u8(2)) => out.*.extend_from_ptr((*u8)("&lt;"), usize(4)),
-        (esc_idx == u8(3)) => out.*.extend_from_ptr((*u8)("&gt;"), usize(4)),
-        (esc_idx == u8(4)) => out.*.extend_from_ptr((*u8)("&#39;"), usize(5)),
-        true => out.*.extend_from_ptr((*u8)("&quot;"), usize(6))
+        (esc_idx == u8(1)) => unsafe(out.*.extend_from_ptr((*u8)("&amp;"), usize(5))),
+        (esc_idx == u8(2)) => unsafe(out.*.extend_from_ptr((*u8)("&lt;"), usize(4))),
+        (esc_idx == u8(3)) => unsafe(out.*.extend_from_ptr((*u8)("&gt;"), usize(4))),
+        (esc_idx == u8(4)) => unsafe(out.*.extend_from_ptr((*u8)("&#39;"), usize(5))),
+        true => unsafe(out.*.extend_from_ptr((*u8)("&quot;"), usize(6)))
       );
       run_start = (i + i32(1));
     });
     i = (i + i32(1));
   });
   if(end > run_start, {
-    out.*.extend_from_ptr(src_ptr.add(usize(run_start)), usize(end - run_start));
+    unsafe(out.*.extend_from_ptr(src_ptr.add(usize(run_start)), usize(end - run_start)));
   });
 });
 
 // Append source bytes [start, end) escaped as html-escaper's `escape` does
 escape_html_escaper_buf :: (fn(out : *ArrayList(u8), src_ptr : *u8, start : i32, end : i32) -> unit)(
-  _escape_escaper_buf(out, src_ptr, start, end)
+  unsafe(_escape_escaper_buf(out, src_ptr, start, end))
 );
 
 // Append a String escaped as html-escaper's `escape` does, reading it in place
@@ -436,21 +436,21 @@ escape_html_escaper_string :: (fn(out : *ArrayList(u8), s : &String) -> unit)({
     return();
   });
   (needed : usize) = (n + (n / usize(8)) + usize(64));
-  out.*.ensure_total_capacity(needed + out.*.len());
+  unsafe(out.*.ensure_total_capacity(needed + out.*.len()));
   (esc_table : *u8) = _get_html_escaper_table();
   (mut(i) : usize) = usize(0);
   while(i < n, {
     (ch : u8) = s.byte_at(i);
-    (esc_idx : u8) = (esc_table.add(usize(ch))).*;
+    (esc_idx : u8) = unsafe((esc_table.add(usize(ch))).*);
     cond(
       (esc_idx == u8(0)) => {
-        _ := out.*.push(ch);
+        _ := unsafe(out.*.push(ch));
       },
-      (esc_idx == u8(1)) => out.*.extend_from_ptr((*u8)("&amp;"), usize(5)),
-      (esc_idx == u8(2)) => out.*.extend_from_ptr((*u8)("&lt;"), usize(4)),
-      (esc_idx == u8(3)) => out.*.extend_from_ptr((*u8)("&gt;"), usize(4)),
-      (esc_idx == u8(4)) => out.*.extend_from_ptr((*u8)("&#39;"), usize(5)),
-      true => out.*.extend_from_ptr((*u8)("&quot;"), usize(6))
+      (esc_idx == u8(1)) => unsafe(out.*.extend_from_ptr((*u8)("&amp;"), usize(5))),
+      (esc_idx == u8(2)) => unsafe(out.*.extend_from_ptr((*u8)("&lt;"), usize(4))),
+      (esc_idx == u8(3)) => unsafe(out.*.extend_from_ptr((*u8)("&gt;"), usize(4))),
+      (esc_idx == u8(4)) => unsafe(out.*.extend_from_ptr((*u8)("&#39;"), usize(5))),
+      true => unsafe(out.*.extend_from_ptr((*u8)("&quot;"), usize(6)))
     );
     i = (i + usize(1));
   });

@@ -52,7 +52,7 @@ function isLetter(c) {
 
 // A case-insensitive comparison of byte `i` of the input against `c`
 function byteCheck(ext, i, c) {
-  const at = `(ext_ptr.add(usize(${i}))).*`;
+  const at = `unsafe((ext_ptr.add(usize(${i}))).*)`;
   if (isLetter(c)) {
     const lower = c.charCodeAt(0);
     const upper = lower - 0x20;
@@ -74,7 +74,7 @@ function fullCompare(ext) {
 
 function emitMime(mime) {
   return [...Buffer.from(mime, 'utf8')]
-    .map((b) => `          _ := mime_buf.*.push(u8(0x${b.toString(16)}));`)
+    .map((b) => `          _ := unsafe(mime_buf.*.push(u8(0x${b.toString(16)})));`)
     .join('\n');
 }
 
@@ -122,7 +122,7 @@ out += 'lookup_media_mime :: (fn(ext_ptr : *u8, ext_len : i32, mime_buf : *Array
 out += '  if(ext_len < i32(1), {\n';
 out += '    return(i32(0));\n';
 out += '  });\n';
-out += '  (b0 : i32) = i32((ext_ptr.add(usize(0))).*);\n';
+out += '  (b0 : i32) = i32(unsafe((ext_ptr.add(usize(0))).*));\n';
 out += '  cond(\n';
 
 const charKeys = Object.keys(byFirstChar);

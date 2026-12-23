@@ -17,7 +17,7 @@ pragma(Pragma.AllowUnsafe);
 
 // Whether the pair's open delimiter starts at `at`
 _block_pair_open_at :: (fn(p : *u8, at : i32, hi : i32, pair : &MathDelimiter) -> bool)(
-  math_delim_starts_with(p, at, hi, &pair.open)
+  unsafe(math_delim_starts_with(p, at, hi, &pair.open))
 );
 
 // The rest of the rule once a block pair matched at the line start: the
@@ -33,32 +33,32 @@ _block_math_body :: (
   // already adjusted for container blocks (blockquote markers, list
   // indentation), so scanning the raw source instead would leak `>` and
   // indent prefixes into the math content.
-  (buf : *ArrayList(u8)) = addr_of(state.*._line_buf);
-  buf.*.clear();
+  (buf : *ArrayList(u8)) = unsafe(addr_of(state.*._line_buf));
+  unsafe(buf.*.clear());
   (mut(line) : i32) = start_line;
   while(line < end_line, {
     if(line > start_line, {
-      _ := buf.*.push(u8(0x0A));
+      _ := unsafe(buf.*.push(u8(0x0A)));
     });
-    (ls : i32) = (state.bm(line) + state.ts(line));
-    (le : i32) = state.em(line);
+    (ls : i32) = (unsafe(state.bm(line)) + unsafe(state.ts(line)));
+    (le : i32) = unsafe(state.em(line));
     if(le > ls, {
-      buf.*.extend_from_ptr(state.*.src_ptr.add(usize(ls)), usize(le - ls));
+      unsafe(buf.*.extend_from_ptr(state.*.src_ptr.add(usize(ls)), usize(le - ls)));
     });
     line = (line + i32(1));
   });
-  (total : i32) = i32(buf.*.len());
+  (total : i32) = i32(unsafe(buf.*.len()));
 
   // Scan for the closing delimiter, honouring `\` escapes
-  (buf_ptr : *u8) = match(buf.*.ptr(), .Some(bp) => bp, .None => (*u8)(""));
+  (buf_ptr : *u8) = unsafe(match(buf.*.ptr(), .Some(bp) => bp, .None => (*u8)("")));
   (mut(closing) : i32) = i32(-1);
   (mut(scan) : i32) = open_len;
   while(scan < total, {
-    if(math_delim_starts_with(buf_ptr, scan, total, close), {
+    if(unsafe(math_delim_starts_with(buf_ptr, scan, total, close)), {
       closing = scan;
       scan = total;
     }, {
-      if((buf_ptr.add(usize(scan))).* == u8(0x5C), {
+      if(unsafe((buf_ptr.add(usize(scan))).*) == u8(0x5C), {
         scan = (scan + i32(1));
       });
       scan = (scan + i32(1));
@@ -78,7 +78,7 @@ _block_math_body :: (
   (mut(next_line) : i32) = (start_line + i32(1));
   (mut(l) : i32) = start_line;
   while(l < end_line, {
-    cumulative = (cumulative + ((state.em(l) - (state.bm(l) + state.ts(l))) + cond((l == start_line) => i32(0), true => i32(1))));
+    cumulative = (cumulative + ((unsafe(state.em(l)) - (unsafe(state.bm(l)) + unsafe(state.ts(l)))) + cond((l == start_line) => i32(0), true => i32(1))));
     if(cumulative >= consumed, {
       next_line = (l + i32(1));
       l = end_line;
@@ -90,52 +90,56 @@ _block_math_body :: (
   // The content trims (`body.slice(0, closingIdx).trim()`)
   (mut(cs) : i32) = i32(0);
   (mut(ce) : i32) = i32(0);
-  math_trim_range(buf_ptr, open_len, closing, addr_of(cs), addr_of(ce));
+  unsafe(math_trim_range(buf_ptr, open_len, closing, addr_of(cs), addr_of(ce)));
 
   // The math_block renderer: parseMath in its MathJax shape, display mode —
   // <div class="mathjax-exps">openTag content closeTag</div> with the
   // content's newlines read as spaces, and no newline of its own (markdown-it's
   // renderer adds none either)
-  state.*.renderer.*.set_source_line(start_line);
-  (math_buf : *ArrayList(u8)) = addr_of(state.*._math_buf);
-  math_buf.*.clear();
-  math_append_delim(math_buf, open);
+  unsafe(state.*.renderer.*.set_source_line(start_line));
+  (math_buf : *ArrayList(u8)) = unsafe(addr_of(state.*._math_buf));
+  unsafe(math_buf.*.clear());
+  unsafe(math_append_delim(math_buf, open));
   (mut(w) : i32) = cs;
   while(w < ce, {
-    (b : u8) = (buf_ptr.add(usize(w))).*;
-    _ := math_buf.*.push(cond((b == u8(0x0A)) => u8(0x20), true => b));
+    (b : u8) = unsafe((buf_ptr.add(usize(w))).*);
+    _ := unsafe(math_buf.*.push(cond((b == u8(0x0A)) => u8(0x20), true => b)));
     w = (w + i32(1));
   });
-  math_append_delim(math_buf, close);
-  (math_ptr : *u8) = match(math_buf.*.ptr(), .Some(mp) => mp, .None => (*u8)(""));
-  state.*.renderer.*.math_block(math_ptr, i32(math_buf.*.len()));
+  unsafe(math_append_delim(math_buf, close));
+  (math_ptr : *u8) = unsafe(match(math_buf.*.ptr(), .Some(mp) => mp, .None => (*u8)("")));
+  unsafe(state.*.renderer.*.math_block(math_ptr, i32(math_buf.*.len())));
 
-  state.*.line = next_line;
+  unsafe(state.*.line = next_line);
   true
 });
 
 block_math :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent : bool) -> bool)({
-  if(!state.*.options.*.enable_math, {
+  if(!unsafe(state.*.options.*.enable_math), {
     return(false);
   });
   // The open delimiter is matched against `state.src` from the line's first
   // non-space byte, as `state.src.slice(pos, pos + open.length)` is
-  (pos : i32) = (state.bm(start_line) + state.ts(start_line));
-  (src : *u8) = state.*.src_ptr;
-  (src_len : i32) = state.*.src_len;
+  (pos : i32) = (unsafe(state.bm(start_line)) + unsafe(state.ts(start_line)));
+  (src : *u8) = unsafe(state.*.src_ptr);
+  (src_len : i32) = unsafe(state.*.src_len);
 
   (mut(pair_idx) : i32) = i32(-1);
   (mut(pi) : usize) = usize(0);
-  while(pi < state.*.options.*.math_block_delimiters.len(), {
-    if((pair_idx < i32(0)) && _block_pair_open_at(src, pos, src_len, &state.*.options.*.math_block_delimiters(pi)), {
-      pair_idx = i32(pi);
-    });
+  while(pi < unsafe(state.*.options.*.math_block_delimiters.len()), {
+    unsafe(
+      if((pair_idx < i32(0)) && _block_pair_open_at(src, pos, src_len, &state.*.options.*.math_block_delimiters(pi)), {
+        pair_idx = i32(pi);
+      })
+    );
     pi = (pi + usize(1));
   });
   if(pair_idx < i32(0), {
     return(false);
   });
-  match(&state.*.options.*.math_block_delimiters(usize(pair_idx)), { open, close } => _block_math_body(state, start_line, end_line, silent, open, close))
+  unsafe(
+    match(&state.*.options.*.math_block_delimiters(usize(pair_idx)), { open, close } => _block_math_body(state, start_line, end_line, silent, open, close))
+  )
 });
 
 export(block_math);

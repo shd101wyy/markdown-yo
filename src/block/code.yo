@@ -6,7 +6,7 @@ pragma(Pragma.AllowUnsafe);
 
 block_code :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent : bool) -> bool)({
   // Must be indented by 4+
-  if((state.sc(start_line) - state.*.blk_indent) < i32(4), {
+  if((unsafe(state.sc(start_line)) - unsafe(state.*.blk_indent)) < i32(4), {
     return(false);
   });
 
@@ -18,10 +18,10 @@ block_code :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent 
   (mut(next_line) : i32) = start_line;
 
   while(next_line < end_line, {
-    if(state.*.is_empty(next_line), {
+    if(unsafe(state.*.is_empty(next_line)), {
       next_line = (next_line + i32(1));
     }, {
-      if((state.sc(next_line) - state.*.blk_indent) >= i32(4), {
+      if((unsafe(state.sc(next_line)) - unsafe(state.*.blk_indent)) >= i32(4), {
         last = next_line;
         next_line = (next_line + i32(1));
       }, {
@@ -34,24 +34,24 @@ block_code :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent 
   // Emit code block: lines from start_line to last (inclusive)
   // Use getLines logic: strip (4 + blkIndent) columns per line, tab-aware
   // `code_block` tokens are not *_open: no data-source-line in crossnote
-  state.*.renderer.*.marker_para_clear();
-  state.*.renderer.*.lit("<pre><code>");
+  unsafe(state.*.renderer.*.marker_para_clear());
+  unsafe(state.*.renderer.*.lit("<pre><code>"));
 
-  (indent : i32) = (i32(4) + state.*.blk_indent);
+  (indent : i32) = (i32(4) + unsafe(state.*.blk_indent));
   (mut(line) : i32) = start_line;
   while(line <= last, {
-    (bm : i32) = state.bm(line);
-    (em : i32) = state.em(line);
+    (bm : i32) = unsafe(state.bm(line));
+    (em : i32) = unsafe(state.em(line));
 
     // Strip up to `indent` columns (tab-aware, tShift-aware)
     // Characters within tShift count as indent even if non-space (e.g. list markers)
     (mut(first) : i32) = bm;
     (mut(col) : i32) = i32(0);
-    (line_tshift : i32) = state.ts(line);
+    (line_tshift : i32) = unsafe(state.ts(line));
     while((first < em) && (col < indent), {
-      (ch : u8) = (state.*.src_ptr.add(usize(first))).*;
+      (ch : u8) = unsafe((state.*.src_ptr.add(usize(first))).*);
       if(ch == u8(0x09), {
-        col = (col + (i32(4) - ((col + state.bs(line)) % i32(4))));
+        col = (col + (i32(4) - ((col + unsafe(state.bs(line))) % i32(4))));
         first = (first + i32(1));
       }, if(ch == u8(0x20), {
         col = (col + i32(1));
@@ -70,21 +70,21 @@ block_code :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent 
       (extra : i32) = (col - indent);
       (mut(sp) : i32) = i32(0);
       while(sp < extra, {
-        state.*.renderer.*.byte(u8(0x20));
+        unsafe(state.*.renderer.*.byte(u8(0x20)));
         sp = (sp + i32(1));
       });
     });
 
-    state.*.renderer.*.escaped(first, em);
-    if(state.em(line) < state.*.src_len, {
-      state.*.renderer.*.byte(u8(0x0A));
+    unsafe(state.*.renderer.*.escaped(first, em));
+    if(unsafe(state.em(line)) < unsafe(state.*.src_len), {
+      unsafe(state.*.renderer.*.byte(u8(0x0A)));
     });
 
     line = (line + i32(1));
   });
 
-  state.*.renderer.*.lit("</code></pre>\n");
-  state.*.line = (last + i32(1));
+  unsafe(state.*.renderer.*.lit("</code></pre>\n"));
+  unsafe(state.*.line = (last + i32(1)));
   true
 });
 

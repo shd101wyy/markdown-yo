@@ -10,12 +10,12 @@ pragma(Pragma.AllowUnsafe);
 { is_white_space, is_punct_char } :: import("../common/utils.yo");
 
 inline_mark :: (fn(state : *InlineState) -> bool)({
-  (pos : i32) = state.*.pos;
-  if(pos >= state.*.pos_max, {
+  (pos : i32) = unsafe(state.*.pos);
+  if(pos >= unsafe(state.*.pos_max), {
     return(false);
   });
 
-  (ch : u8) = (state.*.src_ptr.add(usize(pos))).*;
+  (ch : u8) = unsafe((state.*.src_ptr.add(usize(pos))).*);
   if(i32(ch) != i32(0x3D), {
     return(false);
   });
@@ -23,7 +23,7 @@ inline_mark :: (fn(state : *InlineState) -> bool)({
   // Count consecutive =
   (mut(count) : i32) = i32(0);
   (mut(p) : i32) = pos;
-  while((p < state.*.pos_max) && (i32((state.*.src_ptr.add(usize(p))).*) == i32(0x3D)), {
+  while((p < unsafe(state.*.pos_max)) && (i32(unsafe((state.*.src_ptr.add(usize(p))).*)) == i32(0x3D)), {
     count = (count + i32(1));
     p = (p + i32(1));
   });
@@ -34,11 +34,11 @@ inline_mark :: (fn(state : *InlineState) -> bool)({
 
   // Flanking rules (same as emphasis)
   (char_before : i32) = cond(
-    (pos > i32(0)) => i32((state.*.src_ptr.add(usize(pos - i32(1)))).*),
+    (pos > i32(0)) => i32(unsafe((state.*.src_ptr.add(usize(pos - i32(1)))).*)),
     true => i32(0x20)
   );
   (char_after : i32) = cond(
-    (p < state.*.pos_max) => i32((state.*.src_ptr.add(usize(p))).*),
+    (p < unsafe(state.*.pos_max)) => i32(unsafe((state.*.src_ptr.add(usize(p))).*)),
     true => i32(0x20)
   );
 
@@ -67,29 +67,31 @@ inline_mark :: (fn(state : *InlineState) -> bool)({
     return(false);
   });
 
-  state.*.push_pending();
+  unsafe(state.*.push_pending());
 
   // Emit one token for the entire run, one delimiter with full count.
   // Rendering trims consumed chars from the inner edge, leaving any
   // odd remainder on the outer edge (correct for both openers and closers).
-  _ := state.*.tokens.push(InlineToken.text(pos, p, state.*.level));
-  (tok_idx : i32) = (i32(state.*.tokens.len()) - i32(1));
+  _ := unsafe(state.*.tokens.push(InlineToken.text(pos, p, state.*.level)));
+  (tok_idx : i32) = (i32(unsafe(state.*.tokens.len())) - i32(1));
 
-  _ := state.*.delimiters.push(
-    Delimiter(
-      marker : u8(0x3D),
-      length : count,
-      token_idx : tok_idx,
-      end : (i32(0) - i32(1)),
-      jump : i32(0),
-      open : can_open,
-      close : can_close
+  _ := unsafe(
+    state.*.delimiters.push(
+      Delimiter(
+        marker : u8(0x3D),
+        length : count,
+        token_idx : tok_idx,
+        end : (i32(0) - i32(1)),
+        jump : i32(0),
+        open : can_open,
+        close : can_close
+      )
     )
   );
 
-  state.*.pos = p;
-  state.*.pending_start = state.*.pos;
-  state.*.pending_end = state.*.pos;
+  unsafe(state.*.pos = p);
+  unsafe(state.*.pending_start = state.*.pos);
+  unsafe(state.*.pending_end = state.*.pos);
   true
 });
 

@@ -25,7 +25,7 @@ _is_tag_name_char :: (fn(c : i32) -> bool)(
 );
 
 inline_tag :: (fn(state : *InlineState) -> bool)({
-  (pos : i32) = state.*.pos;
+  (pos : i32) = unsafe(state.*.pos);
 
   // A resolved link's label never yields tags (markdown-it raises
   // `linkLevel` around the label's tokenize). A bracket that resolves to
@@ -34,9 +34,9 @@ inline_tag :: (fn(state : *InlineState) -> bool)({
   // zero and the renderer drops a tag inside alt text.
   (mut(m) : i32) = (i32(0) - i32(1));
   (mut(mk) : i32) = i32(0);
-  while((m < i32(0)) && (mk < i32(state.*.link_markers.len())), {
-    (marker_active : bool) = state.*.link_markers(usize(mk)).active;
-    (marker_is_image : bool) = state.*.link_markers(usize(mk)).is_image;
+  while((m < i32(0)) && (mk < i32(unsafe(state.*.link_markers.len()))), {
+    (marker_active : bool) = unsafe(state.*.link_markers(usize(mk)).active);
+    (marker_is_image : bool) = unsafe(state.*.link_markers(usize(mk)).is_image);
     if(marker_active && !marker_is_image, {
       m = mk;
     });
@@ -45,7 +45,7 @@ inline_tag :: (fn(state : *InlineState) -> bool)({
   if(m >= i32(0), {
     // the oldest active link bracket contains this `#`; the tag only
     // survives when the bracket resolves to nothing
-    if(_bracket_makes_link(state, state.*.link_markers(usize(m)).pos - i32(1)), {
+    if(unsafe(_bracket_makes_link(state, state.*.link_markers(usize(m)).pos - i32(1))), {
       return(false);
     });
   });
@@ -53,7 +53,7 @@ inline_tag :: (fn(state : *InlineState) -> bool)({
   // Not after a word character, a URL fragment's `/`, an entity's `&`, a
   // query's `?` or a backslash
   if(pos > i32(0), {
-    (prev : i32) = i32((state.*.src_ptr.add(usize(pos - i32(1)))).*);
+    (prev : i32) = i32(unsafe((state.*.src_ptr.add(usize(pos - i32(1)))).*));
     cond(
       (prev == i32(0x2F)) => return(false),
       (prev == i32(0x26)) => return(false),
@@ -72,7 +72,7 @@ inline_tag :: (fn(state : *InlineState) -> bool)({
   {
     (mut(p) : i32) = (pos - i32(1));
     while(p >= i32(0), {
-      (ch : i32) = i32((state.*.src_ptr.add(usize(p))).*);
+      (ch : i32) = i32(unsafe((state.*.src_ptr.add(usize(p))).*));
       if((ch == i32(0x7D)) || (ch == i32(0x0A)), {
         break;
       });
@@ -85,9 +85,9 @@ inline_tag :: (fn(state : *InlineState) -> bool)({
 
   // Scan forward: the name is digits, letters, `_`, `-` and `/`
   (mut(end) : i32) = (pos + i32(1));
-  (max : i32) = state.*.pos_max;
+  (max : i32) = unsafe(state.*.pos_max);
   while(end < max, {
-    if(_is_tag_name_char(i32((state.*.src_ptr.add(usize(end))).*)), {
+    if(_is_tag_name_char(i32(unsafe((state.*.src_ptr.add(usize(end))).*))), {
       end = (end + i32(1));
     }, {
       break;
@@ -102,7 +102,7 @@ inline_tag :: (fn(state : *InlineState) -> bool)({
   (mut(has_word_char) : bool) = false;
   (mut(j) : i32) = (pos + i32(1));
   while(j < end, {
-    (c : i32) = i32((state.*.src_ptr.add(usize(j))).*);
+    (c : i32) = i32(unsafe((state.*.src_ptr.add(usize(j))).*));
     if(((c >= i32(0x41)) && (c <= i32(0x5A))) || ((c >= i32(0x61)) && (c <= i32(0x7A))) || (c == i32(0x5F)), {
       has_word_char = true;
     });
@@ -112,31 +112,33 @@ inline_tag :: (fn(state : *InlineState) -> bool)({
     return(false);
   });
 
-  state.*.push_pending();
-  _ := state.*.tokens.push(
-    InlineToken(
-      type_name : .Tag,
-      start : (pos + i32(1)),
-      end : end,
-      nesting : i32(0),
-      level : state.*.level,
-      info_start : i32(0),
-      info_end : i32(0),
-      title_start : i32(0),
-      title_end : i32(0),
-      markup_char : u8(0),
-      markup_len : u8(0),
-      block : false,
-      hidden : false,
-      content_idx : (i32(0) - i32(1)),
-      href_idx : (i32(0) - i32(1)),
-      title_idx : (i32(0) - i32(1))
+  unsafe(state.*.push_pending());
+  _ := unsafe(
+    state.*.tokens.push(
+      InlineToken(
+        type_name : .Tag,
+        start : (pos + i32(1)),
+        end : end,
+        nesting : i32(0),
+        level : state.*.level,
+        info_start : i32(0),
+        info_end : i32(0),
+        title_start : i32(0),
+        title_end : i32(0),
+        markup_char : u8(0),
+        markup_len : u8(0),
+        block : false,
+        hidden : false,
+        content_idx : (i32(0) - i32(1)),
+        href_idx : (i32(0) - i32(1)),
+        title_idx : (i32(0) - i32(1))
+      )
     )
   );
 
-  state.*.pos = end;
-  state.*.pending_start = state.*.pos;
-  state.*.pending_end = state.*.pos;
+  unsafe(state.*.pos = end);
+  unsafe(state.*.pending_start = state.*.pos);
+  unsafe(state.*.pending_end = state.*.pos);
   true
 });
 
@@ -144,37 +146,37 @@ inline_tag :: (fn(state : *InlineState) -> bool)({
 // markdown-it's link rule decides before the label is tokenized: an inline
 // destination, a reference label or a defined shortcut reference.
 _bracket_makes_link :: (fn(state : *InlineState, open : i32) -> bool)({
-  (max : i32) = state.*.pos_max;
-  (close : i32) = _find_close_bracket(state.*.src_ptr, open + i32(1), max);
+  (max : i32) = unsafe(state.*.pos_max);
+  (close : i32) = unsafe(_find_close_bracket(state.*.src_ptr, open + i32(1), max));
   if(close < i32(0), {
     return(false);
   });
   (after : i32) = (close + i32(1));
-  if((after < max) && (i32((state.*.src_ptr.add(usize(after))).*) == i32(0x28)), {
+  if((after < max) && (i32(unsafe((state.*.src_ptr.add(usize(after))).*)) == i32(0x28)), {
     // `[text](destination "title")`
     (mut(p) : i32) = (after + i32(1));
-    while((p < max) && (is_space(i32((state.*.src_ptr.add(usize(p))).*)) || (i32((state.*.src_ptr.add(usize(p))).*) == i32(0x0A))), {
+    while((p < max) && (is_space(i32(unsafe((state.*.src_ptr.add(usize(p))).*))) || (i32(unsafe((state.*.src_ptr.add(usize(p))).*)) == i32(0x0A))), {
       p = (p + i32(1));
     });
-    (dest : i32) = _parse_link_dest(state.*.src_ptr, p, max);
+    (dest : i32) = unsafe(_parse_link_dest(state.*.src_ptr, p, max));
     if(dest < i32(0), {
       return(false);
     });
     p = dest;
     (saved : i32) = p;
-    while((p < max) && (is_space(i32((state.*.src_ptr.add(usize(p))).*)) || (i32((state.*.src_ptr.add(usize(p))).*) == i32(0x0A))), {
+    while((p < max) && (is_space(i32(unsafe((state.*.src_ptr.add(usize(p))).*))) || (i32(unsafe((state.*.src_ptr.add(usize(p))).*)) == i32(0x0A))), {
       p = (p + i32(1));
     });
     if(p != saved, {
-      (title : i32) = _parse_link_title(state.*.src_ptr, p, max);
+      (title : i32) = unsafe(_parse_link_title(state.*.src_ptr, p, max));
       if(title >= i32(0), {
         p = title;
       });
     });
-    while((p < max) && (is_space(i32((state.*.src_ptr.add(usize(p))).*)) || (i32((state.*.src_ptr.add(usize(p))).*) == i32(0x0A))), {
+    while((p < max) && (is_space(i32(unsafe((state.*.src_ptr.add(usize(p))).*))) || (i32(unsafe((state.*.src_ptr.add(usize(p))).*)) == i32(0x0A))), {
       p = (p + i32(1));
     });
-    if((p < max) && (i32((state.*.src_ptr.add(usize(p))).*) == i32(0x29)), {
+    if((p < max) && (i32(unsafe((state.*.src_ptr.add(usize(p))).*)) == i32(0x29)), {
       return(true);
     });
     return(false);
@@ -182,8 +184,8 @@ _bracket_makes_link :: (fn(state : *InlineState, open : i32) -> bool)({
   // `[text][label]` or a shortcut `[text]`
   (mut(label_start) : i32) = i32(0);
   (mut(label_end) : i32) = i32(0);
-  if((after < max) && (i32((state.*.src_ptr.add(usize(after))).*) == i32(0x5B)), {
-    (ref_end : i32) = _find_close_bracket(state.*.src_ptr, after + i32(1), max);
+  if((after < max) && (i32(unsafe((state.*.src_ptr.add(usize(after))).*)) == i32(0x5B)), {
+    (ref_end : i32) = unsafe(_find_close_bracket(state.*.src_ptr, after + i32(1), max));
     if(ref_end < i32(0), {
       return(false);
     });
@@ -196,11 +198,11 @@ _bracket_makes_link :: (fn(state : *InlineState, open : i32) -> bool)({
   if(label_end <= label_start, {
     return(false);
   });
-  (label : String) = _normalize_label(state.*.src_ptr, label_start, label_end);
+  (label : String) = unsafe(_normalize_label(state.*.src_ptr, label_start, label_end));
   if(label.len() == usize(0), {
     return(false);
   });
-  state.*.env.*.references.contains_key(&label)
+  unsafe(state.*.env.*.references.contains_key(&label))
 });
 
 export(inline_tag);

@@ -101,14 +101,14 @@ _normalize_source :: (fn(src_p : *u8, len : i32) -> ArrayList(u8))({
   (mut(run_start) : i32) = i32(0);
 
   while(i < len, {
-    (b : u8) = (src_p.add(usize(i))).*;
+    (b : u8) = unsafe((src_p.add(usize(i))).*);
     cond(
       (b == u8(0x0D)) => {
         if(i > run_start, {
-          out.extend_from_ptr(src_p.add(usize(run_start)), usize(i - run_start));
+          unsafe(out.extend_from_ptr(src_p.add(usize(run_start)), usize(i - run_start)));
         });
         _ := out.push(u8(0x0A));
-        if(((i + i32(1)) < len) && ((src_p.add(usize(i + i32(1)))).* == u8(0x0A)), {
+        if(((i + i32(1)) < len) && (unsafe((src_p.add(usize(i + i32(1)))).*) == u8(0x0A)), {
           i = (i + i32(2));
         }, {
           i = (i + i32(1));
@@ -117,7 +117,7 @@ _normalize_source :: (fn(src_p : *u8, len : i32) -> ArrayList(u8))({
       },
       (b == u8(0x00)) => {
         if(i > run_start, {
-          out.extend_from_ptr(src_p.add(usize(run_start)), usize(i - run_start));
+          unsafe(out.extend_from_ptr(src_p.add(usize(run_start)), usize(i - run_start)));
         });
         _ := out.push(u8(0xEF));
         _ := out.push(u8(0xBF));
@@ -131,7 +131,7 @@ _normalize_source :: (fn(src_p : *u8, len : i32) -> ArrayList(u8))({
     );
   });
   if(len > run_start, {
-    out.extend_from_ptr(src_p.add(usize(run_start)), usize(len - run_start));
+    unsafe(out.extend_from_ptr(src_p.add(usize(run_start)), usize(len - run_start)));
   });
   out
 });
@@ -157,7 +157,7 @@ _build_block_state_from_normalized :: (fn(src : ArrayList(u8), env : *Env, rende
   // read them too, not the caller's (they differ after the first `\r` or
   // `\0`). `src` moves into the state below, and a move keeps the heap
   // buffer, so the pointer stays valid for the whole render.
-  renderer.*.set_source(src_p, len);
+  unsafe(renderer.*.set_source(src_p, len));
 
   (mut(pos) : i32) = i32(0);
   (mut(indent) : i32) = i32(0);
@@ -167,7 +167,7 @@ _build_block_state_from_normalized :: (fn(src : ArrayList(u8), env : *Env, rende
   (mut(line_has_pipe) : bool) = false;
 
   while(pos < len, {
-    (ch : u8) = (src_p.add(usize(pos))).*;
+    (ch : u8) = unsafe((src_p.add(usize(pos))).*);
 
     // Match markdown-it: push line entry on newline OR at end of input
     (is_line_end : bool) = ((ch == u8(0x0A)) || (pos == (len - i32(1))));
@@ -285,7 +285,7 @@ _build_block_state_from_normalized :: (fn(src : ArrayList(u8), env : *Env, rende
     env : env,
     renderer : renderer,
     options : options,
-    _inline_state : InlineState.reusable(env, renderer, options),
+    _inline_state : unsafe(InlineState.reusable(env, renderer, options)),
     _line_buf : ArrayList(u8).new(),
     _bq_save_bm : ArrayList(i32).new(),
     _bq_save_ts : ArrayList(i32).new(),
@@ -343,8 +343,8 @@ impl(
       );
     });
     if(needs_normalize, {
-      (norm_src : ArrayList(u8)) = _normalize_source(src_p, len);
-      return(_build_block_state_from_normalized(norm_src, env, renderer, options));
+      (norm_src : ArrayList(u8)) = unsafe(_normalize_source(src_p, len));
+      return(unsafe(_build_block_state_from_normalized(norm_src, env, renderer, options)));
     });
 
     // Line scanning: precompute line markers
@@ -356,7 +356,7 @@ impl(
     (mut(line_has_pipe) : bool) = false;
 
     while(pos < len, {
-      (ch : u8) = (src_p.add(usize(pos))).*;
+      (ch : u8) = unsafe((src_p.add(usize(pos))).*);
 
       // Match markdown-it: push line entry on newline OR at end of input
       if((ch == u8(0x0A)) || (pos == (len - i32(1))), {
@@ -475,7 +475,7 @@ impl(
       env : env,
       renderer : renderer,
       options : options,
-      _inline_state : InlineState.reusable(env, renderer, options),
+      _inline_state : unsafe(InlineState.reusable(env, renderer, options)),
       _line_buf : ArrayList(u8).new(),
       _bq_save_bm : ArrayList(i32).new(),
       _bq_save_ts : ArrayList(i32).new(),
@@ -491,42 +491,42 @@ impl(
     )
   }),
   // Unchecked line marker accessors — raw pointer offset, no bounds/NULL check
-  bm : (fn(self : *Self, line : i32) -> i32)((self.*._bm.add(usize(line))).*),
-  em : (fn(self : *Self, line : i32) -> i32)((self.*._em.add(usize(line))).*),
-  ts : (fn(self : *Self, line : i32) -> i32)((self.*._ts.add(usize(line))).*),
-  sc : (fn(self : *Self, line : i32) -> i32)((self.*._sc.add(usize(line))).*),
-  bs : (fn(self : *Self, line : i32) -> i32)((self.*._bs.add(usize(line))).*),
-  has_pipe : (fn(self : *Self, line : i32) -> bool)(((self.*._pf.add(usize(line))).* & u8(1)) != u8(0)),
-  is_abbr_def : (fn(self : *Self, line : i32) -> bool)(((self.*._pf.add(usize(line))).* & u8(2)) != u8(0)),
+  bm : (fn(self : *Self, line : i32) -> i32)(unsafe((self.*._bm.add(usize(line))).*)),
+  em : (fn(self : *Self, line : i32) -> i32)(unsafe((self.*._em.add(usize(line))).*)),
+  ts : (fn(self : *Self, line : i32) -> i32)(unsafe((self.*._ts.add(usize(line))).*)),
+  sc : (fn(self : *Self, line : i32) -> i32)(unsafe((self.*._sc.add(usize(line))).*)),
+  bs : (fn(self : *Self, line : i32) -> i32)(unsafe((self.*._bs.add(usize(line))).*)),
+  has_pipe : (fn(self : *Self, line : i32) -> bool)((unsafe((self.*._pf.add(usize(line))).*) & u8(1)) != u8(0)),
+  is_abbr_def : (fn(self : *Self, line : i32) -> bool)((unsafe((self.*._pf.add(usize(line))).*) & u8(2)) != u8(0)),
   mark_abbr_def : (fn(self : *Self, line : i32) -> unit)({
-    (self.*._pf.add(usize(line))).* = ((self.*._pf.add(usize(line))).* | u8(2));
+    unsafe((self.*._pf.add(usize(line))).* = ((self.*._pf.add(usize(line))).* | u8(2)));
   }),
   set_bm : (fn(self : *Self, line : i32, val : i32) -> unit)({
-    (self.*._bm.add(usize(line))).* = val;
+    unsafe((self.*._bm.add(usize(line))).* = val);
   }),
   set_em : (fn(self : *Self, line : i32, val : i32) -> unit)({
-    (self.*._em.add(usize(line))).* = val;
+    unsafe((self.*._em.add(usize(line))).* = val);
   }),
   set_ts : (fn(self : *Self, line : i32, val : i32) -> unit)({
-    (self.*._ts.add(usize(line))).* = val;
+    unsafe((self.*._ts.add(usize(line))).* = val);
   }),
   set_sc : (fn(self : *Self, line : i32, val : i32) -> unit)({
-    (self.*._sc.add(usize(line))).* = val;
+    unsafe((self.*._sc.add(usize(line))).* = val);
   }),
   set_bs : (fn(self : *Self, line : i32, val : i32) -> unit)({
-    (self.*._bs.add(usize(line))).* = val;
+    unsafe((self.*._bs.add(usize(line))).* = val);
   }),
   // Check if a line is empty (only whitespace)
   is_empty : (fn(self : *Self, line : i32) -> bool)({
-    (bm_v : i32) = self.bm(line);
-    (ts_v : i32) = self.ts(line);
-    (bm_v + ts_v) >= self.em(line)
+    (bm_v : i32) = unsafe(self.bm(line));
+    (ts_v : i32) = unsafe(self.ts(line));
+    (bm_v + ts_v) >= unsafe(self.em(line))
   }),
   // Skip whitespace from position `from` on line `line`, return new position
   skip_spaces : (fn(self : *Self, pos : i32) -> i32)({
     (mut(p) : i32) = pos;
-    while(p < self.*.src_len, {
-      (ch : u8) = (self.*.src_ptr.add(usize(p))).*;
+    while(p < unsafe(self.*.src_len), {
+      (ch : u8) = unsafe((self.*.src_ptr.add(usize(p))).*);
       if(!is_space(i32(ch)), {
         return(p);
       });
@@ -538,7 +538,7 @@ impl(
   skip_spaces_back : (fn(self : *Self, pos : i32, min : i32) -> i32)({
     (mut(p) : i32) = (pos - i32(1));
     while(p >= min, {
-      (ch : u8) = (self.*.src_ptr.add(usize(p))).*;
+      (ch : u8) = unsafe((self.*.src_ptr.add(usize(p))).*);
       if(!is_space(i32(ch)), {
         return(p + i32(1));
       });
@@ -549,8 +549,8 @@ impl(
   // Skip char `code` starting at `pos`
   skip_chars : (fn(self : *Self, pos : i32, code : u8) -> i32)({
     (mut(p) : i32) = pos;
-    while(p < self.*.src_len, {
-      if((self.*.src_ptr.add(usize(p))).* != code, {
+    while(p < unsafe(self.*.src_len), {
+      if(unsafe((self.*.src_ptr.add(usize(p))).*) != code, {
         return(p);
       });
       p = (p + i32(1));
@@ -561,7 +561,7 @@ impl(
   skip_chars_back : (fn(self : *Self, pos : i32, code : u8, min : i32) -> i32)({
     (mut(p) : i32) = (pos - i32(1));
     while(p >= min, {
-      if((self.*.src_ptr.add(usize(p))).* != code, {
+      if(unsafe((self.*.src_ptr.add(usize(p))).*) != code, {
         return(p + i32(1));
       });
       p = (p - i32(1));
@@ -571,8 +571,8 @@ impl(
   // Get byte at position
   char_at : (fn(self : *Self, pos : i32) -> i32)(
     cond(
-      ((pos < i32(0)) || (pos >= self.*.src_len)) => (i32(0) - i32(1)),
-      true => i32((self.*.src_ptr.add(usize(pos))).*)
+      ((pos < i32(0)) || (pos >= unsafe(self.*.src_len))) => (i32(0) - i32(1)),
+      true => i32(unsafe((self.*.src_ptr.add(usize(pos))).*))
     )
   )
 );

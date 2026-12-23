@@ -69,9 +69,9 @@ _is_email_domain_char :: (fn(ch : i32) -> bool)(
 );
 
 inline_autolink :: (fn(state : *InlineState) -> bool)({
-  (pos : i32) = state.*.pos;
-  (max : i32) = state.*.pos_max;
-  if(i32((state.*.src_ptr.add(usize(pos))).*) != i32(0x3C), {
+  (pos : i32) = unsafe(state.*.pos);
+  (max : i32) = unsafe(state.*.pos_max);
+  if(i32(unsafe((state.*.src_ptr.add(usize(pos))).*)) != i32(0x3C), {
     return(false);
   });
 
@@ -79,7 +79,7 @@ inline_autolink :: (fn(state : *InlineState) -> bool)({
   (mut(p) : i32) = (pos + i32(1));
   (mut(found_close) : bool) = false;
   while((p < max) && !found_close, {
-    (ch : i32) = i32((state.*.src_ptr.add(usize(p))).*);
+    (ch : i32) = i32(unsafe((state.*.src_ptr.add(usize(p))).*));
     if(ch == i32(0x3E), {
       found_close = true;
     }, {
@@ -104,20 +104,20 @@ inline_autolink :: (fn(state : *InlineState) -> bool)({
 
   // Check for URI autolink: [a-zA-Z][a-zA-Z0-9+.-]{1,31}:[^ <>]*
   (mut(is_uri) : bool) = false;
-  (first_ch : i32) = i32((state.*.src_ptr.add(usize(content_start))).*);
+  (first_ch : i32) = i32(unsafe((state.*.src_ptr.add(usize(content_start))).*));
   if(_is_letter(first_ch), {
     (mut(sp) : i32) = (content_start + i32(1));
-    while((sp < content_end) && _is_scheme_char(i32((state.*.src_ptr.add(usize(sp))).*)), {
+    while((sp < content_end) && _is_scheme_char(i32(unsafe((state.*.src_ptr.add(usize(sp))).*))), {
       sp = (sp + i32(1));
     });
     (scheme_len : i32) = (sp - content_start);
     // Scheme must be 2-32 chars, followed by ':'
     if((scheme_len >= i32(2)) && ((scheme_len <= i32(32)) && (sp < content_end)), {
-      if(i32((state.*.src_ptr.add(usize(sp))).*) == i32(0x3A), {
+      if(i32(unsafe((state.*.src_ptr.add(usize(sp))).*)) == i32(0x3A), {
         // Validate rest has no spaces (already checked above, but also no 0x00-0x20)
         is_uri = true;
         // Reject dangerous protocols (javascript:, vbscript:, etc.)
-        if(!validate_link_url(state.*.src_ptr, content_start, content_end, addr_of(state.*._validate_buf), state.*.options.*.allow_svg_data_uri), {
+        if(!unsafe(validate_link_url(state.*.src_ptr, content_start, content_end, addr_of(state.*._validate_buf), state.*.options.*.allow_svg_data_uri)), {
           is_uri = false;
         });
       });
@@ -131,7 +131,7 @@ inline_autolink :: (fn(state : *InlineState) -> bool)({
     (mut(at_pos) : i32) = (i32(0) - i32(1));
     (mut(ep) : i32) = content_start;
     while(ep < content_end, {
-      if(i32((state.*.src_ptr.add(usize(ep))).*) == i32(0x40), {
+      if(i32(unsafe((state.*.src_ptr.add(usize(ep))).*)) == i32(0x40), {
         at_pos = ep;
       });
       ep = (ep + i32(1));
@@ -142,7 +142,7 @@ inline_autolink :: (fn(state : *InlineState) -> bool)({
       (mut(local_valid) : bool) = true;
       (mut(lp) : i32) = content_start;
       while((lp < at_pos) && local_valid, {
-        if(!_is_email_local_char(i32((state.*.src_ptr.add(usize(lp))).*)), {
+        if(!_is_email_local_char(i32(unsafe((state.*.src_ptr.add(usize(lp))).*))), {
           local_valid = false;
         });
         lp = (lp + i32(1));
@@ -154,19 +154,19 @@ inline_autolink :: (fn(state : *InlineState) -> bool)({
       if(domain_valid, {
         (mut(dp) : i32) = (at_pos + i32(1));
         // Must start with alphanumeric
-        if(!_is_email_domain_char(i32((state.*.src_ptr.add(usize(dp))).*)) ||
-          (i32((state.*.src_ptr.add(usize(dp))).*) == i32(0x2D)), {
+        if(!_is_email_domain_char(i32(unsafe((state.*.src_ptr.add(usize(dp))).*))) ||
+          (i32(unsafe((state.*.src_ptr.add(usize(dp))).*)) == i32(0x2D)), {
           domain_valid = false;
         });
         while((dp < content_end) && domain_valid, {
-          (dc : i32) = i32((state.*.src_ptr.add(usize(dp))).*);
+          (dc : i32) = i32(unsafe((state.*.src_ptr.add(usize(dp))).*));
           if(dc == i32(0x2E), {
             has_dot = true;
             // Next char after dot must be alphanumeric (not hyphen)
             if((dp + i32(1)) >= content_end, {
               domain_valid = false;
             }, {
-              (next : i32) = i32((state.*.src_ptr.add(usize(dp + i32(1)))).*);
+              (next : i32) = i32(unsafe((state.*.src_ptr.add(usize(dp + i32(1)))).*));
               if(!_is_email_domain_char(next) || (next == i32(0x2D)), {
                 domain_valid = false;
               });
@@ -180,7 +180,7 @@ inline_autolink :: (fn(state : *InlineState) -> bool)({
         });
         // Last char must not be hyphen
         if(domain_valid, {
-          (last : i32) = i32((state.*.src_ptr.add(usize(content_end - i32(1)))).*);
+          (last : i32) = i32(unsafe((state.*.src_ptr.add(usize(content_end - i32(1)))).*));
           if(last == i32(0x2D), {
             domain_valid = false;
           });
@@ -188,8 +188,8 @@ inline_autolink :: (fn(state : *InlineState) -> bool)({
         // If valid email, build mailto: href right here
         if(domain_valid && has_dot, {
           (mut(buf) : ArrayList(u8)) = ArrayList(u8).with_capacity(usize(content_len + i32(7)));
-          buf.extend_from_ptr((*u8)("mailto:"), usize(7));
-          buf.extend_from_ptr(state.*.src_ptr.add(usize(content_start)), usize(content_len));
+          unsafe(buf.extend_from_ptr((*u8)("mailto:"), usize(7)));
+          unsafe(buf.extend_from_ptr(state.*.src_ptr.add(usize(content_start)), usize(content_len)));
           email_href = String.from_bytes(buf);
         });
       });
@@ -205,20 +205,20 @@ inline_autolink :: (fn(state : *InlineState) -> bool)({
   (mut(link_href) : String) = email_href;
   if(is_uri && !is_email, {
     (mut(buf) : ArrayList(u8)) = ArrayList(u8).with_capacity(usize(content_len));
-    buf.extend_from_ptr(state.*.src_ptr.add(usize(content_start)), usize(content_len));
+    unsafe(buf.extend_from_ptr(state.*.src_ptr.add(usize(content_start)), usize(content_len)));
     link_href = String.from_bytes(buf);
   });
 
-  state.*.push_pending();
+  unsafe(state.*.push_pending());
 
   // Emit link open
-  (href_idx : i32) = state.*.store_string(&link_href);
+  (href_idx : i32) = unsafe(state.*.store_string(&link_href));
   (tok : InlineToken) = InlineToken(
     type_name : .LinkOpen,
     start : content_start,
     end : content_end,
     nesting : i32(1),
-    level : state.*.level,
+    level : unsafe(state.*.level),
     info_start : content_start,
     info_end : content_end,
     title_start : i32(0),
@@ -231,19 +231,19 @@ inline_autolink :: (fn(state : *InlineState) -> bool)({
     block : false,
     hidden : false
   );
-  _ := state.*.tokens.push(tok);
+  _ := unsafe(state.*.tokens.push(tok));
 
   // For display text: URI autolinks get normalize_link_text applied to decode percent-encoded chars
   // Email autolinks use raw source bytes (no mailto: prefix in display)
   if(is_uri && !is_email, {
-    (display_text : String) = normalize_link_text(str.from_raw_parts(state.*.stored_ptr(href_idx), usize(state.*.stored_len(href_idx))));
-    (content_idx : i32) = state.*.store_string(&display_text);
+    (display_text : String) = normalize_link_text(unsafe(str.from_raw_parts(state.*.stored_ptr(href_idx), usize(state.*.stored_len(href_idx)))));
+    (content_idx : i32) = unsafe(state.*.store_string(&display_text));
     (text_tok : InlineToken) = InlineToken(
       type_name : .Text,
       start : i32(0),
       end : i32(0),
       nesting : i32(0),
-      level : (state.*.level + i32(1)),
+      level : (unsafe(state.*.level) + i32(1)),
       info_start : i32(0),
       info_end : i32(0),
       title_start : i32(0),
@@ -256,16 +256,16 @@ inline_autolink :: (fn(state : *InlineState) -> bool)({
       block : false,
       hidden : false
     );
-    _ := state.*.tokens.push(text_tok);
+    _ := unsafe(state.*.tokens.push(text_tok));
   }, {
-    _ := state.*.tokens.push(InlineToken.text(content_start, content_end, state.*.level + i32(1)));
+    _ := unsafe(state.*.tokens.push(InlineToken.text(content_start, content_end, state.*.level + i32(1))));
   });
 
-  _ := state.*.tokens.push(InlineToken.simple(.LinkClose, i32(0) - i32(1), state.*.level));
+  _ := unsafe(state.*.tokens.push(InlineToken.simple(.LinkClose, i32(0) - i32(1), state.*.level)));
 
-  state.*.pos = (p + i32(1));
-  state.*.pending_start = state.*.pos;
-  state.*.pending_end = state.*.pos;
+  unsafe(state.*.pos = (p + i32(1)));
+  unsafe(state.*.pending_start = state.*.pos);
+  unsafe(state.*.pending_end = state.*.pos);
   true
 });
 

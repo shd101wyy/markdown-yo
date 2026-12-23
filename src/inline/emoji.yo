@@ -18,11 +18,11 @@ _is_emoji_char :: (fn(ch : i32) -> bool)(
 );
 
 inline_emoji :: (fn(state : *InlineState) -> bool)({
-  (pos : i32) = state.*.pos;
-  (max : i32) = state.*.pos_max;
+  (pos : i32) = unsafe(state.*.pos);
+  (max : i32) = unsafe(state.*.pos_max);
 
   // Must start with ':'
-  if(i32((state.*.src_ptr.add(usize(pos))).*) != i32(0x3A), {
+  if(i32(unsafe((state.*.src_ptr.add(usize(pos))).*)) != i32(0x3A), {
     return(false);
   });
   if((pos + i32(2)) >= max, {
@@ -30,60 +30,62 @@ inline_emoji :: (fn(state : *InlineState) -> bool)({
   });
 
   // Next char must be a valid emoji name start
-  (ch : i32) = i32((state.*.src_ptr.add(usize(pos + i32(1)))).*);
+  (ch : i32) = i32(unsafe((state.*.src_ptr.add(usize(pos + i32(1)))).*));
   if(!_is_emoji_char(ch), {
     return(false);
   });
 
   // Scan for closing ':'
   (mut(p) : i32) = (pos + i32(2));
-  while((p < max) && _is_emoji_char(i32((state.*.src_ptr.add(usize(p))).*)), {
+  while((p < max) && _is_emoji_char(i32(unsafe((state.*.src_ptr.add(usize(p))).*))), {
     p = (p + i32(1));
   });
 
   // Must end with ':'
-  if((p >= max) || (i32((state.*.src_ptr.add(usize(p))).*) != i32(0x3A)), {
+  if((p >= max) || (i32(unsafe((state.*.src_ptr.add(usize(p))).*)) != i32(0x3A)), {
     return(false);
   });
 
   // Validate: look up the name (between the colons)
-  (name_ptr : *u8) = state.*.src_ptr.add(usize(pos + i32(1)));
+  (name_ptr : *u8) = unsafe(state.*.src_ptr.add(usize(pos + i32(1))));
   (name_len : i32) = (p - pos - i32(1));
 
   // An emoji name, or a Font Awesome name (the renderer tells them apart
   // by the same lookups)
-  state.*.entity_buf.clear();
-  if(!lookup_emoji(name_ptr, name_len, addr_of(state.*.entity_buf)), {
-    if(!is_fontawesome(name_ptr, name_len), {
+  unsafe(state.*.entity_buf.clear());
+  if(!unsafe(lookup_emoji(name_ptr, name_len, addr_of(state.*.entity_buf))), {
+    if(!unsafe(is_fontawesome(name_ptr, name_len)), {
       return(false);
     });
   });
 
   // Matched — create Emoji token
-  state.*.push_pending();
-  _ := state.*.tokens.push(
-    InlineToken(
-      type_name : .Emoji,
-      start : pos,
-      end : (p + i32(1)),
-      nesting : i32(0),
-      level : state.*.level,
-      info_start : i32(0),
-      info_end : i32(0),
-      title_start : i32(0),
-      title_end : i32(0),
-      markup_char : u8(0),
-      markup_len : u8(0),
-      content_idx : (i32(0) - i32(1)),
-      href_idx : (i32(0) - i32(1)),
-      title_idx : (i32(0) - i32(1)),
-      block : false,
-      hidden : false
+  unsafe(state.*.push_pending());
+  _ := unsafe(
+    state.*.tokens.push(
+      InlineToken(
+        type_name : .Emoji,
+        start : pos,
+        end : (p + i32(1)),
+        nesting : i32(0),
+        level : state.*.level,
+        info_start : i32(0),
+        info_end : i32(0),
+        title_start : i32(0),
+        title_end : i32(0),
+        markup_char : u8(0),
+        markup_len : u8(0),
+        content_idx : (i32(0) - i32(1)),
+        href_idx : (i32(0) - i32(1)),
+        title_idx : (i32(0) - i32(1)),
+        block : false,
+        hidden : false
+      )
     )
   );
-  state.*.pos = (p + i32(1));
-  state.*.pending_start = state.*.pos;
-  state.*.pending_end = state.*.pos;
+  unsafe(state.*.pos = (p + i32(1)));
+  unsafe(state.*.pending_start = state.*.pos);
+  unsafe(state.*.pending_end = state.*.pos);
   true
 });
 

@@ -78,34 +78,34 @@ _is_escapable :: (fn(ch : i32) -> bool)(
 );
 
 inline_escape :: (fn(state : *InlineState) -> bool)({
-  (pos : i32) = state.*.pos;
-  if((pos + i32(1)) >= state.*.pos_max, {
+  (pos : i32) = unsafe(state.*.pos);
+  if((pos + i32(1)) >= unsafe(state.*.pos_max), {
     return(false);
   });
 
-  (ch : i32) = i32((state.*.src_ptr.add(usize(pos + i32(1)))).*);
+  (ch : i32) = i32(unsafe((state.*.src_ptr.add(usize(pos + i32(1)))).*));
 
   // Hard break: \<newline>
   if(ch == i32(0x0A), {
-    state.*.push_pending();
-    _ := state.*.tokens.push(InlineToken.simple(.Hardbreak, i32(0), state.*.level));
-    state.*.pos = (pos + i32(2));
+    unsafe(state.*.push_pending());
+    _ := unsafe(state.*.tokens.push(InlineToken.simple(.Hardbreak, i32(0), state.*.level)));
+    unsafe(state.*.pos = (pos + i32(2)));
     // Skip spaces after newline
-    while((state.*.pos < state.*.pos_max) && (i32((state.*.src_ptr.add(usize(state.*.pos))).*) == i32(0x20)), {
-      state.*.pos = (state.*.pos + i32(1));
+    while((unsafe(state.*.pos) < unsafe(state.*.pos_max)) && (i32(unsafe((state.*.src_ptr.add(usize(state.*.pos))).*)) == i32(0x20)), {
+      unsafe(state.*.pos = (state.*.pos + i32(1)));
     });
-    state.*.pending_start = state.*.pos;
-    state.*.pending_end = state.*.pos;
+    unsafe(state.*.pending_start = state.*.pos);
+    unsafe(state.*.pending_end = state.*.pos);
     return(true);
   });
 
   if(_is_escapable(ch), {
-    state.*.push_pending();
+    unsafe(state.*.push_pending());
     // Emit the escaped character as text_special (skip the backslash)
-    _ := state.*.tokens.push(InlineToken.text_special(pos + i32(1), pos + i32(2), state.*.level));
-    state.*.pos = (pos + i32(2));
-    state.*.pending_start = state.*.pos;
-    state.*.pending_end = state.*.pos;
+    _ := unsafe(state.*.tokens.push(InlineToken.text_special(pos + i32(1), pos + i32(2), state.*.level)));
+    unsafe(state.*.pos = (pos + i32(2)));
+    unsafe(state.*.pending_start = state.*.pos);
+    unsafe(state.*.pending_end = state.*.pos);
     return(true);
   });
 
@@ -122,11 +122,11 @@ inline_escape :: (fn(state : *InlineState) -> bool)({
       true => i32(4)
     );
   });
-  state.*.push_pending();
-  _ := state.*.tokens.push(InlineToken.text_special(pos, pos + i32(1) + cp_len, state.*.level));
-  state.*.pos = (pos + i32(1) + cp_len);
-  state.*.pending_start = state.*.pos;
-  state.*.pending_end = state.*.pos;
+  unsafe(state.*.push_pending());
+  _ := unsafe(state.*.tokens.push(InlineToken.text_special(pos, pos + i32(1) + cp_len, state.*.level)));
+  unsafe(state.*.pos = (pos + i32(1) + cp_len));
+  unsafe(state.*.pending_start = state.*.pos);
+  unsafe(state.*.pending_end = state.*.pos);
   return(true);
 });
 

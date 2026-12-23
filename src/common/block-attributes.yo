@@ -778,7 +778,7 @@ _shortest_digits :: (fn(n : f64, digits : &mut String, exp10 : &mut i32) -> unit
     .None => (*u8)("")
   );
   (mut(prec) : i32) = i32(1);
-  while(!_round_trips(buf_ptr, prec, n), {
+  while(!unsafe(_round_trips(buf_ptr, prec, n)), {
     prec = (prec + i32(1));
   });
   // d.ddd…e±XX

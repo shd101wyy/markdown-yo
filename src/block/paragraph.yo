@@ -15,50 +15,50 @@ import("std/string");
 
 // Build inline content from multiple lines into the reusable _line_buf, return ptr+len
 _build_inline_string_buf :: (fn(state : *BlockState, start_line : i32, end_line : i32) -> unit)({
-  state.*._line_buf.clear();
+  unsafe(state.*._line_buf.clear());
   (mut(line) : i32) = start_line;
   while(line < end_line, {
-    (bm : i32) = state.bm(line);
-    (ts : i32) = state.ts(line);
-    (em : i32) = state.em(line);
+    (bm : i32) = unsafe(state.bm(line));
+    (ts : i32) = unsafe(state.ts(line));
+    (em : i32) = unsafe(state.em(line));
     (content_start : i32) = (bm + ts);
     (content_end : i32) = em;
 
     if(content_end > content_start, {
       if(line > start_line, {
-        _ := state.*._line_buf.push(u8(0x0A));
+        _ := unsafe(state.*._line_buf.push(u8(0x0A)));
       });
-      state.*._line_buf.extend_from_ptr(state.*.src_ptr.add(usize(content_start)), usize(content_end - content_start));
+      unsafe(state.*._line_buf.extend_from_ptr(state.*.src_ptr.add(usize(content_start)), usize(content_end - content_start)));
     });
 
     line = (line + i32(1));
   });
 
   // Trim trailing spaces from the final line
-  while((state.*._line_buf.len() > usize(0)) && (state.*._line_buf(state.*._line_buf.len() - usize(1)) == u8(0x20)), {
-    state.*._line_buf.truncate(state.*._line_buf.len() - usize(1));
+  while((unsafe(state.*._line_buf.len()) > usize(0)) && (unsafe(state.*._line_buf(state.*._line_buf.len() - usize(1))) == u8(0x20)), {
+    unsafe(state.*._line_buf.truncate(state.*._line_buf.len() - usize(1)));
   });
 });
 
 block_paragraph :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent : bool) -> bool)({
-  (old_parent_type : ParentType) = state.*.parent_type;
-  state.*.parent_type = .Paragraph;
+  (old_parent_type : ParentType) = unsafe(state.*.parent_type);
+  unsafe(state.*.parent_type = .Paragraph);
 
   (mut(next_line) : i32) = (start_line + i32(1));
 
   // Jump line-by-line until empty line or EOF
   (mut(searching) : bool) = true;
-  while((next_line < end_line) && !state.*.is_empty(next_line) && searching, {
+  while((next_line < end_line) && !unsafe(state.*.is_empty(next_line)) && searching, {
     // Lazy continuation for deeply indented lines
-    if((state.sc(next_line) - state.*.blk_indent) > i32(3), {
+    if((unsafe(state.sc(next_line)) - unsafe(state.*.blk_indent)) > i32(3), {
       next_line = (next_line + i32(1));
     }, {
       // Blockquote quirk
-      if(state.sc(next_line) < i32(0), {
+      if(unsafe(state.sc(next_line)) < i32(0), {
         next_line = (next_line + i32(1));
       }, {
         // Check if any terminator rule matches
-        if(_try_block_terminate(state, next_line, end_line), {
+        if(unsafe(_try_block_terminate(state, next_line, end_line)), {
           searching = false;
         }, {
           next_line = (next_line + i32(1));
@@ -68,7 +68,7 @@ block_paragraph :: (fn(state : *BlockState, start_line : i32, end_line : i32, si
   });
 
   if(silent, {
-    state.*.parent_type = old_parent_type;
+    unsafe(state.*.parent_type = old_parent_type);
     return(true);
   });
 
@@ -78,43 +78,43 @@ block_paragraph :: (fn(state : *BlockState, start_line : i32, end_line : i32, si
   // children): the inline parse starts at the marker line and the renderer
   // cuts the marker line's output away. An emphasis or code span that opens
   // on the marker line and closes here pairs as crossnote's does.
-  (callout_slice : bool) = (state.*._callout_para_line == start_line);
+  (callout_slice : bool) = (unsafe(state.*._callout_para_line) == start_line);
   if(callout_slice, {
-    state.*._callout_para_line = (i32(0) - i32(1));
+    unsafe(state.*._callout_para_line = (i32(0) - i32(1)));
   });
 
   // Emit paragraph: open, inline content, close
-  state.*.renderer.*.set_source_line(start_line);
-  state.*.renderer.*.open_paragraph();
+  unsafe(state.*.renderer.*.set_source_line(start_line));
+  unsafe(state.*.renderer.*.open_paragraph());
   if(callout_slice, {
-    state.*.renderer.*.callout_slice_start();
+    unsafe(state.*.renderer.*.callout_slice_start());
   });
 
   // Single-line paragraphs: zero-copy path using inline_parse_range directly
   if((next_line == (start_line + i32(1))) && !callout_slice, {
-    (bm : i32) = state.bm(start_line);
-    (ts : i32) = state.ts(start_line);
-    (em : i32) = state.em(start_line);
+    (bm : i32) = unsafe(state.bm(start_line));
+    (ts : i32) = unsafe(state.ts(start_line));
+    (em : i32) = unsafe(state.em(start_line));
     (content_start : i32) = (bm + ts);
     // Trim trailing spaces
     (mut(content_end) : i32) = em;
-    while((content_end > content_start) && ((state.*.src_ptr.add(usize(content_end - i32(1)))).* == u8(0x20)), {
+    while((content_end > content_start) && (unsafe((state.*.src_ptr.add(usize(content_end - i32(1)))).*) == u8(0x20)), {
       content_end = (content_end - i32(1));
     });
-    inline_parse_range(addr_of(state.*._inline_state), state.*.src_ptr, content_start, content_end);
+    unsafe(inline_parse_range(addr_of(state.*._inline_state), state.*.src_ptr, content_start, content_end));
   }, {
     // Multi-line: build joined string into reusable buffer, parse zero-copy
     // (a callout's marker paragraph from the marker line, the line before)
-    _build_inline_string_buf(state, start_line - cond(callout_slice => i32(1), true => i32(0)), next_line);
-    (buf_ptr : *u8) = state.*._line_buf.ptr().unwrap();
-    (buf_len : i32) = i32(state.*._line_buf.len());
-    inline_parse_range(addr_of(state.*._inline_state), buf_ptr, i32(0), buf_len);
+    unsafe(_build_inline_string_buf(state, start_line - cond(callout_slice => i32(1), true => i32(0)), next_line));
+    (buf_ptr : *u8) = unsafe(state.*._line_buf.ptr().unwrap());
+    (buf_len : i32) = i32(unsafe(state.*._line_buf.len()));
+    unsafe(inline_parse_range(addr_of(state.*._inline_state), buf_ptr, i32(0), buf_len));
   });
 
-  state.*.renderer.*.close_paragraph();
+  unsafe(state.*.renderer.*.close_paragraph());
 
-  state.*.line = next_line;
-  state.*.parent_type = old_parent_type;
+  unsafe(state.*.line = next_line);
+  unsafe(state.*.parent_type = old_parent_type);
   true
 });
 

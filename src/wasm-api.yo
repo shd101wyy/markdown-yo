@@ -274,7 +274,7 @@ wasm_render :: (fn(input_ptr : *u8, input_len : i32, flags : i32) -> *u8)({
 
   // Build input String from raw bytes
   mut(buf) := ArrayList(u8).with_capacity(ilen);
-  buf.extend_from_ptr(input_ptr, ilen);
+  unsafe(buf.extend_from_ptr(input_ptr, ilen));
   input := String.from_bytes(buf);
 
   opts := _options_from_flags(flags);
@@ -289,13 +289,13 @@ wasm_render_with_config :: (fn(input_ptr : *u8, input_len : i32, flags : i32, co
 
   // Build input String from raw bytes
   mut(buf) := ArrayList(u8).with_capacity(ilen);
-  buf.extend_from_ptr(input_ptr, ilen);
+  unsafe(buf.extend_from_ptr(input_ptr, ilen));
   input := String.from_bytes(buf);
 
   // Build config String from raw bytes
   (clen : usize) = usize(config_len);
   mut(config_buf) := ArrayList(u8).with_capacity(clen);
-  config_buf.extend_from_ptr(config_ptr, clen);
+  unsafe(config_buf.extend_from_ptr(config_ptr, clen));
   config := String.from_bytes(config_buf);
 
   (mut(opts) : Options) = _options_from_flags(flags);

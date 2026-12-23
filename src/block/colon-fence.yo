@@ -59,11 +59,11 @@ _is_colon_fence_code_language :: (fn(lang : &str) -> bool)(
 // Whether the byte at `i` of `src` starts a code point JavaScript's trim()
 // treats as whitespace
 _src_is_js_space :: (fn(src : *u8, i : i32, len : i32) -> bool)({
-  (b : u8) = (src.add(usize(i))).*;
+  (b : u8) = unsafe((src.add(usize(i))).*);
   if(b < u8(0x80), {
     (b == u8(0x20)) || ((b >= u8(0x09)) && (b <= u8(0x0D)))
   }, {
-    js_space_cp(read_utf8_codepoint(src, i, len))
+    js_space_cp(unsafe(read_utf8_codepoint(src, i, len)))
   })
 });
 
@@ -72,10 +72,10 @@ _has_non_space :: (fn(src : *u8, start : i32, end : i32) -> bool)({
   (mut(i) : i32) = start;
   (mut(found) : bool) = false;
   while((i < end) && !found, {
-    if(!_src_is_js_space(src, i, end), {
+    if(!unsafe(_src_is_js_space(src, i, end)), {
       found = true;
     }, {
-      i = (i + i32(utf8_byte_len((src.add(usize(i))).*)));
+      i = (i + i32(utf8_byte_len(unsafe((src.add(usize(i))).*))));
     });
   });
   found
@@ -96,39 +96,39 @@ _colon_fence_opens :: (
 )({
   // Only recognise a colon fence at the current block's indentation level
   // with no additional leading spaces — an indented `:::` is regular text
-  if((state.ts(start_line) - state.*.blk_indent) > i32(0), {
+  if((unsafe(state.ts(start_line)) - unsafe(state.*.blk_indent)) > i32(0), {
     return(false);
   });
   // A top-level construct — inside lists and other nested block structures
   // a `:::` is literal text (markdown-it's state.level counts the open
   // nesting tokens)
-  if(state.*.level > i32(0), {
+  if(unsafe(state.*.level) > i32(0), {
     return(false);
   });
-  (pos : i32) = (state.bm(start_line) + state.ts(start_line));
-  (em : i32) = state.em(start_line);
+  (pos : i32) = (unsafe(state.bm(start_line)) + unsafe(state.ts(start_line)));
+  (em : i32) = unsafe(state.em(start_line));
   // Need at least ":::x" (4 characters)
   if((pos + i32(3)) >= em, {
     return(false);
   });
-  if(((state.*.src_ptr.add(usize(pos))).* != COLON) || ((state.*.src_ptr.add(usize(pos + i32(1)))).* != COLON) || ((state.*.src_ptr.add(usize(pos + i32(2)))).* != COLON), {
+  if((unsafe((state.*.src_ptr.add(usize(pos))).*) != COLON) || (unsafe((state.*.src_ptr.add(usize(pos + i32(1)))).*) != COLON) || (unsafe((state.*.src_ptr.add(usize(pos + i32(2)))).*) != COLON), {
     return(false);
   });
   // Count opening colons (minimum 3)
   (marker_start : i32) = pos;
-  (pos_after : i32) = state.*.skip_chars(pos, COLON);
+  (pos_after : i32) = unsafe(state.*.skip_chars(pos, COLON));
   // The rest of the opening line is the info string; trimmed at both ends
   (mut(info_s) : i32) = pos_after;
-  while((info_s < em) && _src_is_js_space(state.*.src_ptr, info_s, em), {
-    info_s = (info_s + i32(utf8_byte_len((state.*.src_ptr.add(usize(info_s))).*)));
+  while((info_s < em) && unsafe(_src_is_js_space(state.*.src_ptr, info_s, em)), {
+    info_s = (info_s + i32(utf8_byte_len(unsafe((state.*.src_ptr.add(usize(info_s))).*))));
   });
   (mut(info_e) : i32) = em;
   while(info_e > info_s, {
     (mut(last) : i32) = (info_e - i32(1));
-    while(((state.*.src_ptr.add(usize(last))).* & u8(0xC0)) == u8(0x80), {
+    while((unsafe((state.*.src_ptr.add(usize(last))).*) & u8(0xC0)) == u8(0x80), {
       last = (last - i32(1));
     });
-    if(!_src_is_js_space(state.*.src_ptr, last, em), {
+    if(!unsafe(_src_is_js_space(state.*.src_ptr, last, em)), {
       break;
     });
     info_e = last;
@@ -137,9 +137,9 @@ _colon_fence_opens :: (
   if(info_s >= info_e, {
     return(false);
   });
-  marker_len_out.* = (pos_after - marker_start);
-  info_start_out.* = info_s;
-  info_end_out.* = info_e;
+  unsafe(marker_len_out.* = (pos_after - marker_start));
+  unsafe(info_start_out.* = info_s);
+  unsafe(info_end_out.* = info_e);
   true
 });
 
@@ -148,7 +148,7 @@ check_colon_fence :: (fn(state : *BlockState, start_line : i32) -> bool)({
   (mut(marker_len) : i32) = i32(0);
   (mut(info_start) : i32) = i32(0);
   (mut(info_end) : i32) = i32(0);
-  _colon_fence_opens(state, start_line, addr_of(marker_len), addr_of(info_start), addr_of(info_end))
+  unsafe(_colon_fence_opens(state, start_line, addr_of(marker_len), addr_of(info_start), addr_of(info_end)))
 });
 
 // The full rule up to the closing fence, without touching the state (the
@@ -168,7 +168,7 @@ find_colon_fence :: (
     have_end_out : *bool
   ) -> bool
 )({
-  if(!_colon_fence_opens(state, start_line, marker_len_out, info_start_out, info_end_out), {
+  if(!unsafe(_colon_fence_opens(state, start_line, marker_len_out, info_start_out, info_end_out)), {
     return(false);
   });
   (mut(next) : i32) = start_line;
@@ -178,29 +178,29 @@ find_colon_fence :: (
     if(next >= end_line, {
       break;
     });
-    (line_pos : i32) = (state.bm(next) + state.ts(next));
-    (line_max : i32) = state.em(next);
+    (line_pos : i32) = (unsafe(state.bm(next)) + unsafe(state.ts(next)));
+    (line_max : i32) = unsafe(state.em(next));
     // Non-empty line with indentation less than the fence → stop
-    if((line_pos < line_max) && (state.sc(next) < state.*.blk_indent), {
+    if((line_pos < line_max) && (unsafe(state.sc(next)) < unsafe(state.*.blk_indent)), {
       break;
     });
     // Must start with a colon (an empty line is not a closing fence)
     if(line_pos < line_max, {
-      if((state.*.src_ptr.add(usize(line_pos))).* == COLON, {
+      if(unsafe((state.*.src_ptr.add(usize(line_pos))).*) == COLON, {
         // Indented 4+ spaces → not a closing fence
-        if((state.sc(next) - state.*.blk_indent) < i32(4), {
+        if((unsafe(state.sc(next)) - unsafe(state.*.blk_indent)) < i32(4), {
           (closing_start : i32) = line_pos;
-          (close_pos : i32) = state.*.skip_chars(line_pos, COLON);
+          (close_pos : i32) = unsafe(state.*.skip_chars(line_pos, COLON));
           // At least as long as the opening marker, and blank after the colons
-          if(((close_pos - closing_start) >= marker_len_out.*) && !_has_non_space(state.*.src_ptr, close_pos, line_max), {
+          if(((close_pos - closing_start) >= unsafe(marker_len_out.*)) && !unsafe(_has_non_space(state.*.src_ptr, close_pos, line_max)), {
             found = true;
           });
         });
       });
     });
   });
-  next_line_out.* = next;
-  have_end_out.* = found;
+  unsafe(next_line_out.* = next);
+  unsafe(have_end_out.* = found);
   true
 });
 
@@ -255,42 +255,42 @@ render_colon_fence_code :: (
     last_line : i32
   ) -> unit
 )({
-  (r : *HtmlRenderer) = state.*.renderer;
-  (use_role : bool) = state.*.options.*.enable_code_block_role;
+  (r : *HtmlRenderer) = unsafe(state.*.renderer);
+  (use_role : bool) = unsafe(state.*.options.*.enable_code_block_role);
   if(use_role, {
-    r.*.code_block_role_open(info);
+    unsafe(r.*.code_block_role_open(info));
   }, {
-    r.*.set_source_line(start_line);
-    r.*.lit("<pre");
-    r.*.source_attr();
+    unsafe(r.*.set_source_line(start_line));
+    unsafe(r.*.lit("<pre"));
+    unsafe(r.*.source_attr());
     // langName: the first word of the info (it cannot hold an entity — an
     // entity in the language keeps it out of COLON_FENCE_CODE_LANGUAGES)
     (info_end : i32) = (info_start + i32(info.len()));
     (mut(lang_end) : i32) = info_start;
     while(lang_end < info_end, {
-      (b : u8) = (state.*.src_ptr.add(usize(lang_end))).*;
+      (b : u8) = unsafe((state.*.src_ptr.add(usize(lang_end))).*);
       if(b < u8(0x80), {
         if(is_white_space(i32(b)), {
           break;
         });
         lang_end = (lang_end + i32(1));
       }, {
-        if(is_white_space(read_utf8_codepoint(state.*.src_ptr, lang_end, info_end)), {
+        if(is_white_space(unsafe(read_utf8_codepoint(state.*.src_ptr, lang_end, info_end))), {
           break;
         });
         lang_end = (lang_end + i32(utf8_byte_len(b)));
       });
     });
-    r.*.lit("><code class=\"");
-    r.*.push_string(&r.*.options.*.lang_prefix);
-    r.*.escaped_unesc(info_start, lang_end);
-    r.*.lit("\">");
+    unsafe(r.*.lit("><code class=\""));
+    unsafe(r.*.push_string(&r.*.options.*.lang_prefix));
+    unsafe(r.*.escaped_unesc(info_start, lang_end));
+    unsafe(r.*.lit("\">"));
   });
-  emit_fence_content(state, first_line, last_line, state.*.blk_indent, use_role);
+  unsafe(emit_fence_content(state, first_line, last_line, state.*.blk_indent, use_role));
   if(use_role, {
-    r.*.code_block_role_close();
+    unsafe(r.*.code_block_role_close());
   }, {
-    r.*.lit("</code></pre>\n");
+    unsafe(r.*.lit("</code></pre>\n"));
   });
 });
 

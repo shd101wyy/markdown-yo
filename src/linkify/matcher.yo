@@ -51,9 +51,9 @@ derive(LinkifyMatch, Copy, Clone);
 // it accepts, or 0.
 _test_schema_at :: (fn(src : *u8, max : i32, schema : i32, pos : i32) -> i32)(
   cond(
-    (schema == _LK_RELATIVE) => relative_validate_len(src, pos, max),
-    (schema == _LK_MAILTO) => mailto_validate_len(src, pos, max),
-    true => web_validate_len(src, pos, max)
+    (schema == _LK_RELATIVE) => unsafe(relative_validate_len(src, pos, max)),
+    (schema == _LK_MAILTO) => unsafe(mailto_validate_len(src, pos, max)),
+    true => unsafe(web_validate_len(src, pos, max))
   )
 );
 
@@ -61,23 +61,23 @@ _test_schema_at :: (fn(src : *u8, max : i32, schema : i32, pos : i32) -> i32)(
 // that matches the text; writes its id and returns its length, or -1.
 _schema_name_at :: (fn(src : *u8, pos : i32, max : i32, out_schema : &mut i32) -> i32)(
   cond(
-    _matches_ci(src, pos, max, "http:") => {
+    unsafe(_matches_ci(src, pos, max, "http:")) => {
       out_schema.* = _LK_HTTP;
       i32(5)
     },
-    _matches_ci(src, pos, max, "https:") => {
+    unsafe(_matches_ci(src, pos, max, "https:")) => {
       out_schema.* = _LK_HTTPS;
       i32(6)
     },
-    _matches_ci(src, pos, max, "ftp:") => {
+    unsafe(_matches_ci(src, pos, max, "ftp:")) => {
       out_schema.* = _LK_FTP;
       i32(4)
     },
-    _matches_ci(src, pos, max, "//") => {
+    unsafe(_matches_ci(src, pos, max, "//")) => {
       out_schema.* = _LK_RELATIVE;
       i32(2)
     },
-    _matches_ci(src, pos, max, "mailto:") => {
+    unsafe(_matches_ci(src, pos, max, "mailto:")) => {
       out_schema.* = _LK_MAILTO;
       i32(7)
     },
@@ -88,7 +88,7 @@ _schema_name_at :: (fn(src : *u8, pos : i32, max : i32, out_schema : &mut i32) -
 // The byte length of the code point at pos (1 for ASCII, 2–4 for UTF-8).
 _cp_byte_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
   (mut(clen) : i32) = i32(0);
-  _ := _cp_at(src, pos, max, &mut clen);
+  _ := unsafe(_cp_at(src, pos, max, &mut clen));
   clen
 });
 
@@ -99,9 +99,9 @@ _cp_byte_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
 _schema_prefix_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
   (mut(clen) : i32) = i32(0);
   if(pos < max, {
-    (cp : i32) = _cp_at(src, pos, max, &mut clen);
+    (cp : i32) = unsafe(_cp_at(src, pos, max, &mut clen));
     if((cp != i32(0x5F)) && ((cp == i32(0x3E)) || ((cp == i32(0x3C)) || ((cp == i32(0xFF5C)) || _is_zpcc(cp)))), {
-      return(_cp_byte_len(src, pos, max));
+      return(unsafe(_cp_byte_len(src, pos, max)));
     });
   });
   i32(0) - i32(1)
@@ -114,22 +114,22 @@ _find_next_schema :: (fn(src : *u8, max : i32, from : i32, out : &mut LinkifyMat
   while(p <= max, {
     // The zero-width `^` of the prefix group exists only at the very start.
     if(p == i32(0), {
-      (nl : i32) = _schema_name_at(src, i32(0), max, &mut id);
+      (nl : i32) = unsafe(_schema_name_at(src, i32(0), max, &mut id));
       if(nl >= i32(0), {
         out.* = LinkifyMatch(schema : id, index : i32(0), last_index : nl);
         return(true);
       });
     });
-    (pl : i32) = _schema_prefix_len(src, p, max);
+    (pl : i32) = unsafe(_schema_prefix_len(src, p, max));
     if(pl >= i32(0), {
-      (nl : i32) = _schema_name_at(src, p + pl, max, &mut id);
+      (nl : i32) = unsafe(_schema_name_at(src, p + pl, max, &mut id));
       if(nl >= i32(0), {
         out.* = LinkifyMatch(schema : id, index : (p + pl), last_index : (p + pl + nl));
         return(true);
       });
     });
     // At the end the code point length is 0; step past it all the same.
-    (step : i32) = _cp_byte_len(src, p, max);
+    (step : i32) = unsafe(_cp_byte_len(src, p, max));
     p = (p + cond((step > i32(0)) => step, true => i32(1)));
   });
   false
@@ -152,9 +152,9 @@ _cp_in_fuzzy_symbols :: (fn(cp : i32) -> bool)(
 _fuzzy_prefix_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
   (mut(clen) : i32) = i32(0);
   if(pos < max, {
-    (cp : i32) = _cp_at(src, pos, max, &mut clen);
+    (cp : i32) = unsafe(_cp_at(src, pos, max, &mut clen));
     if(!_cp_in_fuzzy_blocklist(cp) && (_cp_in_fuzzy_symbols(cp) || _is_zpcc(cp)), {
-      return(_cp_byte_len(src, pos, max));
+      return(unsafe(_cp_byte_len(src, pos, max)));
     });
   });
   i32(0) - i32(1)
@@ -164,14 +164,14 @@ _fuzzy_prefix_len :: (fn(src : *u8, pos : i32, max : i32) -> i32)({
 // the path. Returns the match end, or -1.
 _fuzzy_link_at :: (fn(src : *u8, max : i32, q : i32) -> i32)({
   (mut(clen0) : i32) = i32(0);
-  if((q >= max) || _cp_in_fuzzy_symbols(_cp_at(src, q, max, &mut clen0)), {
+  if((q >= max) || _cp_in_fuzzy_symbols(unsafe(_cp_at(src, q, max, &mut clen0))), {
     return(i32(0) - i32(1));
   });
-  (hl : i32) = fuzzy_url_host_port_len(src, q, max);
+  (hl : i32) = unsafe(fuzzy_url_host_port_len(src, q, max));
   if(hl < i32(0), {
     return(i32(0) - i32(1));
   });
-  path_end(src, q + hl, max)
+  unsafe(path_end(src, q + hl, max))
 });
 
 // The next fuzzy link at or after `from`, whose link starts at or after
@@ -181,7 +181,7 @@ _find_next_fuzzy_link :: (fn(src : *u8, max : i32, from : i32, min_index : i32, 
   while(p <= max, {
     // The zero-width prefix exists only at the string start.
     if(p == i32(0), {
-      (end : i32) = _fuzzy_link_at(src, max, i32(0));
+      (end : i32) = unsafe(_fuzzy_link_at(src, max, i32(0)));
       if((end >= i32(0)) && (i32(0) >= min_index), {
         out.* = LinkifyMatch(schema : _LK_FUZZY_LINK, index : i32(0), last_index : end);
         return(true);
@@ -193,9 +193,9 @@ _find_next_fuzzy_link :: (fn(src : *u8, max : i32, from : i32, min_index : i32, 
         continue;
       });
     });
-    (pl : i32) = _fuzzy_prefix_len(src, p, max);
+    (pl : i32) = unsafe(_fuzzy_prefix_len(src, p, max));
     if(pl >= i32(0), {
-      (end : i32) = _fuzzy_link_at(src, max, p + pl);
+      (end : i32) = unsafe(_fuzzy_link_at(src, max, p + pl));
       if(end >= i32(0), {
         if((p + pl) >= min_index, {
           out.* = LinkifyMatch(schema : _LK_FUZZY_LINK, index : (p + pl), last_index : end);
@@ -206,7 +206,7 @@ _find_next_fuzzy_link :: (fn(src : *u8, max : i32, from : i32, min_index : i32, 
       });
     });
     // At the end the code point length is 0; step past it all the same.
-    (step : i32) = _cp_byte_len(src, p, max);
+    (step : i32) = unsafe(_cp_byte_len(src, p, max));
     p = (p + cond((step > i32(0)) => step, true => i32(1)));
   });
   false
@@ -217,13 +217,13 @@ _find_next_fuzzy_link :: (fn(src : *u8, max : i32, from : i32, min_index : i32, 
 _find_next_fuzzy_email :: (fn(src : *u8, max : i32, from : i32, min_index : i32, out : &mut LinkifyMatch) -> bool)({
   (mut(p) : i32) = from;
   while(p < max, {
-    if(_byte_at(src, p, max) == i32(0x40), {
-      (hl : i32) = fuzzy_mail_host_len(src, p + i32(1), max);
+    if(unsafe(_byte_at(src, p, max)) == i32(0x40), {
+      (hl : i32) = unsafe(fuzzy_mail_host_len(src, p + i32(1), max));
       if(hl >= i32(0), {
         // The name check runs on the up-to-65-character window before the
         // `@`, exactly as the original slices it.
         (wstart : i32) = cond(((p - i32(65)) > i32(0)) => (p - i32(65)), true => i32(0));
-        (nl : i32) = mail_name_validator_len(src.add(usize(wstart)), p - wstart);
+        (nl : i32) = unsafe(mail_name_validator_len(src.add(usize(wstart)), p - wstart));
         if(nl >= i32(0), {
           (idx : i32) = (p - nl);
           if(idx >= min_index, {
@@ -247,19 +247,19 @@ match_at_start :: (fn(src : *u8, max : i32) -> Option(LinkifyMatch))({
   });
   (mut(id) : i32) = i32(0);
   // The zero-width `^` prefix, then the character form on backtracking.
-  (nl : i32) = _schema_name_at(src, i32(0), max, &mut id);
+  (nl : i32) = unsafe(_schema_name_at(src, i32(0), max, &mut id));
   if(nl >= i32(0), {
-    (len : i32) = _test_schema_at(src, max, id, nl);
+    (len : i32) = unsafe(_test_schema_at(src, max, id, nl));
     if(len > i32(0), {
       return(.Some(LinkifyMatch(schema : id, index : i32(0), last_index : (nl + len))));
     });
     return(.None);
   });
-  (pl : i32) = _schema_prefix_len(src, i32(0), max);
+  (pl : i32) = unsafe(_schema_prefix_len(src, i32(0), max));
   if(pl > i32(0), {
-    (nl2 : i32) = _schema_name_at(src, pl, max, &mut id);
+    (nl2 : i32) = unsafe(_schema_name_at(src, pl, max, &mut id));
     if(nl2 >= i32(0), {
-      (len2 : i32) = _test_schema_at(src, max, id, pl + nl2);
+      (len2 : i32) = unsafe(_test_schema_at(src, max, id, pl + nl2));
       if(len2 > i32(0), {
         return(.Some(LinkifyMatch(schema : id, index : pl, last_index : (pl + nl2 + len2))));
       });
@@ -271,7 +271,7 @@ match_at_start :: (fn(src : *u8, max : i32) -> Option(LinkifyMatch))({
 // match: every link of the text, the earliest first. The caller passes a
 // reusable list; it is cleared and filled.
 matcher_match :: (fn(src : *u8, max : i32, out : *ArrayList(LinkifyMatch)) -> unit)({
-  out.*.clear();
+  unsafe(out.*.clear());
   if(max == i32(0), {
     return();
   });
@@ -298,7 +298,7 @@ matcher_match :: (fn(src : *u8, max : i32, out : *ArrayList(LinkifyMatch)) -> un
       (from : i32) = cond((mail_scan < scan_from) => scan_from, true => mail_scan);
       (min_index : i32) = cond(!mail_has => pos, true => cond((mail_cand.index < pos) => pos, true => mail_cand.index));
       mail_has = false;
-      if(_find_next_fuzzy_email(src, max, from, min_index, &mut next), {
+      if(unsafe(_find_next_fuzzy_email(src, max, from, min_index, &mut next)), {
         mail_cand = next;
         mail_has = true;
         mail_scan = next.last_index;
@@ -311,7 +311,7 @@ matcher_match :: (fn(src : *u8, max : i32, out : *ArrayList(LinkifyMatch)) -> un
       (from : i32) = cond((fuzzy_scan < scan_from) => scan_from, true => fuzzy_scan);
       (min_index : i32) = cond(!fuzzy_has => pos, true => cond((fuzzy_cand.index < pos) => pos, true => fuzzy_cand.index));
       fuzzy_has = false;
-      if(_find_next_fuzzy_link(src, max, from, min_index, &mut next), {
+      if(unsafe(_find_next_fuzzy_link(src, max, from, min_index, &mut next)), {
         fuzzy_cand = next;
         fuzzy_has = true;
         fuzzy_scan = next.last_index;
@@ -334,7 +334,7 @@ matcher_match :: (fn(src : *u8, max : i32, out : *ArrayList(LinkifyMatch)) -> un
       while(true, {
         if(!schema_has, {
           (from : i32) = cond((schema_scan < scan_from) => scan_from, true => schema_scan);
-          if(_find_next_schema(src, max, from, &mut next), {
+          if(unsafe(_find_next_schema(src, max, from, &mut next)), {
             schema_prefix = next;
             schema_has = true;
             schema_scan = next.last_index;
@@ -352,7 +352,7 @@ matcher_match :: (fn(src : *u8, max : i32, out : *ArrayList(LinkifyMatch)) -> un
         });
         (prefix : LinkifyMatch) = schema_prefix;
         schema_has = false;
-        (len : i32) = _test_schema_at(src, max, prefix.schema, prefix.last_index);
+        (len : i32) = unsafe(_test_schema_at(src, max, prefix.schema, prefix.last_index));
         if(len > i32(0), {
           schema_cand = LinkifyMatch(schema : prefix.schema, index : prefix.index, last_index : (prefix.last_index + len));
           schema_cand_has = true;
@@ -386,7 +386,7 @@ matcher_match :: (fn(src : *u8, max : i32, out : *ArrayList(LinkifyMatch)) -> un
         fuzzy_has = false;
       });
     });
-    _ := out.*.push(chosen);
+    _ := unsafe(out.*.push(chosen));
     pos = chosen.last_index;
   });
 });
@@ -401,30 +401,30 @@ matcher_test :: (fn(src : *u8, max : i32, scratch : *ArrayList(u8)) -> bool)({
   // The schema prefixes, each validated.
   (mut(scan) : i32) = i32(0);
   while(true, {
-    if(!_find_next_schema(src, max, scan, &mut next), {
+    if(!unsafe(_find_next_schema(src, max, scan, &mut next)), {
       break;
     });
     scan = next.last_index;
-    if(_test_schema_at(src, max, next.schema, next.last_index) > i32(0), {
+    if(unsafe(_test_schema_at(src, max, next.schema, next.last_index)) > i32(0), {
       return(true);
     });
   });
   // One fuzzy link pass.
-  if(_find_next_fuzzy_link(src, max, i32(0), i32(0), &mut next), {
+  if(unsafe(_find_next_fuzzy_link(src, max, i32(0), i32(0), &mut next)), {
     return(true);
   });
   // The fuzzy emails, when the text has an `@` at all.
   (mut(p) : i32) = i32(0);
   (mut(has_at) : bool) = false;
   while(p < max, {
-    if(_byte_at(src, p, max) == i32(0x40), {
+    if(unsafe(_byte_at(src, p, max)) == i32(0x40), {
       has_at = true;
       p = max;
     }, {
       p = (p + i32(1));
     });
   });
-  if(has_at && _find_next_fuzzy_email(src, max, i32(0), i32(0), &mut next), {
+  if(has_at && unsafe(_find_next_fuzzy_email(src, max, i32(0), i32(0), &mut next)), {
     return(true);
   });
   false
@@ -436,37 +436,39 @@ matcher_test :: (fn(src : *u8, max : i32, scratch : *ArrayList(u8)) -> bool)({
 // of a not-yet-split delimiter run is still seen — the links themselves are
 // always taken from the text as written).
 wrapped_test :: (fn(src : *u8, max : i32, scratch : *ArrayList(u8)) -> bool)({
-  if(!may_have_link(src, max), {
+  if(!unsafe(may_have_link(src, max)), {
     return(false);
   });
-  if(matcher_test(src, max, scratch), {
+  if(unsafe(matcher_test(src, max, scratch)), {
     return(true);
   });
   // The transform: [\p{P}\p{S}] minus `.@:/` becomes a space. uc.micro's P
   // and S stand in for the full Unicode categories here.
-  scratch.*.clear();
+  unsafe(scratch.*.clear());
   (mut(p) : i32) = i32(0);
   (mut(clen) : i32) = i32(0);
   while(p < max, {
-    (cp : i32) = _cp_at(src, p, max, &mut clen);
+    (cp : i32) = unsafe(_cp_at(src, p, max, &mut clen));
     if(uc_p_or_s(cp) && !_transform_kept(cp), {
-      _ := scratch.*.push(u8(0x20));
+      _ := unsafe(scratch.*.push(u8(0x20)));
     }, {
       (mut(i) : i32) = i32(0);
       while(i < clen, {
-        _ := scratch.*.push((src.add(usize(p + i))).*);
+        _ := unsafe(scratch.*.push((src.add(usize(p + i))).*));
         i = (i + i32(1));
       });
     });
     p = (p + clen);
   });
-  (tlen : i32) = i32(scratch.*.len());
-  (tptr : *u8) = match(
-    scratch.*.ptr(),
-    .Some(t) => t,
-    .None => (*u8)("")
+  (tlen : i32) = i32(unsafe(scratch.*.len()));
+  (tptr : *u8) = unsafe(
+    match(
+      scratch.*.ptr(),
+      .Some(t) => t,
+      .None => (*u8)("")
+    )
   );
-  matcher_test(tptr, tlen, scratch)
+  unsafe(matcher_test(tptr, tlen, scratch))
 });
 
 // The four characters the transform keeps.
@@ -480,26 +482,26 @@ _transform_kept :: (fn(cp : i32) -> bool)(
 may_have_link :: (fn(src : *u8, max : i32) -> bool)({
   (mut(p) : i32) = i32(0);
   while(p < max, {
-    (b : i32) = _byte_at(src, p, max);
-    if((b == i32(0x2F)) && (_byte_at(src, p + i32(1), max) == i32(0x2F)), {
+    (b : i32) = unsafe(_byte_at(src, p, max));
+    if((b == i32(0x2F)) && (unsafe(_byte_at(src, p + i32(1), max)) == i32(0x2F)), {
       return(true);
     });
     if(b == i32(0x40), {
       return(true);
     });
     if(b == i32(0x2E), {
-      (tl : i32) = tld_len(src, p + i32(1), max);
+      (tl : i32) = unsafe(tld_len(src, p + i32(1), max));
       if(tl > i32(0), {
         (after : i32) = (p + i32(1) + tl);
         if(after >= max, {
           return(true);
         });
-        if(!_is_ascii_alnum(_byte_at(src, after, max)), {
+        if(!_is_ascii_alnum(unsafe(_byte_at(src, after, max))), {
           return(true);
         });
       });
     });
-    if(_matches_ci(src, p, max, "http:") || (_matches_ci(src, p, max, "https:") || (_matches_ci(src, p, max, "ftp:") || _matches_ci(src, p, max, "mailto:"))), {
+    if(unsafe(_matches_ci(src, p, max, "http:")) || (unsafe(_matches_ci(src, p, max, "https:")) || (unsafe(_matches_ci(src, p, max, "ftp:")) || unsafe(_matches_ci(src, p, max, "mailto:")))), {
       return(true);
     });
     p = (p + i32(1));

@@ -5,45 +5,45 @@ pragma(Pragma.AllowUnsafe);
 { InlineState, InlineToken } :: import("./state.yo");
 
 inline_newline :: (fn(state : *InlineState) -> bool)({
-  (pos : i32) = state.*.pos;
-  if(i32((state.*.src_ptr.add(usize(pos))).*) != i32(0x0A), {
+  (pos : i32) = unsafe(state.*.pos);
+  if(i32(unsafe((state.*.src_ptr.add(usize(pos))).*)) != i32(0x0A), {
     return(false);
   });
 
   // Count trailing spaces in pending text before pushing
   (mut(back) : i32) = (pos - i32(1));
   (mut(space_count) : i32) = i32(0);
-  while((back >= state.*.pending_start) && (i32((state.*.src_ptr.add(usize(back))).*) == i32(0x20)), {
+  while((back >= unsafe(state.*.pending_start)) && (i32(unsafe((state.*.src_ptr.add(usize(back))).*)) == i32(0x20)), {
     space_count = (space_count + i32(1));
     back = (back - i32(1));
   });
 
   // Trim trailing spaces from pending before flushing
   if(space_count > i32(0), {
-    state.*.pending_end = (state.*.pending_end - space_count);
+    unsafe(state.*.pending_end = (state.*.pending_end - space_count));
   });
 
-  state.*.push_pending();
+  unsafe(state.*.push_pending());
 
   if(space_count >= i32(2), {
-    _ := state.*.tokens.push(InlineToken.simple(.Hardbreak, i32(0), state.*.level));
+    _ := unsafe(state.*.tokens.push(InlineToken.simple(.Hardbreak, i32(0), state.*.level)));
   }, {
     if(space_count == i32(1), {
-      _ := state.*.tokens.push(InlineToken.simple(.Softbreak, i32(0), state.*.level));
+      _ := unsafe(state.*.tokens.push(InlineToken.simple(.Softbreak, i32(0), state.*.level)));
     }, {
-      _ := state.*.tokens.push(InlineToken.simple(.Softbreak, i32(0), state.*.level));
+      _ := unsafe(state.*.tokens.push(InlineToken.simple(.Softbreak, i32(0), state.*.level)));
     });
   });
 
-  state.*.pos = (pos + i32(1));
+  unsafe(state.*.pos = (pos + i32(1)));
 
   // Skip spaces after newline
-  while((state.*.pos < state.*.pos_max) && (i32((state.*.src_ptr.add(usize(state.*.pos))).*) == i32(0x20)), {
-    state.*.pos = (state.*.pos + i32(1));
+  while((unsafe(state.*.pos) < unsafe(state.*.pos_max)) && (i32(unsafe((state.*.src_ptr.add(usize(state.*.pos))).*)) == i32(0x20)), {
+    unsafe(state.*.pos = (state.*.pos + i32(1)));
   });
 
-  state.*.pending_start = state.*.pos;
-  state.*.pending_end = state.*.pos;
+  unsafe(state.*.pending_start = state.*.pos);
+  unsafe(state.*.pending_end = state.*.pos);
   true
 });
 

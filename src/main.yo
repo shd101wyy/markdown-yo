@@ -84,7 +84,7 @@ _read_stdin :: (fn() -> String)({
     });
     match(
       chunk.ptr(),
-      .Some(p) => buf.extend_from_ptr(p, n),
+      .Some(p) => unsafe(buf.extend_from_ptr(p, n)),
       .None => ()
     );
   });

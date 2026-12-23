@@ -6,13 +6,13 @@ pragma(Pragma.AllowUnsafe);
 { is_space } :: import("../common/utils.yo");
 
 block_hr :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent : bool) -> bool)({
-  (bm : i32) = state.bm(start_line);
-  (ts : i32) = state.ts(start_line);
-  (em : i32) = state.em(start_line);
+  (bm : i32) = unsafe(state.bm(start_line));
+  (ts : i32) = unsafe(state.ts(start_line));
+  (em : i32) = unsafe(state.em(start_line));
   (pos : i32) = (bm + ts);
 
   // Must not be indented >3 spaces
-  if((state.sc(start_line) - state.*.blk_indent) >= i32(4), {
+  if((unsafe(state.sc(start_line)) - unsafe(state.*.blk_indent)) >= i32(4), {
     return(false);
   });
 
@@ -20,7 +20,7 @@ block_hr :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent : 
     return(false);
   });
 
-  (marker : i32) = i32((state.*.src_ptr.add(usize(pos))).*);
+  (marker : i32) = i32(unsafe((state.*.src_ptr.add(usize(pos))).*));
 
   // Must be -, *, or _
   if((marker != i32(0x2D)) && ((marker != i32(0x2A)) && (marker != i32(0x5F))), {
@@ -31,7 +31,7 @@ block_hr :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent : 
   (mut(cnt) : i32) = i32(0);
   (mut(p) : i32) = pos;
   while(p < em, {
-    (ch : i32) = i32((state.*.src_ptr.add(usize(p))).*);
+    (ch : i32) = i32(unsafe((state.*.src_ptr.add(usize(p))).*));
     cond(
       (ch == marker) => {
         cnt = (cnt + i32(1));
@@ -52,8 +52,8 @@ block_hr :: (fn(state : *BlockState, start_line : i32, end_line : i32, silent : 
     return(true);
   });
 
-  state.*.renderer.*.hr();
-  state.*.line = (start_line + i32(1));
+  unsafe(state.*.renderer.*.hr());
+  unsafe(state.*.line = (start_line + i32(1)));
   true
 });
 

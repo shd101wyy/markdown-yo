@@ -2,7 +2,6 @@
 //
 // SAX-style: receives direct calls from block and inline parsers.
 // Writes directly to an ArrayList(u8) output buffer — no intermediate Strings.
-pragma(Pragma.AllowUnsafe);
 { String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 { memmove } :: import("std/libc/string");

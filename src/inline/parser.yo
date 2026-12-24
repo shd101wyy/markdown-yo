@@ -3,7 +3,6 @@
 // Main dispatch loop for inline content.
 // Called by block rules (paragraph, heading, list items) after they've
 // determined the inline content range.
-pragma(Pragma.AllowUnsafe);
 { String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 { InlineType } :: import("../types.yo");

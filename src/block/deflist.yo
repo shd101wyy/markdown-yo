@@ -2,7 +2,6 @@
 //
 // The main deflist handling is inlined in parser.yo (like lists)
 // because it needs recursive block_tokenize via `recur`.
-pragma(Pragma.AllowUnsafe);
 { BlockState } :: import("./state.yo");
 { is_space } :: import("../common/utils.yo");
 

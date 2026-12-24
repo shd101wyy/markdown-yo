@@ -1,7 +1,6 @@
 // markdown-yo — Setext heading rule (lheading)
 //
 // Matches: text followed by === (h1) or --- (h2) underline
-pragma(Pragma.AllowUnsafe);
 import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 { BlockState } :: import("./state.yo");

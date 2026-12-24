@@ -3,7 +3,6 @@
 // 1037 solid names, 421 brand names
 //
 // DO NOT EDIT — regenerate with: node scripts/generate_fontawesome_data.mjs > src/data/fontawesome-data.yo
-pragma(Pragma.AllowUnsafe);
 
 // The part of each name after `fa-`, the solid names then the brand names,
 // each table sorted by bytes: entry i is FA_NAMES[FA_OFFSETS(i) ..

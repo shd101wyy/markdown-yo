@@ -17,7 +17,6 @@
 // the pass recomputes that view from the state's tokens, delimiters and
 // resolved pairs. It runs after the pair resolution of inline_render, before
 // the tokens are emitted.
-pragma(Pragma.AllowUnsafe);
 { String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 { InlineState, InlineToken, AttrPair } :: import("./state.yo");

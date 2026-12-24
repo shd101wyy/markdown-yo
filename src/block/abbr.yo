@@ -8,7 +8,6 @@
 //
 // Stores definitions in the renderer's abbreviation list for use during
 // inline text output.
-pragma(Pragma.AllowUnsafe);
 import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 { BlockState } :: import("./state.yo");

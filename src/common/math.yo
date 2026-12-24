@@ -7,7 +7,6 @@
 // text), the MathJax shape of renderers/parse-math.ts (the
 // `<{div,span} class="mathjax-exps">` wrapper), and renderMathInHtml (the
 // pass that rewrites math delimiters inside html_block output).
-pragma(Pragma.AllowUnsafe);
 { String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 { Options, MathDelimiter } :: import("../types.yo");

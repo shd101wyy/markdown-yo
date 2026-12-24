@@ -12,7 +12,6 @@
 // match is emitted per outer round, the earliest first (a tie goes to the
 // longer match), and each stream is pulled ahead of `pos` exactly as the
 // original pulls its regular expressions.
-pragma(Pragma.AllowUnsafe);
 { ArrayList } :: import("std/collections/array-list");
 {
   _LK_HTTP,

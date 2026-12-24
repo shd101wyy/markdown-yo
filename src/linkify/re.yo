@@ -15,7 +15,6 @@
 //
 // The code point classes come from uc.micro, via src/data/tlds.yo
 // (scripts/generate_tlds_data.mjs).
-pragma(Pragma.AllowUnsafe);
 { read_utf8_codepoint } :: import("../common/utils.yo");
 { TLDS_PACKED, TLDS_OFFSETS, uc_p, uc_p_or_s, uc_z, uc_cc } :: import("../data/tlds.yo");
 

@@ -4,7 +4,6 @@
 // Each rule either matches and advances state.line, or returns false.
 // SAX-style: rules call renderer directly for block open/close events.
 // List and blockquote handle recursive block_tokenize calls inline here.
-pragma(Pragma.AllowUnsafe);
 import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 { memmove } :: import("std/libc/string");

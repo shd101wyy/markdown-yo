@@ -60,7 +60,6 @@ out += `// Auto-generated from markdown-it-emoji's lib/data/shortcuts.js resolve
 out += `// against full.json: ${aliases.length} aliases\n`;
 out += '//\n';
 out += '// DO NOT EDIT — regenerate with: node scripts/generate_emoji_shortcuts.mjs > src/data/emoji-shortcuts.yo\n';
-out += 'pragma(Pragma.AllowUnsafe);\n';
 out += '{ ArrayList } :: import("std/collections/array-list");\n';
 out += '\n';
 out += '// The longest emoticon alias\n';

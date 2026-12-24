@@ -9,7 +9,6 @@
 // crossnote renders the attribute's value through both and lets a failure
 // crash the render; here a failure is .None and the caller renders nothing
 // (crossnote has no output to match there).
-pragma(Pragma.AllowUnsafe);
 { String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 

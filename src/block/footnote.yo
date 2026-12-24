@@ -6,7 +6,6 @@
 // The main footnote handling is inlined in parser.yo
 // because it needs recursive block_tokenize via `recur`.
 // This file provides the marker detection helper.
-pragma(Pragma.AllowUnsafe);
 { BlockState } :: import("./state.yo");
 
 // Check if a line starts with a footnote definition: [^label]:

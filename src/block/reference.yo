@@ -3,7 +3,6 @@
 // Matches: [label]: destination "title"
 // Labels, destinations, and titles can span multiple lines.
 // Stores references in env for later use by inline parser.
-pragma(Pragma.AllowUnsafe);
 { String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 { BlockState } :: import("./state.yo");

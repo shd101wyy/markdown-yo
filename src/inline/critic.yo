@@ -14,7 +14,6 @@
 // Empty content (e.g. {++++}) is not valid.
 // A {~~...~~} token is taken even when its content has no ~> or several:
 // the renderer then emits <code>Error: ~> not found.</code> (title_start = -1).
-pragma(Pragma.AllowUnsafe);
 import("std/string");
 
 { InlineToken, InlineState } :: import("./state.yo");

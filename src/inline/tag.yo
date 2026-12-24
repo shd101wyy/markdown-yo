@@ -13,7 +13,6 @@
 // - inside a `{ … }` attribute span on the same line (a walk back to a `{`
 //   before any `}` or newline);
 // - the name holds no ASCII letter or `_`.
-pragma(Pragma.AllowUnsafe);
 { String } :: import("std/string");
 { InlineState, InlineToken } :: import("./state.yo");
 { _find_close_bracket, _parse_link_dest, _parse_link_title } :: import("./link.yo");

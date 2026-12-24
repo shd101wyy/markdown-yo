@@ -5,7 +5,6 @@
 // No unescaped spaces/newlines inside subscript content.
 // Backslash escapes: \X → X for ANY character X (including spaces).
 // So ~foo\ bar~ is valid (escaped space) but ~foo bar~ is not.
-pragma(Pragma.AllowUnsafe);
 { String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 { InlineState, InlineToken } :: import("./state.yo");

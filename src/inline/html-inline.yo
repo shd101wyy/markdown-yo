@@ -2,7 +2,6 @@
 //
 // Matches valid HTML: open tags, close tags, comments, processing instructions,
 // declarations, and CDATA sections per CommonMark spec.
-pragma(Pragma.AllowUnsafe);
 { InlineState, InlineToken } :: import("./state.yo");
 { is_space, is_white_space } :: import("../common/utils.yo");
 

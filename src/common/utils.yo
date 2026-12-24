@@ -4,7 +4,6 @@
 // Adapted from markdown_it_yo common/utils.yo for SAX-style:
 //   - Functions that take/return str slices where possible
 //   - Pointer-based hot paths
-pragma(Pragma.AllowUnsafe);
 { assert } :: import("std/assert");
 { String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");

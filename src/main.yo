@@ -4,7 +4,6 @@
 //   markdown-yo <file>       — render file to stdout
 //   markdown-yo              — read from stdin, render to stdout
 //   markdown-yo -            — read from stdin explicitly
-pragma(Pragma.AllowUnsafe);
 { String } :: import("std/string");
 { println, print } :: import("std/fmt");
 { ArrayList } :: import("std/collections/array-list");

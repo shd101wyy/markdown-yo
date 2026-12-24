@@ -1,7 +1,6 @@
 // markdown-yo — Backslash escape processing and entity decoding
 //
 // Shared by inline render pass and reference definition parser.
-pragma(Pragma.AllowUnsafe);
 { String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 { decode_named_entity } :: import("./entities.yo");

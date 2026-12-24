@@ -111,7 +111,6 @@ out += '// extensions whose final type the plugin embeds (audio/*, video/*) are\
 out += '// kept.\n';
 out += '//\n';
 out += '// DO NOT EDIT — regenerate with: node scripts/generate_html5_mime_data.mjs > src/data/html5-embed-mime-data.yo\n';
-out += 'pragma(Pragma.AllowUnsafe);\n';
 out += '{ ArrayList } :: import("std/collections/array-list");\n';
 out += '\n';
 out += '// The mime type of a file extension (as written in the address — the\n';

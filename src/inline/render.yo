@@ -4,7 +4,6 @@
 // 2. Runs smartquotes post-processing (when typographer is enabled)
 // 3. Walks inline tokens, inserting em/strong/s open/close tags at pair boundaries
 // 4. Dispatches each token to the HtmlRenderer
-pragma(Pragma.AllowUnsafe);
 { String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 { InlineState, InlineToken } :: import("./state.yo");

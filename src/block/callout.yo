@@ -15,7 +15,6 @@
 //   <summary class="callout-title">TITLE</summary>
 //   ...content...
 //   </details>
-pragma(Pragma.AllowUnsafe);
 { BlockState } :: import("./state.yo");
 
 // Check if line content matches callout pattern: [!type]+/- optional title

@@ -1,7 +1,6 @@
 // markdown-yo — HTML block rule
 //
 // Matches: HTML blocks (types 1-7 per CommonMark spec)
-pragma(Pragma.AllowUnsafe);
 { BlockState } :: import("./state.yo");
 { is_space } :: import("../common/utils.yo");
 { ParentType } :: import("../types.yo");

@@ -2,7 +2,6 @@
 //
 // Matches: # H1 ... ###### H6
 // Closing hashes are optional and stripped.
-pragma(Pragma.AllowUnsafe);
 import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 { BlockState } :: import("./state.yo");

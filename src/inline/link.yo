@@ -3,7 +3,6 @@
 // Two-phase approach matching markdown-it:
 // 1. inline_link_open: when [ or ![ is seen, push a bracket marker
 // 2. inline_link_close: when ] is seen, try to resolve as link/image
-pragma(Pragma.AllowUnsafe);
 { String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 { InlineState, InlineToken } :: import("./state.yo");

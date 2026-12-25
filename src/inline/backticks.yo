@@ -2,7 +2,6 @@
 //
 // Matches: `code` or ``code with ` inside``
 // The number of opening and closing backticks must match.
-pragma(Pragma.AllowUnsafe);
 { InlineState, InlineToken } :: import("./state.yo");
 
 inline_backticks :: (fn(state : *InlineState) -> bool)({

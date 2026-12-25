@@ -13,7 +13,6 @@
 // The decodes are JavaScript's `atob` (forgiving base64) and
 // `decodeURIComponent`; where they throw in crossnote and take the render
 // down with them, this renders nothing.
-pragma(Pragma.AllowUnsafe);
 { String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 { InlineState, InlineToken, AttrPair } :: import("./state.yo");

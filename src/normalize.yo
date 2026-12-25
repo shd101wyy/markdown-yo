@@ -2,7 +2,6 @@
 //
 // Single-pass: CRLF → LF, lone CR → LF, NULL → U+FFFD.
 // Returns the normalized copy when changes are needed; otherwise a copy of the input.
-pragma(Pragma.AllowUnsafe);
 { String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 { string_bytes } :: import("./common/utils.yo");

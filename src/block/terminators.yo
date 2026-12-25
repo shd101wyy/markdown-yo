@@ -2,7 +2,6 @@
 //
 // Used by paragraph, lheading and reference to determine if a line starts a new block.
 // Calls other block rules in silent mode.
-pragma(Pragma.AllowUnsafe);
 { assert } :: import("std/assert");
 { BlockState } :: import("./state.yo");
 { block_heading } :: import("./heading.yo");

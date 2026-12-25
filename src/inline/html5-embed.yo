@@ -25,7 +25,6 @@
 // the render fails with it. A link it would throw on is a link here, as in
 // crossnote, which wraps the rule for that reason
 // (src/custom-markdown-it-features/html5-embed.ts).
-pragma(Pragma.AllowUnsafe);
 { String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 { InlineState, InlineToken } :: import("./state.yo");

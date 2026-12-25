@@ -11,7 +11,6 @@
 // Every character the scanner compares against is ASCII or one BMP character,
 // so the two agree on where a node ends. The values are owned strings: small,
 // and they end in the output.
-pragma(Pragma.AllowUnsafe);
 { String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 { snprintf } :: import("std/libc/stdio");

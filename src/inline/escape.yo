@@ -2,7 +2,6 @@
 //
 // Matches: \X where X is an ASCII punctuation character
 // Produces a text token for the escaped character.
-pragma(Pragma.AllowUnsafe);
 { InlineState, InlineToken } :: import("./state.yo");
 
 // ASCII punctuation that can be escaped

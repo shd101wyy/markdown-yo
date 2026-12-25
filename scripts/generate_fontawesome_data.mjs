@@ -166,7 +166,6 @@ out += `// Auto-generated from crossnote's src/custom-markdown-it-features/fonta
 out += `// ${solid.length} solid names, ${brand.length} brand names\n`;
 out += '//\n';
 out += '// DO NOT EDIT — regenerate with: node scripts/generate_fontawesome_data.mjs > src/data/fontawesome-data.yo\n';
-out += 'pragma(Pragma.AllowUnsafe);\n';
 out += '\n';
 out += '// The part of each name after `fa-`, the solid names then the brand names,\n';
 out += '// each table sorted by bytes: entry i is FA_NAMES[FA_OFFSETS(i) ..\n';

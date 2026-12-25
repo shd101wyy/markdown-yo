@@ -3,7 +3,6 @@
 // against full.json: 69 aliases
 //
 // DO NOT EDIT — regenerate with: node scripts/generate_emoji_shortcuts.mjs > src/data/emoji-shortcuts.yo
-pragma(Pragma.AllowUnsafe);
 { ArrayList } :: import("std/collections/array-list");
 
 // The longest emoticon alias

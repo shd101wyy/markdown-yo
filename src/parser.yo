@@ -3,7 +3,6 @@
 // Top-level API: normalize → block parse → HTML output.
 // SAX-style: block parser calls renderer directly, inline parser uses
 // lightweight InlineToken buffer then flushes to renderer.
-pragma(Pragma.AllowUnsafe);
 { String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 { Options, Env, new_env } :: import("./types.yo");
@@ -24,7 +23,7 @@ _render_embedded :: (fn(src : &String, options : &Options) -> String)({
 // `options` is a read-only borrow, not a `*(Options)`. It is never mutated
 // here — it is only handed down to the renderer and the block state, which
 // want a pointer for cost. Taking the address is the LIBRARY's business, so it
-// happens below, inside a file that is already `Pragma.AllowUnsafe`. The
+// happens below, inside `unsafe(...)`. The
 // address is of a local copy: a `&T` parameter is passed as a copy and has no
 // stable address of its own, so `addr_of(options)` is Yo's error E0921.
 markdown_to_html :: (fn(src : &String, options : &Options) -> String)({

@@ -8,7 +8,6 @@
 // kept.
 //
 // DO NOT EDIT — regenerate with: node scripts/generate_html5_mime_data.mjs > src/data/html5-embed-mime-data.yo
-pragma(Pragma.AllowUnsafe);
 { ArrayList } :: import("std/collections/array-list");
 
 // The mime type of a file extension (as written in the address — the

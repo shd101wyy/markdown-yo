@@ -15,7 +15,6 @@
 // The href is the raw target as written — the link side of the | split,
 // trimmed — and resolving it against the notebook is the host's job
 // (crossnote's notebook post-processes <a href="…" class="wikilink">).
-pragma(Pragma.AllowUnsafe);
 { String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 { InlineToken, InlineState } :: import("./state.yo");

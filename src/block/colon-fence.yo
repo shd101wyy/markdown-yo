@@ -5,7 +5,6 @@
 // string names one of the diagram languages in COLON_FENCE_CODE_LANGUAGES,
 // rendered exactly like a backtick fence — or a Pandoc-style fenced div.
 // An indented `:::` or a bare `:::` (which only ever closes) is text.
-pragma(Pragma.AllowUnsafe);
 { String } :: import("std/string");
 { BlockState } :: import("./state.yo");
 { HtmlRenderer } :: import("../renderer.yo");

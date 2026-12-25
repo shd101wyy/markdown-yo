@@ -3,7 +3,6 @@
 // Handles two types:
 // 1. Footnote reference: [^label]
 // 2. Inline footnote: ^[content]
-pragma(Pragma.AllowUnsafe);
 import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 { InlineType } :: import("../types.yo");

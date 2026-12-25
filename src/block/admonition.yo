@@ -20,7 +20,6 @@
 //
 // The main admonition handling is inlined in parser.yo (like lists)
 // because it needs recursive block_tokenize via `recur`.
-pragma(Pragma.AllowUnsafe);
 { BlockState } :: import("./state.yo");
 
 // Check if a line starts with 3+ '!' or '?' characters followed by a space and a type word.

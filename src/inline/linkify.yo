@@ -15,7 +15,6 @@
 // crossnote enables this for every render (`enableLinkify` defaults to true)
 // and wraps `test` so that a text is also asked about with its punctuation
 // and symbols read as spaces — that wrapped test is what both passes gate on.
-pragma(Pragma.AllowUnsafe);
 { String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 { InlineState, InlineToken } :: import("./state.yo");

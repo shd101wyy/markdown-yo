@@ -7,7 +7,6 @@
 // render as a `span`. Backslashes skip the next byte while scanning for the
 // closer, and the `$`…`$` pair stays text whenever isDollarMathSpan reads it
 // as currency.
-pragma(Pragma.AllowUnsafe);
 { String } :: import("std/string");
 { InlineState, InlineToken } :: import("./state.yo");
 { InlineType } :: import("../types.yo");

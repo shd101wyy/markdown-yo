@@ -77,7 +77,7 @@ jobs:
         if: runner.os != 'Windows'
         run: |
           cp yo-out/${{ matrix.target }}/bin/markdown-yo .
-          tar czf ${{ matrix.artifact }}.tar.gz markdown-yo
+          tar czf ${{ matrix.artifact }}.tar.gz markdown-yo LICENSE THIRD-PARTY-NOTICES.txt
           echo "ASSET=${{ matrix.artifact }}.tar.gz" >> $GITHUB_ENV
 
       - name: Package binary (Windows)
@@ -85,7 +85,7 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item yo-out/${{ matrix.target }}/bin/markdown-yo.exe .
-          Compress-Archive -Path markdown-yo.exe -DestinationPath ${{ matrix.artifact }}.zip
+          Compress-Archive -Path markdown-yo.exe, LICENSE, THIRD-PARTY-NOTICES.txt -DestinationPath ${{ matrix.artifact }}.zip
           echo "ASSET=${{ matrix.artifact }}.zip" >> $env:GITHUB_ENV
 
       - name: Upload artifact
@@ -124,11 +124,12 @@ jobs:
           cp yo-out/wasm32-unknown-emscripten/bin/markdown-yo-wasm-api.js  npm/markdown-yo-wasm-api.js
           cp yo-out/wasm32-unknown-emscripten/bin/markdown-yo-wasm-api.wasm npm/markdown-yo-wasm-api.wasm
           cp docs/WASM.md npm/README.md
+          cp LICENSE THIRD-PARTY-NOTICES.txt npm/
 
       - name: Package WASM release artifact
         run: |
           tar czf markdown-yo-wasm.tar.gz -C npm \
-            markdown-yo-wasm-api.js markdown-yo-wasm-api.wasm
+            markdown-yo-wasm-api.js markdown-yo-wasm-api.wasm LICENSE THIRD-PARTY-NOTICES.txt
           echo "ASSET=markdown-yo-wasm.tar.gz" >> $GITHUB_ENV
 
       - name: Upload WASM artifact

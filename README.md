@@ -280,6 +280,10 @@ Key performance techniques beyond the SAX architecture:
 - **Pre-allocated output buffer** — renderer allocates ~1.5× input size upfront, growing only for pathological inputs
 - **Borrow-chain RC optimization** — Yo compiler eliminates redundant `dup`/`drop` calls for borrowed references (e.g., HashMap lookups), removing RC overhead from the hot path
 
+## License
+
+MIT (`LICENSE`). `THIRD-PARTY-NOTICES.txt` holds the notices of the projects this one contains work from.
+
 ## Acknowledgments
 
 - [markdown-it](https://github.com/markdown-it/markdown-it) by Vitaly Puzrin and Alex Kocharin — parsing rules, test fixtures, and CommonMark compliance strategy

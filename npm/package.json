@@ -9,7 +9,9 @@
     "index.d.ts",
     "markdown-yo-wasm-api.js",
     "markdown-yo-wasm-api.wasm",
-    "README.md"
+    "README.md",
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.txt"
   ],
   "keywords": [
     "markdown",

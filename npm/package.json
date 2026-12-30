@@ -26,6 +26,6 @@
     "url": "git+https://github.com/shd101wyy/markdown-yo.git"
   },
   "homepage": "https://shd101wyy.github.io/markdown-yo/",
-  "license": "MIT",
+  "license": "MIT AND MPL-2.0",
   "author": "shd101wyy"
 }

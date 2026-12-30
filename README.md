@@ -282,7 +282,7 @@ Key performance techniques beyond the SAX architecture:
 
 ## License
 
-MIT (`LICENSE`). `THIRD-PARTY-NOTICES.txt` holds the notices of the projects this one contains work from.
+MIT (`LICENSE`), and MPL-2.0 for one file: `src/inline/html5-embed.yo`, a version in Yo of markdown-it-html5-embed, is under the Mozilla Public License 2.0. `THIRD-PARTY-NOTICES.txt` holds the notices of the projects this one contains work from, and the MPL's text.
 
 ## Acknowledgments
 

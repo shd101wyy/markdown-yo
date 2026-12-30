@@ -22,3 +22,9 @@ HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
 WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
+
+------------------------------------------------------------------------------
+
+One file is not under the MIT License above: src/inline/html5-embed.yo, a
+version in Yo of markdown-it-html5-embed, is under the Mozilla Public License
+2.0. The text is in THIRD-PARTY-NOTICES.txt.

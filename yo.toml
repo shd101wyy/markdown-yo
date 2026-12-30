@@ -2,7 +2,7 @@
 name = "markdown-yo"
 version = "0.0.40"
 description = "A Markdown parser and renderer written in Yo"
-license = "MIT"
+license = "MIT AND MPL-2.0"
 
 [modules]
 # `import("markdown-yo")` — the module root moved here from `build.module`,

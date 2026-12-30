@@ -210,3 +210,8 @@ yo build wasm_api
 #   yo-out/wasm32-unknown-emscripten/bin/markdown-yo-wasm-api.js
 #   yo-out/wasm32-unknown-emscripten/bin/markdown-yo-wasm-api.wasm
 ```
+
+## License
+
+MIT, and MPL-2.0 for one file of the source: [`src/inline/html5-embed.yo`](https://github.com/shd101wyy/markdown-yo/blob/master/src/inline/html5-embed.yo), a version in Yo of
+[markdown-it-html5-embed](https://github.com/cmrd-senya/markdown-it-html5-embed). `THIRD-PARTY-NOTICES.txt` in this package holds the notices and the MPL's text.

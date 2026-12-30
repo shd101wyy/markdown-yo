@@ -1,3 +1,15 @@
+// SPDX-License-Identifier: MPL-2.0
+//
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/.
+//
+// This file is a version, written in Yo, of markdown-it-html5-embed 1.0.0
+// by comrade Senya
+// (https://github.com/cmrd-senya/markdown-it-html5-embed), under the MPL.
+// The MPL's text is also in THIRD-PARTY-NOTICES.txt. The rest of this
+// package is MIT (LICENSE).
+
 // HTML5 media embeds — markdown-it-html5-embed 1.0.0 as crossnote
 // configures it (src/custom-markdown-it-features/html5-embed.ts): with
 // `enable_html5_embed` an image or link whose address carries an audio/*

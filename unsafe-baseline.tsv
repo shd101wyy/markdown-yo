@@ -22,13 +22,14 @@ src/block/reference.yo	3
 src/block/state.yo	22
 src/block/table.yo	2
 src/block/terminators.yo	4
-src/common/block-attributes.yo	3
+src/common/base64.yo	1
+src/common/block-attributes.yo	5
 src/common/entities.yo	1
 src/common/math.yo	25
 src/common/normalize-link.yo	7
 src/common/punycode.yo	5
 src/common/unescape.yo	4
-src/common/utils.yo	11
+src/common/utils.yo	13
 src/data/emoji-data.yo	1
 src/data/emoji-shortcuts.yo	1
 src/data/fontawesome-data.yo	5

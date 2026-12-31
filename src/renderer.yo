@@ -6,7 +6,7 @@
 { ArrayList } :: import("std/collections/array-list");
 { memmove } :: import("std/libc/string");
 { Options, TableAlign, AbbrEntry, FootnoteDef } :: import("./types.yo");
-{ escape_html_buf, escape_html_string, escape_html_escaper_buf, escape_html_escaper_string, append_raw_buf, append_lit, append_string, is_white_space, is_punct_char } :: import("./common/utils.yo");
+{ escape_html_buf, escape_html_string, escape_html_escaper_buf, escape_html_escaper_string, append_raw_buf, append_lit, append_string, is_white_space, is_punct_char, read_utf8_codepoint, utf8_width_at } :: import("./common/utils.yo");
 { decode_named_entity } :: import("./common/entities.yo");
 { lookup_emoji } :: import("./data/emoji-data.yo");
 { append_mathjax_exps_text } :: import("./common/math.yo");
@@ -157,47 +157,10 @@ _bytes_at :: (fn(s : *u8, pos : usize, name : &str) -> bool)({
   ok
 });
 
-// UTF-8 code-point length from a lead byte; 1 for stray continuation bytes
-_cp_len_from_lead :: (fn(b : u8) -> i32)(
-  cond(
-    (b < u8(0x80)) => i32(1),
-    (b < u8(0xC0)) => i32(1),
-    (b < u8(0xE0)) => i32(2),
-    (b < u8(0xF0)) => i32(3),
-    (b < u8(0xF8)) => i32(4),
-    true => i32(1)
-  )
-);
-
 // Decode the code point starting at pos (pos < limit assumed)
-_decode_cp_forward :: (fn(s : *u8, pos : usize, limit : usize) -> i32)({
-  (b : u8) = unsafe((s.add(pos)).*);
-  (n : i32) = _cp_len_from_lead(b);
-  (mut(cp) : i32) = i32(
-    cond(
-      (b < u8(0xC0)) => (b & u8(0x7F)),
-      (b < u8(0xE0)) => (b & u8(0x1F)),
-      (b < u8(0xF0)) => (b & u8(0x0F)),
-      true => (b & u8(0x07))
-    )
-  );
-  (mut(i) : i32) = i32(1);
-  while(i < n, {
-    (at : usize) = (pos + usize(i));
-    if(at >= limit, {
-      i = n;
-    }, {
-      (cb : u8) = unsafe((s.add(at)).*);
-      if((cb & u8(0xC0)) != u8(0x80), {
-        i = n;
-      }, {
-        cp = ((cp * i32(64)) + i32(cb & u8(0x3F)));
-        i = (i + i32(1));
-      });
-    });
-  });
-  cp
-});
+_decode_cp_forward :: (fn(s : *u8, pos : usize, limit : usize) -> i32)(
+  unsafe(read_utf8_codepoint(s, i32(pos), i32(limit)))
+);
 
 // Decode the code point ending just before pos
 _decode_cp_backward :: (fn(s : *u8, pos : usize) -> i32)({
@@ -277,7 +240,7 @@ _emit_text_with_shortcuts :: (fn(self : *HtmlRenderer, start : i32, end : i32) -
       seg_start = cur;
     }, {
       // Skip a whole code point when it is not a match candidate
-      (skip : i32) = _cp_len_from_lead(ch);
+      (skip : i32) = unsafe(utf8_width_at(src, cur, end));
       if(skip > i32(1), {
         cur = (cur + skip);
         if(cur > end, {

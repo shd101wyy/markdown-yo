@@ -15,7 +15,7 @@
 { ArrayList } :: import("std/collections/array-list");
 { snprintf } :: import("std/libc/stdio");
 { strtod } :: import("std/libc/stdlib");
-{ utf8_byte_len } :: import("./utils.yo");
+{ read_utf8_codepoint, utf8_width_at } :: import("./utils.yo");
 {
   nfd_survivor,
   compose_pair,
@@ -163,33 +163,15 @@ js_space_cp :: (fn(cp : i32) -> bool)(
   (cp == i32(0xA0)) || (cp == i32(0x1680)) || (cp == i32(0x2028)) || (cp == i32(0x2029)) || (cp == i32(0x202F)) || (cp == i32(0x205F)) || (cp == i32(0x3000)) || (cp == i32(0xFEFF)) || ((cp >= i32(0x2000)) && (cp <= i32(0x200A)))
 );
 
-// The byte length of the code point whose lead byte is `lead`
-cp_width :: (fn(lead : u8) -> usize)(usize(utf8_byte_len(lead)));
+// The bytes the code point at byte `i` of `text` takes
+cp_width :: (fn(text : &String, i : usize) -> usize)(
+  usize(unsafe(utf8_width_at(text.as_str().ptr(), i32(i), i32(text.len()))))
+);
 
-// The code point at byte `i` of `text`, read as `read_utf8_codepoint` reads it
-_cp_at :: (fn(text : &String, i : usize) -> i32)({
-  (len : usize) = text.len();
-  (b0 : i32) = i32(text.byte_at(i));
-  if(b0 < i32(0x80), {
-    return(b0);
-  });
-  if((b0 >= i32(0xC0)) && (b0 < i32(0xE0)) && ((i + usize(1)) < len), {
-    (b1 : i32) = i32(text.byte_at(i + usize(1)));
-    return((((b0 - i32(0xC0)) * i32(64)) + b1) - i32(0x80));
-  });
-  if((b0 >= i32(0xE0)) && (b0 < i32(0xF0)) && ((i + usize(2)) < len), {
-    (b1 : i32) = i32(text.byte_at(i + usize(1)));
-    (b2 : i32) = i32(text.byte_at(i + usize(2)));
-    return((((b0 - i32(0xE0)) * i32(4096)) + ((b1 - i32(0x80)) * i32(64)) + b2) - i32(0x80));
-  });
-  if((b0 >= i32(0xF0)) && (b0 < i32(0xF8)) && ((i + usize(3)) < len), {
-    (b1 : i32) = i32(text.byte_at(i + usize(1)));
-    (b2 : i32) = i32(text.byte_at(i + usize(2)));
-    (b3 : i32) = i32(text.byte_at(i + usize(3)));
-    return((((b0 - i32(0xF0)) * i32(262144)) + ((b1 - i32(0x80)) * i32(4096)) + ((b2 - i32(0x80)) * i32(64)) + b3) - i32(0x80));
-  });
-  i32(0xFFFD)
-});
+// The code point at byte `i` of `text`
+_cp_at :: (fn(text : &String, i : usize) -> i32)(
+  unsafe(read_utf8_codepoint(text.as_str().ptr(), i32(i), i32(text.len())))
+);
 
 // Whether the code point at byte `i` of `text` is JavaScript whitespace
 js_space_at :: (fn(text : &String, i : usize) -> bool)({
@@ -214,7 +196,7 @@ js_trimmed :: (fn(text : &String) -> String)({
   (mut(start) : usize) = usize(0);
   (mut(end) : usize) = text.len();
   while((start < end) && js_space_at(text, start), {
-    start = (start + cp_width(text.byte_at(start)));
+    start = (start + cp_width(text, start));
   });
   while(end > start, {
     (last : usize) = _last_cp_start(text, end);
@@ -565,7 +547,7 @@ _extract_array :: (fn(text : &String, start : usize, items : &mut ArrayList(Attr
     });
     (node : ScannedNode) = _scan_node(text, i);
     if(node.kind == _NODE_NONE, {
-      i = (i + cp_width(text.byte_at(i)));
+      i = (i + cp_width(text, i));
     }, {
       (node_end : usize) = node.end;
       _ := items.push(_node_value(node));
@@ -657,7 +639,7 @@ _parse_step :: (fn(attrs : &mut BlockAttributes, pending : &mut String, has_pend
   (node : ScannedNode) = _scan_node(src, i);
   if(node.kind == _NODE_NONE, {
     // skipping one character if it is not known, for soft error handling
-    return(i + cp_width(src.byte_at(i)));
+    return(i + cp_width(src, i));
   });
   (node_end : usize) = node.end;
   (value : AttrValue) = cond(has_pending.* => _node_value(node), true => _raw_value(node));
@@ -1032,7 +1014,7 @@ _snake_char :: (fn(text : &String, i : usize, end : &mut usize, closed : &mut bo
     return(i32(-1));
   });
   (x : i32) = nfc_letter(_cp_at(text, i));
-  end.* = (i + cp_width(text.byte_at(i)));
+  end.* = (i + cp_width(text, i));
   if(!(_is_snake_lower(x) || _is_snake_upper(x)), {
     return(x);
   });
@@ -1050,7 +1032,7 @@ _snake_char :: (fn(text : &String, i : usize, end : &mut usize, closed : &mut bo
       break;
     });
     _ := marks.push(m);
-    end.* = (end.* + cp_width(text.byte_at(end.*)));
+    end.* = (end.* + cp_width(text, end.*));
   });
   cond(
     (marks.len() == usize(0)) => cur,
@@ -1211,7 +1193,7 @@ _append_kept :: (fn(out : &mut String, text : &String, start : usize, end : usiz
         out.push_byte(u8(0x80) | u8(kept & i32(0x3F)));
       });
     });
-    i = (i + cp_width(text.byte_at(i)));
+    i = (i + cp_width(text, i));
   });
 });
 
@@ -1238,11 +1220,11 @@ snake_case :: (fn(key : &String) -> String)({
     normal.contains(" ") => {
       while(i < normal.len(), {
         if(js_space_at(&normal, i), {
-          i = (i + cp_width(normal.byte_at(i)));
+          i = (i + cp_width(&normal, i));
         }, {
           (start : usize) = i;
           while((i < normal.len()) && !js_space_at(&normal, i), {
-            i = (i + cp_width(normal.byte_at(i)));
+            i = (i + cp_width(&normal, i));
           });
           _push_part(&mut out, &normal, start, i, is_first);
           is_first = false;

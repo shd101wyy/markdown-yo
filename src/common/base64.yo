@@ -10,6 +10,7 @@
 // crash the render; here a failure is .None and the caller renders nothing
 // (crossnote has no output to match there).
 { String } :: import("std/string");
+{ decode_utf8 } :: import("./utils.yo");
 { ArrayList } :: import("std/collections/array-list");
 
 _is_base64_char :: (fn(c : u8) -> bool)(
@@ -251,39 +252,10 @@ decode_uri_component :: (fn(s : &String) -> Option(String))({
 // The code point at byte `i` of `s` (the caller must have checked `i < len`),
 // advancing `i` past its bytes
 read_code_point_at :: (fn(s : &String, i : usize, next : &mut usize) -> i32)({
-  (len : usize) = s.len();
-  (b0 : i32) = i32(s.byte_at(i));
-  next.* = (i + usize(1));
-  if(b0 < i32(0x80), {
-    return(b0);
-  });
-  cond(
-    ((b0 >= i32(0xC0)) && (b0 < i32(0xE0))) => {
-      if((i + usize(1)) < len, {
-        next.* = (i + usize(2));
-        (((b0 - i32(0xC0)) * i32(64)) + i32(s.byte_at(i + usize(1)))) - i32(0x80)
-      }, {
-        b0
-      })
-    },
-    ((b0 >= i32(0xE0)) && (b0 < i32(0xF0))) => {
-      if((i + usize(2)) < len, {
-        next.* = (i + usize(3));
-        ((b0 - i32(0xE0)) * i32(4096)) + ((i32(s.byte_at(i + usize(1))) - i32(0x80)) * i32(64)) + (i32(s.byte_at(i + usize(2))) - i32(0x80))
-      }, {
-        b0
-      })
-    },
-    ((b0 >= i32(0xF0)) && (b0 < i32(0xF8))) => {
-      if((i + usize(3)) < len, {
-        next.* = (i + usize(4));
-        ((b0 - i32(0xF0)) * i32(262144)) + ((i32(s.byte_at(i + usize(1))) - i32(0x80)) * i32(4096)) + ((i32(s.byte_at(i + usize(2))) - i32(0x80)) * i32(64)) + (i32(s.byte_at(i + usize(3))) - i32(0x80))
-      }, {
-        b0
-      })
-    },
-    true => b0
-  )
+  mut(width) := i32(1);
+  (cp : i32) = unsafe(decode_utf8(s.as_str().ptr(), i32(i), i32(s.len()), &mut width));
+  next.* = (i + usize(width));
+  cp
 });
 
 export(atob_decode, decode_uri_component);

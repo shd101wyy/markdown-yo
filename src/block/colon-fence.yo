@@ -11,7 +11,7 @@
 { emit_fence_content } :: import("./fence.yo");
 { BlockInfo, parse_block_info } :: import("../common/block-info.yo");
 { js_space_cp } :: import("../common/block-attributes.yo");
-{ read_utf8_codepoint, utf8_byte_len, is_white_space } :: import("../common/utils.yo");
+{ read_utf8_codepoint, utf8_width_at, is_white_space } :: import("../common/utils.yo");
 
 COLON :: u8(0x3A);
 
@@ -74,7 +74,7 @@ _has_non_space :: (fn(src : *u8, start : i32, end : i32) -> bool)({
     if(!unsafe(_src_is_js_space(src, i, end)), {
       found = true;
     }, {
-      i = (i + i32(utf8_byte_len(unsafe((src.add(usize(i))).*))));
+      i = (i + unsafe(utf8_width_at(src, i, end)));
     });
   });
   found
@@ -119,7 +119,7 @@ _colon_fence_opens :: (
   // The rest of the opening line is the info string; trimmed at both ends
   (mut(info_s) : i32) = pos_after;
   while((info_s < em) && unsafe(_src_is_js_space(state.*.src_ptr, info_s, em)), {
-    info_s = (info_s + i32(utf8_byte_len(unsafe((state.*.src_ptr.add(usize(info_s))).*))));
+    info_s = (info_s + unsafe(utf8_width_at(state.*.src_ptr, info_s, em)));
   });
   (mut(info_e) : i32) = em;
   while(info_e > info_s, {
@@ -277,7 +277,7 @@ render_colon_fence_code :: (
         if(is_white_space(unsafe(read_utf8_codepoint(state.*.src_ptr, lang_end, info_end))), {
           break;
         });
-        lang_end = (lang_end + i32(utf8_byte_len(b)));
+        lang_end = (lang_end + unsafe(utf8_width_at(state.*.src_ptr, lang_end, info_end)));
       });
     });
     unsafe(r.*.lit("><code class=\""));

@@ -6,7 +6,7 @@
 { String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 { BlockState } :: import("./state.yo");
-{ is_space } :: import("../common/utils.yo");
+{ is_space, decode_utf8 } :: import("../common/utils.yo");
 { Reference } :: import("../types.yo");
 { _try_block_terminate } :: import("./terminators.yo");
 { validate_link_url } :: import("../inline/link.yo");
@@ -32,35 +32,8 @@ _normalize_label :: (fn(src : *u8, start : i32, end : i32) -> String)({
       p = (p + i32(1));
     }, {
       last_was_space = false;
-      // Decode UTF-8 to get codepoint
-      (mut(cp) : i32) = i32(0);
       (mut(bytes_consumed) : i32) = i32(1);
-      if(ch_byte < i32(0x80), {
-        cp = ch_byte;
-      }, if((ch_byte >= i32(0xC0)) && (ch_byte < i32(0xE0)), {
-        if((p + i32(1)) < end, {
-          cp = (((ch_byte - i32(0xC0)) * i32(64)) + (i32(unsafe((src.add(usize(p + i32(1)))).*)) - i32(0x80)));
-          bytes_consumed = i32(2);
-        }, {
-          cp = ch_byte;
-        });
-      }, if((ch_byte >= i32(0xE0)) && (ch_byte < i32(0xF0)), {
-        if((p + i32(2)) < end, {
-          cp = (((ch_byte - i32(0xE0)) * i32(4096)) + ((i32(unsafe((src.add(usize(p + i32(1)))).*)) - i32(0x80)) * i32(64)) + (i32(unsafe((src.add(usize(p + i32(2)))).*)) - i32(0x80)));
-          bytes_consumed = i32(3);
-        }, {
-          cp = ch_byte;
-        });
-      }, if((ch_byte >= i32(0xF0)) && (ch_byte < i32(0xF8)), {
-        if((p + i32(3)) < end, {
-          cp = (((ch_byte - i32(0xF0)) * i32(262144)) + ((i32(unsafe((src.add(usize(p + i32(1)))).*)) - i32(0x80)) * i32(4096)) + ((i32(unsafe((src.add(usize(p + i32(2)))).*)) - i32(0x80)) * i32(64)) + (i32(unsafe((src.add(usize(p + i32(3)))).*)) - i32(0x80)));
-          bytes_consumed = i32(4);
-        }, {
-          cp = ch_byte;
-        });
-      }, {
-        cp = ch_byte;
-      }))));
+      (cp : i32) = unsafe(decode_utf8(src, p, end, &mut bytes_consumed));
 
       p = (p + bytes_consumed);
 

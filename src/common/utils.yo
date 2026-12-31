@@ -120,46 +120,57 @@ is_md_punct_byte :: (fn(ch : u8) -> bool)(
 // ============================================================================
 // UTF-8 helpers
 // ============================================================================
-// Read a UTF-8 code point starting at src_ptr + offset.
-// Returns (codepoint, byte_length) where byte_length is 1-4.
-// If invalid, returns (0xFFFD, 1).
-read_utf8_codepoint :: (fn(src_ptr : *u8, offset : i32, src_len : i32) -> i32)({
+// The code point that starts at `offset`, and in `width` the bytes it takes.
+// Bytes that are no UTF-8 are U+FFFD, one for each maximal subpart of an
+// ill-formed sequence (Unicode 3.9, and the decoder that gives markdown-it its
+// text), so `width` never passes a byte that starts a character. Every place
+// that reads a code point, or steps over one, goes through here.
+decode_utf8 :: (fn(src_ptr : *u8, offset : i32, src_len : i32, width : &mut i32) -> i32)({
   (b0 : i32) = i32(unsafe((src_ptr.add(usize(offset))).*));
+  width.* = i32(1);
   if(b0 < i32(0x80), {
     return(b0);
   });
-
-  if((b0 >= i32(0xC0)) && (b0 < i32(0xE0)) && ((offset + i32(1)) < src_len), {
-    (b1 : i32) = i32(unsafe((src_ptr.add(usize(offset + i32(1)))).*));
-    return(((b0 - i32(0xC0)) * i32(64)) + (b1 - i32(0x80)));
+  // 80..BF only continue; C0, C1 and F5..FF are in no UTF-8
+  if((b0 < i32(0xC2)) || (b0 > i32(0xF4)), {
+    return(i32(0xFFFD));
   });
-
-  if((b0 >= i32(0xE0)) && (b0 < i32(0xF0)) && ((offset + i32(2)) < src_len), {
-    (b1 : i32) = i32(unsafe((src_ptr.add(usize(offset + i32(1)))).*));
-    (b2 : i32) = i32(unsafe((src_ptr.add(usize(offset + i32(2)))).*));
-    return(((b0 - i32(0xE0)) * i32(4096)) + ((b1 - i32(0x80)) * i32(64)) + (b2 - i32(0x80)));
+  (need : i32) = cond((b0 < i32(0xE0)) => i32(2), (b0 < i32(0xF0)) => i32(3), true => i32(4));
+  // The second byte's range leaves out overlong forms, surrogates and what
+  // is past U+10FFFF
+  (lowest : i32) = cond((b0 == i32(0xE0)) => i32(0xA0), (b0 == i32(0xF0)) => i32(0x90), true => i32(0x80));
+  (highest : i32) = cond((b0 == i32(0xED)) => i32(0x9F), (b0 == i32(0xF4)) => i32(0x8F), true => i32(0xBF));
+  (mut(cp) : i32) = (b0 - cond((need == i32(2)) => i32(0xC0), (need == i32(3)) => i32(0xE0), true => i32(0xF0)));
+  (mut(k) : i32) = i32(1);
+  while(k < need, {
+    (mut(b) : i32) = i32(-1);
+    if((offset + k) < src_len, {
+      b = i32(unsafe((src_ptr.add(usize(offset + k))).*));
+    });
+    (first : bool) = (k == i32(1));
+    if((b < cond(first => lowest, true => i32(0x80))) || (b > cond(first => highest, true => i32(0xBF))), {
+      width.* = k;
+      return(i32(0xFFFD));
+    });
+    cp = ((cp * i32(64)) + (b - i32(0x80)));
+    k = (k + i32(1));
   });
-
-  if((b0 >= i32(0xF0)) && (b0 < i32(0xF8)) && ((offset + i32(3)) < src_len), {
-    (b1 : i32) = i32(unsafe((src_ptr.add(usize(offset + i32(1)))).*));
-    (b2 : i32) = i32(unsafe((src_ptr.add(usize(offset + i32(2)))).*));
-    (b3 : i32) = i32(unsafe((src_ptr.add(usize(offset + i32(3)))).*));
-    return(((b0 - i32(0xF0)) * i32(262144)) + ((b1 - i32(0x80)) * i32(4096)) + ((b2 - i32(0x80)) * i32(64)) + (b3 - i32(0x80)));
-  });
-
-  i32(0xFFFD)
+  width.* = need;
+  cp
 });
 
-// Get the byte length of a UTF-8 sequence starting with the given lead byte
-utf8_byte_len :: (fn(lead : u8) -> i32)(
-  cond(
-    (lead < u8(0x80)) => i32(1),
-    (lead < u8(0xC0)) => i32(1),
-    (lead < u8(0xE0)) => i32(2),
-    (lead < u8(0xF0)) => i32(3),
-    true => i32(4)
-  )
-);
+// The code point at `offset`
+read_utf8_codepoint :: (fn(src_ptr : *u8, offset : i32, src_len : i32) -> i32)({
+  mut(width) := i32(1);
+  unsafe(decode_utf8(src_ptr, offset, src_len, &mut width))
+});
+
+// The bytes the code point at `offset` takes
+utf8_width_at :: (fn(src_ptr : *u8, offset : i32, src_len : i32) -> i32)({
+  mut(width) := i32(1);
+  _ := unsafe(decode_utf8(src_ptr, offset, src_len, &mut width));
+  width
+});
 
 // ============================================================================
 // HTML escaping — append-to-buffer variant (zero allocation)
@@ -462,7 +473,8 @@ export(
   is_punct_char,
   is_md_punct_byte,
   read_utf8_codepoint,
-  utf8_byte_len,
+  decode_utf8,
+  utf8_width_at,
   escape_html_buf,
   append_raw_buf,
   append_lit,

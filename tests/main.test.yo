@@ -3,6 +3,7 @@
 { markdown_to_html, Options, default_options } :: import("../src/lib.yo");
 { ArrayList } :: import("std/collections/array-list");
 { read_delimiter_pair } :: import("../src/main.yo");
+{ read_utf8_codepoint } :: import("../src/common/utils.yo");
 
 test("it works", {
   assert((1 + 1) == 2, "math is broken");
@@ -183,4 +184,98 @@ test("an opener with nothing after it is not a pair", {
   (last : usize) = read_delimiter_pair(&argv, usize(1), &mut flat);
   assert(last == usize(2), `the opener's index: got ${last.to_string()}`);
   assert(flat.len() == usize(2), `the pair read before it is untouched: got ${flat.len().to_string()} delimiters`);
+});
+
+// Bytes that are no UTF-8 are U+FFFD to every place that decodes them, as
+// markdown-it sees them after its input is decoded. A truncated lead byte used
+// to stand for the character with its own number: the label `[C3]` matched the
+// definition `[ã]` (issues/invalid-utf-8-aliases-a-valid-character.md).
+
+// `head`, then the bytes `bytes`, then `tail`
+_splice :: (fn(head : &str, bytes : &ArrayList(u8), tail : &str) -> String)({
+  mut(out) := String.from(head);
+  (mut(i) : usize) = usize(0);
+  while(i < bytes.len(), {
+    out.push_byte(bytes(i));
+    i = (i + usize(1));
+  });
+  out.push_str(tail);
+  out
+});
+
+_bytes1 :: (fn(a : u8) -> ArrayList(u8))({
+  (mut(out) : ArrayList(u8)) = ArrayList(u8).new();
+  _ := out.push(a);
+  out
+});
+
+_bytes2 :: (fn(a : u8, b : u8) -> ArrayList(u8))({
+  mut(out) := _bytes1(a);
+  _ := out.push(b);
+  out
+});
+
+_bytes3 :: (fn(a : u8, b : u8, c : u8) -> ArrayList(u8))({
+  mut(out) := _bytes2(a, b);
+  _ := out.push(c);
+  out
+});
+
+// The definition `[def]: /v`, the reference `[use]`
+_reference :: (fn(def : &ArrayList(u8), use_label : &ArrayList(u8)) -> String)({
+  mut(src) := _splice("[", def, "]: /v\n\nlink: [");
+  src.push_str(_splice("", use_label, "]\n").as_str());
+  markdown_to_html(&src, default_options())
+});
+
+test("a link label that is no UTF-8 does not match a valid label", {
+  a_tilde := _bytes2(u8(0xC3), u8(0xA3));
+  // a lone two-byte and a lone three-byte lead
+  lead2 := _bytes1(u8(0xC3));
+  lead3 := _bytes1(u8(0xE3));
+  got := _reference(&a_tilde, &lead2);
+  assert(got == _splice("<p>link: [", &lead2, "]</p>\n"), `[C3] against [ã]: got ${got}`);
+  got2 := _reference(&a_tilde, &lead3);
+  assert(got2 == _splice("<p>link: [", &lead3, "]</p>\n"), `[E3] against [ã]: got ${got2}`);
+  got3 := _reference(&lead2, &a_tilde);
+  assert(got3 == _splice("<p>link: [", &a_tilde, "]</p>\n"), `[ã] against [C3]: got ${got3}`);
+  // an overlong form of `A`
+  upper_a := _bytes1(u8(0x41));
+  overlong := _bytes2(u8(0xC1), u8(0x81));
+  got4 := _reference(&upper_a, &overlong);
+  assert(got4 == _splice("<p>link: [", &overlong, "]</p>\n"), `[C1 81] against [A]: got ${got4}`);
+});
+
+test("invalid link labels match as U+FFFD does", {
+  lead := _bytes1(u8(0xC3));
+  byte_ff := _bytes1(u8(0xFF));
+  got := _reference(&lead, &byte_ff);
+  assert(got == _splice("<p>link: <a href=\"/v\">", &byte_ff, "</a></p>\n"), `[FF] against [C3]: got ${got}`);
+});
+
+test("a backslash before a truncated character takes only its bytes", {
+  cut := _bytes1(u8(0xE2));
+  src := _splice("a\\", &cut, "*b*\n");
+  html := markdown_to_html(&src, default_options());
+  assert(html == _splice("<p>a\\", &cut, "<em>b</em></p>\n"), `got ${html}`);
+});
+
+test("read_utf8_codepoint refuses what is no UTF-8", {
+  no_continuation := _splice("", &_bytes2(u8(0xC3), u8(0x41)), "");
+  surrogate := _splice("", &_bytes3(u8(0xED), u8(0xA0), u8(0x80)), "");
+  valid := _splice("", &_bytes2(u8(0xC3), u8(0xA9)), "");
+  a := unsafe(read_utf8_codepoint(no_continuation.as_str().ptr(), i32(0), i32(2)));
+  b := unsafe(read_utf8_codepoint(surrogate.as_str().ptr(), i32(0), i32(3)));
+  c := unsafe(read_utf8_codepoint(valid.as_str().ptr(), i32(0), i32(2)));
+  assert(a == i32(0xFFFD), `C3 41: got ${a.to_string()}`);
+  assert(b == i32(0xFFFD), `ED A0 80: got ${b.to_string()}`);
+  assert(c == i32(0xE9), `C3 A9: got ${c.to_string()}`);
+});
+
+test("punycode reads an invalid byte as U+FFFD", {
+  (bad : String) = String.from("[l](http://a%C3b/)\n");
+  (replaced : String) = String.from("[l](http://a%EF%BF%BDb/)\n");
+  got := markdown_to_html(&bad, default_options());
+  want := markdown_to_html(&replaced, default_options());
+  assert(got == want, `a %C3 b: got ${got}, want ${want}`);
 });

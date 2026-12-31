@@ -13,7 +13,6 @@
 // so the two agree on where a token ends.
 { String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");
-{ utf8_byte_len } :: import("./utils.yo");
 {
   BlockAttributes,
   attrs_find,
@@ -55,7 +54,7 @@ split_ws_classes :: (fn(value : &String, names : &mut ArrayList(String)) -> unit
         in_run = false;
       });
     });
-    i = (i + cp_width(value.byte_at(i)));
+    i = (i + cp_width(value, i));
   });
   if(!in_run, {
     _ := names.push(value.substring(start, len));
@@ -103,7 +102,7 @@ parse_block_info :: (fn(raw : &String) -> BlockInfo)({
       if((b == u8(0x7B)) || js_space_at(&trimmed, lang_end), {
         break;
       });
-      lang_end = (lang_end + cp_width(b));
+      lang_end = (lang_end + cp_width(&trimmed, lang_end));
     });
     if(lang_end > usize(0), {
       language = trimmed.substring(usize(0), lang_end);
@@ -169,12 +168,12 @@ parse_block_info :: (fn(raw : &String) -> BlockInfo)({
     // /^([^\s]+)\s+(.+?)$/ — a word, whitespace, then the rest
     (mut(word_end) : usize) = usize(0);
     while((word_end < trimmed.len()) && !js_space_at(&trimmed, word_end), {
-      word_end = (word_end + cp_width(trimmed.byte_at(word_end)));
+      word_end = (word_end + cp_width(&trimmed, word_end));
     });
     if(word_end < trimmed.len(), {
       (mut(rest_start) : usize) = word_end;
       while((rest_start < trimmed.len()) && js_space_at(&trimmed, rest_start), {
-        rest_start = (rest_start + cp_width(trimmed.byte_at(rest_start)));
+        rest_start = (rest_start + cp_width(&trimmed, rest_start));
       });
       if(rest_start < trimmed.len(), {
         language = trimmed.substring(usize(0), word_end);

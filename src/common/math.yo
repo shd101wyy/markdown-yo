@@ -10,7 +10,7 @@
 { String } :: import("std/string");
 { ArrayList } :: import("std/collections/array-list");
 { Options, MathDelimiter } :: import("../types.yo");
-{ utf8_byte_len } :: import("./utils.yo");
+{ read_utf8_codepoint, utf8_width_at } :: import("./utils.yo");
 { math_word_char, math_spaceless_script } :: import("../data/math-data.yo");
 
 // ---------------------------------------------------------------------------
@@ -23,29 +23,9 @@ _is_js_space_cp :: (fn(cp : i32) -> bool)(
 );
 
 // The code point at byte `i` of `p` ([lo, hi) is the readable range)
-_cp_at :: (fn(p : *u8, i : i32, hi : i32) -> i32)({
-  (b0 : i32) = i32(unsafe((p.add(usize(i))).*));
-  if(b0 < i32(0x80), {
-    return(b0);
-  });
-  (width : i32) = utf8_byte_len(u8(b0));
-  if((width < i32(2)) || ((i + width) > hi), {
-    return(i32(0xFFFD));
-  });
-  (b1 : i32) = i32(unsafe((p.add(usize(i + i32(1)))).*));
-  cond(
-    (width == i32(2)) => ((((b0 - i32(0xC0)) * i32(64)) + b1) - i32(0x80)),
-    (width == i32(3)) => {
-      (b2 : i32) = i32(unsafe((p.add(usize(i + i32(2)))).*));
-      (((b0 - i32(0xE0)) * i32(4096)) + ((b1 - i32(0x80)) * i32(64)) + b2) - i32(0x80)
-    },
-    true => {
-      (b2b : i32) = i32(unsafe((p.add(usize(i + i32(2)))).*));
-      (b3 : i32) = i32(unsafe((p.add(usize(i + i32(3)))).*));
-      (((b0 - i32(0xF0)) * i32(262144)) + ((b1 - i32(0x80)) * i32(4096)) + ((b2b - i32(0x80)) * i32(64)) + b3) - i32(0x80)
-    }
-  )
-});
+_cp_at :: (fn(p : *u8, i : i32, hi : i32) -> i32)(
+  unsafe(read_utf8_codepoint(p, i, hi))
+);
 
 // Whether the code point at byte `i` is JavaScript whitespace
 _is_js_space_at :: (fn(p : *u8, i : i32, hi : i32) -> bool)({
@@ -163,7 +143,7 @@ is_dollar_math_span :: (fn(p : *u8, lo : i32, hi : i32, open : i32, close : i32)
         has_space = true;
       });
     });
-    w = (w + utf8_byte_len(c));
+    w = (w + unsafe(utf8_width_at(p, w, content_end)));
   });
   (prose : bool) =
     ((has_space && !has_tex_chars) || (glued_to_spaceless && has_spaceless && !has_tex_markup));
@@ -475,7 +455,7 @@ math_trim_range :: (fn(p : *u8, start : i32, end : i32, out_start : *i32, out_en
   (mut(s) : i32) = start;
   (mut(e) : i32) = end;
   while((s < e) && unsafe(_is_js_space_at(p, s, end)), {
-    s = (s + utf8_byte_len(unsafe((p.add(usize(s))).*)));
+    s = (s + unsafe(utf8_width_at(p, s, end)));
   });
   while(e > s, {
     (last : i32) = unsafe(_cp_start_back(p, e, s));
